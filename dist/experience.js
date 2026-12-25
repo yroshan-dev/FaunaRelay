@@ -102,7 +102,7 @@ function setMotion(mode){
  motionMode=mode;applyMotion()
  try{localStorage.frMotion=mode}catch{}
  Crew.sync();settings()
- if(mode==='on')requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')))
+ if(mode==='on')requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')))
 }
 function motionSettings(){
  let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -129,7 +129,7 @@ function offerTour(){
  if(['done','skip'].includes(saved)||saved==='later'&&db.later?.[tourKey()])return
  let index=Number(saved)||0;if(saved==='later')saved=null
  box('Hi, I’m Kiko!',`<div class=center>${av(7,108)}<p>${saved?'Continue your tour?':'Want a quick tour?'}</p></div>${btn(saved?'Resume tour':'Start tour','startTour('+index+')','primary full')+btn('Maybe later',"remember('later');closeBox()",'soft full')+btn('Skip tour',"remember('skip');closeBox()",'plain full')}`)
- requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')))
+ requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')))
 }
 function startTour(step=0){
  closeBox()
@@ -156,7 +156,7 @@ function tourStep(dir){
  let overlay=$('tour')
  $('app').inert=true
  overlay.hidden=false
- overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class=row>${av(7,70)}<div class=grow><small>${tour.step+1} of 8</small><h2>${title}</h2></div>${btn('Skip',"stopTour('skip')",'plain')}</div><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===7?'Finish':'Next','tourStep(1)','primary')}</div></section>`
+ overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class="spread loginRow">${brand}${btn('Skip',"stopTour('skip')",'plain')}</div><small>${tour.step+1} of 8</small><h2>${title}</h2><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===7?'Finish':'Next','tourStep(1)','primary')}</div></section>`
  window.scrollTo(0,0);placeTour();overlay.querySelector('.primary').focus({preventScroll:true})
  requestAnimationFrame(()=>Crew.greet(document.querySelector('#guide .friend')))
 }
@@ -182,7 +182,7 @@ addEventListener('resize',placeTour)
 addEventListener('keydown',e=>{
  if(!tour)return
  if(e.key==='Escape')stopTour('skip')
- if(e.key==='Tab'){let b=[...$('guide').querySelectorAll('button')];e.preventDefault();b[(b.indexOf(document.activeElement)+(e.shiftKey?-1:1)+b.length)%b.length].focus()}
+ if(e.key==='Tab'){let b=[...$('guide').querySelectorAll('a,button')];e.preventDefault();b[(b.indexOf(document.activeElement)+(e.shiftKey?-1:1)+b.length)%b.length].focus()}
 })
 function typePicker(selected){
  let options=types.map((v,i)=>[i,v]).sort((a,b)=>(a[0]===9)-(b[0]===9))

@@ -131,3 +131,15 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .careBody h4{margin:12px 0 4px}
 .careBody p{font-size:15px;margin:0 0 10px;color:var(--ink)}
 .careBody a{font-size:13px}
+
+.loginRow{margin-bottom:8px}
+.loginRow .brand{font-size:20px;gap:4px;min-height:44px;width:fit-content}
+.loginRow .brand .friend{width:38px}
+.mobileLogin{display:none}
+@media(max-width:760px){
+ .mobileLogin{display:block}
+}
+@media(max-width:354px){
+ .inside .brand .friend{display:inline-flex;width:26px}
+ .inside{flex-wrap:wrap}
+}
