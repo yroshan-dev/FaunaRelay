@@ -160,3 +160,11 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .seatPick{flex-direction:column;gap:2px}
 .seatPick small{font-weight:400}
 #inviteLink{width:100%}
+
+/* Kiko in the chat */
+.bubble.fromKiko>div{background:var(--tint);border-left:3px solid var(--deep)}
+.dark .bubble.fromKiko>div{border-left-color:#a9d88f}
+.thinking>div{opacity:.75;font-style:italic}
+.drafts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.consent span small{margin-top:2px}
+#found .consent{margin:10px 0;align-items:flex-start}

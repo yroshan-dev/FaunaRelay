@@ -230,7 +230,7 @@ function blockTasks(){return s.tasks.filter(t=>t.blockA&&isToday(t))}
 function activeTasks(){return s.tasks.filter(visibleTask)}
 function archivePet(i){
  let p=s.pets[i]
- if(!p.archived&&(s.med.some(m=>medOpen(m)&&(m.pet===i||m.pet==null))||s.repeats?.some(r=>!r.closed&&r.pet===i)||blockTasks().some(t=>t.pet===i)&&[0,1,3].includes(s.block)))return toast('Review open care alerts before archiving.')
+ if(!p.archived&&(s.med.some(m=>medOpen(m)&&(m.pet===i||m.pet==null))||s.repeats?.some(r=>!r.closed&&r.pet===i)||s.concerns?.some(c=>c.pet===i)||blockTasks().some(t=>t.pet===i)&&[0,1,3].includes(s.block)))return toast('Review open care alerts before archiving.')
  box((p.archived?'Restore ':'Archive ')+esc(p.name)+'?', '<p>History stays available. Pending tasks pause while archived and resume on restore.</p>'+btn('Back','profile('+i+')')+btn(p.archived?'Restore':'Archive','toggleArchive('+i+')','soft'))
 }
 function toggleArchive(i){let p=s.pets[i];update(()=>{p.archived=!p.archived;filter=''});toast(p.archived?'Profile archived':'Profile restored')}
@@ -251,7 +251,7 @@ if(err){let el=e.target.elements[err.startsWith('Age')?'age':'name'];el.setCusto
 if(!remote)closeBox();submit(d)}}
 function count(){return activeTasks().filter(t=>t.done).length}
 function stat(label,value){if(value===1&&label.endsWith('s'))label=label.slice(0,-1);return `<div class=stat><b>${value}</b><small>${label}</small></div>`}
-function alerts(){return (s.block===0||s.block===1||s.block===3?1:0)+s.med.filter(medOpen).length+(s.repeats||[]).filter(r=>!r.closed).length}
+function alerts(){return (s.block===0||s.block===1||s.block===3?1:0)+s.med.filter(medOpen).length+(s.repeats||[]).filter(r=>!r.closed).length+(s.concerns||[]).length}
 function workspace(){let tabs=['Home',s.centre?'Animals':'Pets','Planner','Chat',s.centre?'Team':'Household'],names=['Home','Pets','Planner','Chat','Team']
 return `<div class=shell><aside>${brand()}${btn(icon('switch')+'Switch workspace',`go('choose')`,'soft')}<nav>${tabs.map((t,i)=>btn(icon(names[i])+t,`nav(${i})`,tab===i?'active':'')).join('')}</nav><div class=bottom><p class=sub>${namesByMode[env]} · Up to 24 hours</p>${btn('Settings','settings()','soft full')}</div></aside><main class=content><div class="loginRow mobileLogin">${brand()}</div><div class="spread top"><div class=row>${btn(icon('switch'),"go('choose')",'plain mobile','Switch workspace')}<div class=spaceName>${badge()}<strong>${esc(s.name)}</strong></div></div><div class=row>${btn(av(6,36)+'<span class=kikoLabel>Ask Kiko</span>','kiko()','plain','Ask Kiko')+btn(icon('bell')+(alerts()||''),'notifications()','plain','Alerts')+userButton()}</div></div>${[home,animals,planner,chat,members][tab]()}</main></div>`}
 
@@ -260,7 +260,7 @@ function notifications(){box('Alerts','<div class=center>'+av(8,82)+'</div>'+(wa
 
 
 function warnings(){let b=s.block
-return ([0,1,3].includes(b)?`<div class=notice><h3>${b===1?'Only Max or all of Block A?':b===3?'Check 11 possible repeat meals':'11 dogs already had breakfast'}</h3><p>${b===0?'Max is the only dog without a breakfast record. Check with Sarah.':b===1?'Sarah wrote “Just fed Max. All done.” Confirm before updating the count.':'Sarah reported feeding the entire block. Follow up with the shift lead.'}</p>${s.team&&!s.team.owner?btn('Message '+esc(s.members[0].split(' ')[0]),'mention(0)'):b===0?btn('Ask Sarah','clarify()'):b===1?btn('Only Max','resolveFeed(false)')+' '+btn('All of Block A','resolveFeed(true)'):btn('View source','sources()')}</div>`:'')+s.med.map((m,i)=>!medOpen(m)?'':`<div class=notice><h3>${m.outcome?'Dose missed':'Medication unconfirmed'}</h3><p>${esc(s.messages[m.outcome?m.confirmation:m.id].text)}</p>${btn('Review message',`reviewMed(${i})`)}</div>`) .join('')+repeatWarnings()}
+return concernWarnings()+([0,1,3].includes(b)?`<div class=notice><h3>${b===1?'Only Max or all of Block A?':b===3?'Check 11 possible repeat meals':'11 dogs already had breakfast'}</h3><p>${b===0?'Max is the only dog without a breakfast record. Check with Sarah.':b===1?'Sarah wrote “Just fed Max. All done.” Confirm before updating the count.':'Sarah reported feeding the entire block. Follow up with the shift lead.'}</p>${s.team&&!s.team.owner?btn('Message '+esc(s.members[0].split(' ')[0]),'mention(0)'):b===0?btn('Ask Sarah','clarify()'):b===1?btn('Only Max','resolveFeed(false)')+' '+btn('All of Block A','resolveFeed(true)'):btn('View source','sources()')}</div>`:'')+s.med.map((m,i)=>!medOpen(m)?'':`<div class=notice><h3>${m.outcome?'Dose missed':'Medication unconfirmed'}</h3><p>${esc(s.messages[m.outcome?m.confirmation:m.id].text)}</p>${btn('Review message',`reviewMed(${i})`)}</div>`) .join('')+repeatWarnings()}
 function home(){let a=currentPets(),n=activeTasks().length
 return `<div class=spread><h1>${s.centre?'Centre overview':s.sitter?'Sitter visit':s.demo?'Hello, '+esc(s.members[chatRole].split(' ')[0]):'Your pet room'}</h1><div class=row>${btn(s.centre?'Shift handover':'Sitter brief','brief()','soft briefBtn')+btn('Take a tour','startTour()','plain')}</div></div><div class=stats>${stat(s.centre?'Animals':'Pets',a.length)+stat('Caregivers',activeMembers().length)+stat('Tasks done',count()+'/'+n)+stat('Alerts',alerts())}</div><div class="columns overview"><div>${yard(s.centre?(+s.kind===2?'wild':'centre'):'home',a,true)}${!a.length?btn(s.centre?'Add your first animal':'Add your first pet','chooseAnimal()','primary full'):''}${s.centre&&a.length?population():''}<div class=tools>${btn('View '+(s.centre?'animals':'pets'),'nav(1)')+(!s.sitter&&a.length?btn('+ Add '+(s.centre?'animal':'pet'),'chooseAnimal()'):'')+btn('Open chat','nav(3)')}</div><section><div class=spread><h2>Latest updates</h2>${btn('Reply','nav(3)','plain')}</div>${ordered().slice(-2).map(bubble).join('')||'<p>No updates yet.</p>'}</section></div><div>${warnings()}<section><div class=spread><h2>Today’s care</h2>${btn('+ Task','newTask()','plain')}</div><progress max="${n||1}" value="${count()}"></progress>${tasks('home')}${btn('Open planner','nav(2)','soft full')}</section></div></div>`}
 function population(){let groups=Array.from(new Set(currentPets().map(p=>p.type)));return `<section><h2>Animal population</h2>${groups.map(g=>`<div class=item><b class=grow>${esc(g)}</b><b>${currentPets().filter(p=>p.type===g).length}</b>${btn('View',`nav(1);setFilter(${s.pets.findIndex(p=>p.type===g)})`,'soft')}</div>`).join('')||'<p>Add an arrival to start the registry.</p>'}${s.block!=null?`<h3>Block A · Breakfast</h3><p>${blockTasks().filter(t=>t.done).length} of 12 dogs fed</p>`:''}</section>`}
@@ -275,9 +275,9 @@ function animals(){let groups=Array.from(new Set(currentPets().map(p=>p.type)))
 return `<div class=spread><h1>${s.centre?'Animal registry':'My pets'}</h1>${!s.sitter?btn('+ Add profile','chooseAnimal()','primary'):''}</div><p id=matches>${registryCount(s.pets.filter(p=>filter===':archived'?p.archived:!p.archived&&(!filter||p.type===filter)).length)}</p><div class=tools>${(s.pets.some(p=>p.archived)?btn('Archived',"filter=':archived';render()",filter===':archived'?'active':''):'')+btn('All',"filter='';render()",filter?'':'active')+groups.map(g=>btn(esc(g),`setFilter(${s.pets.findIndex(p=>p.type===g)})`,filter===g?'active':'')).join('')}</div><input style="width:100%" type=search placeholder="Search animals" aria-label="Search animals" oninput="findPets(this.value)">${!currentPets().length&&filter!==':archived'?'<section><h2>No active '+(s.centre?'animals':'pets')+'</h2><p>'+(s.pets.length?'Choose Archived to view or restore a profile.':'Choose Add profile to get started.')+'</p></section>':''}<div class=deck id=cards>${s.pets.map((p,i)=>filter===':archived'?!p.archived?'':tile(p.i,cardName(p,i),'Archived','View profile',`profile(${i})`,undefined,p):p.archived||filter&&p.type!==filter?'':tile(p.i,cardName(p,i),esc(detailsFor(p)+(s.centre?' · '+stay(p):'')),'View profile',`profile(${i})`,undefined,p)).join('')}</div><p id=empty hidden>No matching profiles.</p>`}
 function findPets(q){let n=0;for(let x of $('cards').children){x.hidden=!x.textContent.toLowerCase().includes(q.trim().toLowerCase());if(!x.hidden)n++}$('matches').textContent=registryCount(n);$('empty').hidden=n>0}
 let editing=-1
-function addPet(i=-1,mode="manual"){editing=i;draftPhoto='';draftDoc=null;let p=s.pets[i]||{i:9,sex:'Unknown'},opts=types;form(i<0?'Add profile':'Edit profile',intakeUI(mode)+`<div class=center id=preview>${picture(p,108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=removePetPhoto type=button class=soft onclick="removePetPhoto()" ${media(p)?'':'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i<0?-1:p.i)}<input type=hidden name=type value="${i<0?'':p.i}"><div id=carePreview>${i<0?'':careGuide(p)}</div>`+field('Name or intake ID','name',p.name)+field('Breed / species','breed',p.breed,false)+field('Age','age',p.age,false)+field('Color','color',p.color,false)+select('Sex','sex',['Unknown','Female','Male'],['Unknown','Female','Male'].indexOf(p.sex))+(s.centre?field('Admission reason','reason',p.reason,false)+field('Days in care','days',p.days??'',false,'number'):'')+'<label>Care notes<textarea rows=4 name=notes>'+esc(p.notes)+'</textarea></label>'+'<details><summary>Attach a separate file</summary>'+fileField().replace('Add document','Save a file without filling fields')+'</details>',d=>{let index=i<0?s.pets.length:i;update(()=>{let v=+d.type,a=animal(v,d.name,opts[v],d.breed,d.age,d.reason,d.days===''?p.days??0:Number(d.days??0),['Unknown','Female','Male'][+d.sex]);if(v===9&&d.breed.trim())a.type=d.breed.trim();a.uid=p.uid;a.archived=p.archived;a.name=d.name.trim();a.notes=d.notes;a.color=d.color;a.photo=draftPhoto||(!f.noPhoto?p.photo:'');a.sample=!f.noPhoto&&p.i===v?p.sample:'';a.tint=p.tint;a.health=p.health||[];a.docs=[...(p.docs||[]),...f.pdfs];if(draftDoc)a.docs.push(draftDoc);if(i===-1)s.pets.push(a);else s.pets[i]=a;filter='';tab=1});profile(index);toast('Profile saved');requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')))}, 'Save profile')
+function addPet(i=-1,mode="manual",draft=""){editing=i;draftPhoto='';draftDoc=null;let p=s.pets[i]||{i:9,sex:'Unknown'},opts=types;form(i<0?'Add profile':'Edit profile',intakeUI(mode)+`<div class=center id=preview>${picture(p,108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=removePetPhoto type=button class=soft onclick="removePetPhoto()" ${media(p)?'':'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i<0?-1:p.i)}<input type=hidden name=type value="${i<0?'':p.i}"><div id=carePreview>${i<0?'':careGuide(p)}</div>`+field('Name or intake ID','name',p.name)+field('Breed / species','breed',p.breed,false)+field('Age','age',p.age,false)+field('Color','color',p.color,false)+select('Sex','sex',['Unknown','Female','Male'],['Unknown','Female','Male'].indexOf(p.sex))+(s.centre?field('Admission reason','reason',p.reason,false)+field('Days in care','days',p.days??'',false,'number'):'')+'<label>Care notes<textarea rows=4 name=notes>'+esc(p.notes)+'</textarea></label>'+'<details><summary>Attach a separate file</summary>'+fileField().replace('Add document','Save a file without filling fields')+'</details>',d=>{let index=i<0?s.pets.length:i;update(()=>{let v=+d.type,a=animal(v,d.name,opts[v],d.breed,d.age,d.reason,d.days===''?p.days??0:Number(d.days??0),['Unknown','Female','Male'][+d.sex]);if(v===9&&d.breed.trim())a.type=d.breed.trim();a.uid=p.uid;a.archived=p.archived;a.name=d.name.trim();a.notes=d.notes;a.color=d.color;a.photo=draftPhoto||(!f.noPhoto?p.photo:'');a.sample=!f.noPhoto&&p.i===v?p.sample:'';a.tint=p.tint;a.health=[...(p.health||[]),...foundRecords(f)];a.docs=[...(p.docs||[]),...f.pdfs];if(draftDoc)a.docs.push(draftDoc);if(i===-1)s.pets.push(a);else s.pets[i]=a;filter='';if(!draft)tab=1});if(draft)settleDraft(draft);profile(index);toast('Profile saved');requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')))}, 'Save profile')
 let f=$('editor')
-f.conflicts={};f.origins={};f.pdfs=[]
+f.conflicts={};f.origins={};f.pdfs=[];f.found=[]
 f.original=p;f.elements.type.onchange=petPreview;f.elements.name.addEventListener('input',()=>Crew.greet(document.querySelector('#preview .friend')))
 f.addEventListener('input',e=>{let k=e.target.name;if(!k||!labels[k])return
  f.origins[k]='Manual entry'
@@ -293,7 +293,7 @@ function localDay(offset=0){
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
 function healthDate(v){return new Date(v+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
-function addHealth(i){
+function addHealth(i,draft=''){
  const p=s.pets[i]
  if(!p||p.archived||s.sitter)return
  form('Add medical record','<p>'+esc(p.name)+' · Use fictional records for this demo.</p>'+
@@ -303,6 +303,7 @@ function addHealth(i){
  field('Vet-provided follow-up date','follow','',false,'date')+
  '<small>Leave the follow-up blank unless it appears in the original record. Attach supporting files under Documents.</small>',d=>{
  update(()=>{(p.health??=[]).push({category:healthTypes[+d.category],title:d.entry.trim(),date:d.recorded,clinic:d.clinic.trim(),details:d.details.trim(),follow:d.follow,by:s.members[chatRole]})})
+ if(draft)settleDraft(draft)
  profile(i);toast('Medical record saved')
  },'Save medical record')
  const f=$('editor').elements
@@ -364,7 +365,7 @@ function openGuide(i,preview=false){
  box(esc(p.name||p.type),careGuide(p,true)+(preview?'':btn('Open medical history','profile('+i+')','soft full'))+btn('Choose another','chooseGuide()','full'))
 }
 
-function profile(i){if(remote?.defer(()=>profile(i)))return;let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}${profileAllergies(p)}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
+function profile(i){if(remote?.defer(()=>profile(i)))return;let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}${profileAllergies(p)}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${concernWarnings(i)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
 function planner(){return `<div class=spread><h1>Care planner</h1>${btn('+ New task','newTask()','primary')}</div><div class=tools>${['All','Pending','Done','Mine'].map(n=>btn(n,`filter='${n}';render()`,(filter||'All')===n?'active':'')).join('')}</div><section><h2>${filter&&filter!=='All'?filter:'Today'} · ${filtered().length} task${filtered().length===1?'':'s'}</h2>${tasks()}</section>`}
 function filtered(view){return s.tasks.map((t,i)=>({...t,i})).filter(t=>typeof view==='number'?isToday(t)&&t.pet===view:visibleTask(t)&&(view==='home'||!filter||filter==='All'||(filter==='Mine'?t.owner===chatRole:t.done===(filter==='Done')))).sort((a,b)=>a.done-b.done||minutes(taskTime(a))-minutes(taskTime(b)))}
 function taskTime(t){return t.done?s.messages[t.source]?.time:t.time}
@@ -591,7 +592,31 @@ function confirmRemoval(i){
  toast('Caregiver removed')
 }
 
-function bubble(m){return m?`<div class="bubble ${m.by===s.members[chatRole]?'mine':''}"><small>${esc(m.by)} · ${esc(pretty(m.time))}</small><div>${esc(m.text)}</div></div>`:''}
+function bubble(m){return m?`<div class="bubble ${m.by===s.members[chatRole]?'mine':m.by==='Kiko'?'fromKiko':''}"><small>${esc(m.by)} · ${esc(pretty(m.time))}</small><div>${esc(m.text)}</div></div>`:''}
+// Drafts from Kiko stay under its message until a person saves or dismisses them.
+function chatBubble(m){
+ const drafts=(s.proposals||[]).filter(p=>s.messages[p.msg]===m)
+ return bubble(m)+(drafts.length&&!s.sitter?'<div class=drafts>'+drafts.map(p=>btn(p.kind==='animal'?'Review '+esc(p.fields.name)+'’s profile':'Add to medical history',"openDraft('"+p.id+"')",'soft')+btn('Dismiss',"settleDraft('"+p.id+"')",'plain','Dismiss '+esc(p.fields.name||p.fields.title))).join('')+'</div>':'')
+}
+function settleDraft(id){if(remote?.defer(()=>settleDraft(id)))return;remote.settleDraft(id)}
+function openDraft(id){
+ const p=s.proposals.find(x=>x.id===id)
+ if(!p)return
+ if(p.kind==='record'){
+  addHealth(p.pet,id)
+  const f=$('editor')?.elements
+  if(!f)return
+  f.category.value=String(healthTypes.indexOf(p.fields.category));f.entry.value=p.fields.title;f.details.value=p.fields.details;f.clinic.value=(s.messages[p.msg]?'Reported in chat':'')
+ }else{
+  addPet(-1,'manual',id)
+  fillAll(entriesOf(p.fields),'Chat',p.fields.records)
+ }
+}
+function concernBox(i){
+ const c=s.concerns[i]
+ form('Health concern checked',bubble(s.messages[c.msg])+'<p>'+esc(s.pets[c.pet].name)+' · '+esc(c.what)+'</p>'+field('What was checked, and by whom?','source')+'<small>This closes the alert and adds a message to the chat. It is not a diagnosis.</small>',d=>remote.settle('concern',c.id,d.source.trim(),()=>toast('Alert closed')),'Close alert')
+}
+function concernWarnings(p){return (s.concerns||[]).map((c,i)=>p!=null&&c.pet!==p||!s.pets[c.pet]?'':'<div class="notice concern"><h3>'+(c.urgent?'Urgent · ':'Health concern · ')+esc(s.pets[c.pet].name)+'</h3><p>'+esc(c.what)+(c.urgent?'. Call a vet now.':'')+'</p>'+btn('Mark as checked','concernBox('+i+')')+'</div>').join('')}
 function summaryRows(list){
  const groups=new Map()
  for(let t of list){
@@ -628,6 +653,7 @@ function brief(){
 let list=filtered('home'),done=list.filter(t=>t.done),open=list.filter(t=>!t.done)
 let lines=[s.name,alerts()?alerts()+' unresolved · Review before handover':'No outstanding alerts',open.length+' scheduled task'+(open.length===1?'':'s')+' pending']
 if(s.block!=null)lines.push('Block A · '+blockTasks().filter(t=>t.done).length+'/12 dogs fed',s.block===3?'Review 11 possible repeat meals':s.block===2?'Only Max confirmed':'Check breakfast with Sarah')
+for(let c of s.concerns||[])lines.push((c.urgent?'Urgent · ':'Health concern · ')+s.pets[c.pet].name+' · '+c.what+' · Reported by '+s.messages[c.msg].by)
 for(let r of s.repeats||[])if(!r.closed)lines.push(s.messages[r.id].text)
 for(let r of s.med){
  if(r.outcome==='Linked to existing record'||r.outcome==='Given'&&done.some(t=>t.source===r.confirmation))continue
@@ -706,7 +732,7 @@ function careChat(i){nav(3);filter='pet:'+i;render()}
 function chat(){
  let id=filter?.startsWith('pet:')?+filter.slice(4):-1,p=s.pets[id]
  let messages=p?ordered(true).filter(m=>mentions(m.text,p.name)||s.tasks.some(t=>t.pet===id&&s.messages[t.source]===m)||s.med.some(r=>r.pet===id&&s.messages[r.id]===m)):ordered(true)
- return `<div class=spread><h1>${s.centre?'Team':'Family'} chat</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${btn('Paste chat','pasteChat()')}</div></div>${sharedNote()}<div class=columns><section>${p?'<h3>'+esc(p.name)+'</h3>'+btn('All messages','nav(3)','soft'):''}<div id=feed class=feed>${messages.map(bubble).join('')||'<p>Write your first update.</p>'}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre?'team':'family'}"><button class=primary>Send</button></form><small>Messages are saved for up to 24 hours.</small></section><div>${board()}${warnings()}<section><h2>${s.demo&&(!s.triedMed||!s.centre&&!s.sitter&&!s.triedMeal)?'Try a scenario':'Care records'}</h2>${s.demo&&currentPets().length&&!s.triedMed?btn('Check medication','tryMed()','soft full'):''}${s.demo&&!s.centre&&!s.sitter&&!s.triedMeal?btn('Another breakfast?','duplicate()','soft full'):''}${btn(handover(),'brief()','full')+btn('View source','sources()','full')+(prev?btn('Undo last change','undo()','full'):'')}<p class=foot>Log completed care in the planner.</p></section></div></div>`}
+ return `<div class=spread><h1>${s.centre?'Team':'Family'} chat</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${btn('Paste chat','pasteChat()')}</div></div>${sharedNote()}<div class=columns><section>${p?'<h3>'+esc(p.name)+'</h3>'+btn('All messages','nav(3)','soft'):''}<div id=feed class=feed>${messages.map(chatBubble).join('')||(remote?.ai()&&!s.pets.length?'<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>':'<p>Write your first update.</p>')}${remote?.reading()?'<div class="bubble fromKiko thinking"><small>Kiko</small><div>Kiko is reading…</div></div>':''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre?'team':'family'}"><button class=primary>Send</button></form><small>Messages are saved for up to 24 hours.${remote?.ai()?' Kiko reads new messages with Google Gemini, so use fictional details.':''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo&&(!s.triedMed||!s.centre&&!s.sitter&&!s.triedMeal)?'Try a scenario':'Care records'}</h2>${s.demo&&currentPets().length&&!s.triedMed?btn('Check medication','tryMed()','soft full'):''}${s.demo&&!s.centre&&!s.sitter&&!s.triedMeal?btn('Another breakfast?','duplicate()','soft full'):''}${btn(handover(),'brief()','full')+btn('View source','sources()','full')+(prev?btn('Undo last change','undo()','full'):'')}<p class=foot>Log completed care in the planner.</p></section></div></div>`}
 function duplicate(){if(s.triedMeal)return;let t=s.tasks.find(a=>isToday(a)&&meal(a)==='breakfast');if(!t||t.cancelled||s.pets[t.pet].archived)return toast('This breakfast is no longer active.');repeat({...t,time:clock()},t,-1,true);if(!remote){s.triedMeal=true;save();render()}}
 function tryMed(){if(s.triedMed)return;sendNote('I think '+(currentPets().find(p=>p.name==='Bella')||currentPets()[0]).name+' had the tablet.',-1,true);if(!remote){s.triedMed=true;save();render()}}
 function mentions(text,name){
@@ -720,7 +746,8 @@ if(medication(text)){
 let matches=s.pets.flatMap((p,i)=>mentions(text,p.name)?[i]:[])
 s.med.push({id,author:s.members.indexOf(by),pet:matches.length===1?matches[0]:null})
 }}
-function sendNote(text,id=-1,scenario=false){if(!text.trim())return;if(s.pets[id]&&!mentions(text,s.pets[id].name))text=s.pets[id].name+' · '+text;update(()=>{if(scenario)s.triedMed=true;record(s.members[chatRole],text.trim())})}
+function readBack(m){if(remote?.defer(()=>readBack(m)))return;remote?.read(m)}
+function sendNote(text,id=-1,scenario=false){if(!text.trim())return;let sent;if(s.pets[id]&&!mentions(text,s.pets[id].name))text=s.pets[id].name+' · '+text;update(()=>{if(scenario)s.triedMed=true;record(s.members[chatRole],text.trim());sent=s.messages.at(-1)});if(remote&&sent)readBack(sent)}
 function pasteChat(){box('Chat import preview',`<p>Use fictional messages. Check the preview for names.</p><textarea id=paste rows=5 aria-label="Paste sample messages"></textarea>${(s.demo?btn('Load sample','loadSample()'):'')+btn('Preview masked text','mask()','primary')}<p id=masked style="white-space:pre-line"></p><div id=addNote></div>`)}
 function loadSample(){$('paste').value='+1 202 555 0123: I checked the water bowls.\\n+1 202 555 0144: Thanks, I’ll check again later.'.replace('\\n','\n')}
 // Consume a complete timestamp before looking for the sender's colon.
@@ -779,9 +806,22 @@ function showAnswers(){
  let el=$('response');el.innerHTML=(s.asks||[]).map(entry=>'<div class="bubble mine">'+esc(entry.question)+'</div><div class=bubble><b>Kiko</b>'+entry.answer+'</div>').join('')
  el.scrollTop=el.scrollHeight
 }
-function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')));box('Ask Kiko',`<div class=center>${av(8,105)}<p>Ask about tasks, meals or alerts.</p></div><div class=tools>${btn('Care and hygiene','chooseGuide()')+btn('What’s left today?',`ask('pending')`)+btn('Who fed them?',`ask('fed')`)+btn('Any alerts?',`ask('alerts')`)}</div><div id=response></div><form class=send onsubmit="event.preventDefault();ask(this.q.value)"><input name=q placeholder="Ask about today’s care" aria-label="Question"><button class=primary>Ask</button></form>${btn('Take a tour','startTour()','full')+btn(handover(),'brief()','soft full')}`);showAnswers()}
-function ask(q){
+function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')));box('Ask Kiko',`<div class=center>${av(8,105)}<p>${remote?.ai()?'Ask anything about today’s care or your records.':'Ask about tasks, meals or alerts.'}</p></div><div class=tools>${btn('Care and hygiene','chooseGuide()')+btn('What’s left today?',`ask('pending')`)+btn('Who fed them?',`ask('fed')`)+btn('Any alerts?',`ask('alerts')`)}</div><div id=response></div><form class=send onsubmit="event.preventDefault();ask(this.q.value)"><input name=q maxlength=300 placeholder="Ask about today’s care" aria-label="Question"><button class=primary>Ask</button></form>${btn('Take a tour','startTour()','full')+btn(handover(),'brief()','soft full')}`);showAnswers()}
+async function askKiko(q){
+ const form=document.querySelector('dialog .send'),where=s
+ if(form.busy)return
+ form.busy=true;const entry={question:q,answer:'<p>Kiko is checking the records…</p>'}
+ ;(s.asks??=[]).push(entry);s.asks=s.asks.slice(-12);showAnswers();form.q.value=''
+ const answer=await remote.ask(q)
+ form.busy=false;where.asks=where.asks.filter(x=>x!==entry);if(s!==where)s.asks=(s.asks||[]).filter(x=>x!==entry)
+ if(answer)(s.asks??=[]).push({question:q,answer:'<p>'+esc(answer).replaceAll('\n','<br>')+'</p>'})
+ if(!form.isConnected)return
+ if(answer)showAnswers()
+ else{ask(q,true);toast('Kiko is busy. This answer uses simple rules.',6000)}
+}
+function ask(q,simple=false){
  q=q.trim();if(!q)return toast('Enter a question.')
+ if(!simple&&remote?.ai()&&!['pending','fed','alerts'].includes(q)&&!/\btour\b|show me around/i.test(q))return askKiko(q)
  if(/\btour\b|show me around|how (do|can) i use|walk me through/i.test(q))return startTour();let feed=/fed|feed|breakfast|meal/i.test(q),pet=s.pets.findIndex(p=>q.toLowerCase().includes(p.name.toLowerCase()))
 if(/hygiene|groom|cleaning|preventive|medical care|care guide|health check|vaccin|medical history|care for/i.test(q)){
  const matches=s.pets.flatMap((p,i)=>!p.archived&&mentions(q,p.name)?[i]:[])
@@ -790,7 +830,7 @@ if(/hygiene|groom|cleaning|preventive|medical care|care guide|health check|vacci
  return kind>=0?openGuide(kind,true):chooseGuide()
 }
 let list=activeTasks().filter(t=>(pet<0||t.pet===pet)&&(feed?t.done&&/breakfast|feed|dinner|meal/i.test(t.label):!t.done))
-let answer=/alert|medic|tablet/i.test(q)?warnings()||'No alerts.':feed||/pending|task|open|next|today|left/i.test(q)?(!feed?warnings():'')+list.map(t=>`<p>${esc(s.pets[t.pet].name+' · '+t.label+' · '+(t.done?s.messages[t.source]?.by:s.members[t.owner]))} · ${esc(pretty(taskTime(t)))}</p>`).join('')+btn('View source','sources()')+(list.length?'':'<p>No matching records.</p>'):'<p>Try one of the sample questions above. Free-form AI is not connected yet.</p>'
+let answer=/alert|medic|tablet/i.test(q)?warnings()||'No alerts.':feed||/pending|task|open|next|today|left/i.test(q)?(!feed?warnings():'')+list.map(t=>`<p>${esc(s.pets[t.pet].name+' · '+t.label+' · '+(t.done?s.messages[t.source]?.by:s.members[t.owner]))} · ${esc(pretty(taskTime(t)))}</p>`).join('')+btn('View source','sources()')+(list.length?'':'<p>No matching records.</p>'):'<p>Try one of the sample questions above.</p>'
  let question=new Map([['fed','Who fed them?'],['alerts','Any alerts?'],['pending','What’s left today?']]).get(q)||q
  ;(s.asks??=[]).push({question,answer:answer.replace(/<button[^>]*>[^<]*<\/button>/g,'')})
  s.asks=s.asks.slice(-12)

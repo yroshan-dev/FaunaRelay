@@ -48,10 +48,34 @@ function intakeUI(mode){
  return '<div class=tools>'+btn('Upload a PDF',"panel(1)",'soft')+btn('Describe to Kiko',"panel(2)",'soft')+'</div>'+
  '<div class=intake id=pdfPanel '+(mode==='pdf'?'':'hidden')+'><label>Read a text PDF<input type=file accept="application/pdf" onchange="readRecord(this.files[0]);this.value=\'\'"></label>'+(s.demo?btn('Try Olive’s PDF','readRecord()')+' <a href="olive-intake.pdf" target=_blank rel=noopener>View PDF</a>':'')+'<small>Up to 8 MB and 20 pages. Scans need manual entry.</small></div>'+
  '<div class=intake id=wordsPanel '+(mode==='describe'?'':'hidden')+'><label>Describe your animal<textarea id=description maxlength=3000 rows=3 placeholder="Name, species, age and care notes"></textarea></label>'+btn('Fill from description','describePet()','primary')+' '+(s.demo?btn('Try example',"document.getElementById(\'description\').value=\'Olive is a 5-year-old female tortoise.\'"):'')+'</div>'+
- '<div role=status id=result></div><div id=clashes></div><div id=files></div>'
+ '<div role=status id=result></div><div id=clashes></div><div id=files></div><div id=found></div>'
 }
 function panel(n){$('pdfPanel').hidden=n!==1;$('wordsPanel').hidden=n!==2;if(n===2)$('description').focus()}
-function describePet(){let text=$('description').value.trim();if(!text){toast('Enter a description first.');$('description').focus();return}suggest(text,'Description')}
+async function describePet(){
+ const text=$('description').value.trim(),f=$('editor')
+ if(!text){toast('Enter a description first.');$('description').focus();return}
+ if(f.busy)return
+ f.busy=true;drawChoices()
+ if(remote?.ai())$('result').textContent='Kiko is reading your description…'
+ await suggest(text,'Description')
+ if(f.isConnected){f.busy=false;drawChoices()}
+}
+// Gemini and the built-in rules produce the same list, so one review screen serves both.
+function entriesOf(x){
+ const out=[],put=(k,v)=>{if(v!==''&&v!=null)out.push([k,String(v)])}
+ put('name',x.name)
+ if(x.species)put('type',Math.max(0,types.indexOf(x.species)))
+ put('breed',x.breed)
+ if(['Female','Male'].includes(x.sex))put('sex',genders.indexOf(x.sex))
+ for(const k of ['age','color','reason','days','notes'])put(k,x[k])
+ return out
+}
+function foundRecords(f){
+ return (f.found||[]).filter((r,i)=>f.elements['found'+i]?.checked).map(r=>({category:r.category,title:r.title,date:r.date||localDay(),clinic:r.clinic||r.src,details:r.details,follow:r.follow,by:s.members[chatRole]}))
+}
+function drawFound(f){
+ $('found').innerHTML=f.found.length?'<div class=intake><b>Medical details found</b>'+f.found.map((r,i)=>'<label class=consent><input type=checkbox name=found'+i+' '+(r.off?'':'checked')+' onchange="this.form.found['+i+'].off=!this.checked"><span>'+esc(r.category)+' · '+esc(r.title)+(r.date?' · '+healthDate(r.date):'')+(r.details?'<small>'+esc(r.details)+'</small>':'')+(r.follow?'<small>Follow-up '+healthDate(r.follow)+'</small>':'')+'</span></label>').join('')+'<small>Ticked items go into medical history when you save. Check them against the original.</small></div>':''
+}
 function displayField(k,v){return k==='type'?[...types,'Other'][v]:k==='sex'?genders[v]:v}
 function drawChoices(){
  let f=$('editor')
@@ -64,9 +88,17 @@ function fillField(f,k,v,src){
  if(k==='type')el.onchange()
 }
 function decide(k,i){let f=$('editor'),choice=f.conflicts[k][i];fillField(f,k,choice.v,choice.src);delete f.conflicts[k];drawChoices();$('result').textContent=labels[k]+' updated. Review before saving.'}
-function suggest(text,src){
+async function suggest(text,src){
+ const f=$('editor'),read=remote?.ai()?await remote.intake(text):null
+ if(!f.isConnected||$('editor')!==f)return
+ fillAll(read?entriesOf(read):extract(text),src,read?.records)
+ if(remote?.ai()&&!read)$('result').textContent+=' Kiko was busy, so simple rules were used.'
+}
+function fillAll(entries,src,records=[]){
  let f=$('editor'),seen=new Set();f.dirty=true
- for(let [k,v] of extract(text)){
+ for(const r of records)if(!f.found.some(x=>x.category===r.category&&x.title.toLowerCase()===r.title.toLowerCase()))f.found.push({...r,src})
+ if(records.length){seen.add('Medical details');drawFound(f)}
+ for(let [k,v] of entries){
   let el=f.elements.namedItem(k)
   if(!el||k==='days'&&!/^\d+$/.test(v)){let notes=f.elements.notes;notes.value+=(notes.value?'\n':'')+labels[k]+': '+v;continue}
   seen.add(labels[k])
@@ -103,7 +135,7 @@ async function readRecord(file){
   let key=crypto.randomUUID();uploads.set(key,URL.createObjectURL(file))
   f.pdfs.push({key,name:file.name})
   $('files').innerHTML=f.pdfs.map((d,i)=>'<small>PDF '+(i+1)+' · '+esc(d.name)+' · Attached</small>').join('')
-  suggest(text,'PDF '+f.pdfs.length+' · '+file.name)
+  await suggest(text,'PDF '+f.pdfs.length+' · '+file.name)
  }catch(e){if(f.isConnected)$('result').textContent=e.message==='size'?'PDF too large. Try a shorter record.':'Kiko couldn’t read this PDF. Try an unlocked text PDF or describe the animal. No changes made.'}
  finally{if(job)job.destroy();if(f.isConnected){f.busy=false;drawChoices()}}
 }

@@ -1,11 +1,11 @@
 // Transport only. The browser does not receive or persist the guest credential.
 const Relay=(()=>{
- let pending=false,queue=null,loaded=false,checking=false,waiting=null,invite=null,quiet=0
+ let pending=false,queue=null,loaded=false,checking=false,waiting=null,invite=null,quiet=0,ai=false,reading=''
  const snapshots=new Map()
  const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
- async function api(payload){
+ async function api(payload,wait=20000){
   const response=await fetch('/api',{method:'POST',cache:'no-store',credentials:'same-origin',
-   headers:{'Content-Type':'application/json','X-Fauna':'1'},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
+   headers:{'Content-Type':'application/json','X-Fauna':'1'},body:JSON.stringify(payload),signal:AbortSignal.timeout(wait)})
   if(!response.ok)throw Object.assign(new Error('save'),{status:response.status})
   return response.json()
  }
@@ -58,7 +58,7 @@ const Relay=(()=>{
  function init(next){
   const stateBefore=history.state
   run(()=>api({op:'load'}),data=>{
-   db={...blank(),until:data.until}
+   db={...blank(),until:data.until};ai=!!data.ai
    try{
     const prefs=JSON.parse(sessionStorage.getItem('frPreview')||'{}')
     Object.assign(db,{user:prefs.user,toured:prefs.toured,later:prefs.later})
@@ -146,7 +146,8 @@ const Relay=(()=>{
   if(changes.every(x=>onlyNew(x,before)))action.day=today()
   const form=$('editor')
   run(()=>submit(action,changes,label,before,form),result=>{
-   const deferred=queue;queue=null;waiting=null
+   const deferred=queue;queue=null
+   if(waiting&&(keyOf(waiting)!==key||waiting.revision<=result.revision))waiting=null
    const next=install(result,draft)
    if(scope!==key)return
    s=next;resume();closeBox();render()
@@ -283,6 +284,48 @@ const Relay=(()=>{
   const last=s.messages.at(-1)
   if(tab!==3&&last&&s.messages.length>old.messages.length&&last.by!==s.members[chatRole])toast(last.by+' · '+last.text.slice(0,80))
  }
+ // Kiko reads one new message. The chat stays usable while it thinks.
+ async function read(message){
+  if(!ai||!message?.uid)return
+  const key=scope,row=snapshots.get(key)
+  if(!row)return
+  reading=key;refresh()
+  let news
+  try{
+   news=await api({op:'kiko',id:row.id,message:message.uid},45000)
+   if(news.busy)toast('Kiko is busy. Add this in Planner if needed.',6000)
+  }catch(e){toast(e.status===429?'Kiko has reached today’s limit. Everything else still works.':'Kiko couldn’t read that message. It is still saved.',6000)}
+  reading=''
+  if(scope!==key||page!=='space')return
+  if(news?.row&&news.row.revision>=snapshots.get(key).revision){waiting=news.row;quiet=0}
+  if(waiting&&free())apply()
+  else if(!pending)refresh()
+ }
+ async function ask(question){
+  const row=snapshots.get(scope)
+  try{return (await api({op:'ask',id:row.id,question},45000)).answer||''}catch{return ''}
+ }
+ async function intake(text){
+  const row=snapshots.get(scope)
+  if(!ai||!row)return null
+  try{return (await api({op:'intake',id:row.id,text:text.slice(0,20000)},45000)).fields||null}catch{return null}
+ }
+ // A handled draft disappears at once. The saved version follows quietly, so
+ // an open profile is not closed.
+ async function settleDraft(item){
+  const key=scope
+  s.proposals=s.proposals.filter(p=>p.id!==item);refresh()
+  try{
+   const {row}=await api({op:'settle',id:snapshots.get(key).id,kind:'proposal',item})
+   if(scope!==key||page!=='space'||row.revision<snapshots.get(key).revision)return
+   waiting=row;if(free())apply()
+  }catch{toast('Not saved. Try again.')}
+ }
+ function settle(kind,item,note,done=()=>{}){
+  run(()=>api({op:'settle',id:snapshots.get(scope).id,kind,item,...(note?{note}:{})}),data=>{
+   waiting=null;s=install(data.row,s);resume();closeBox();render();done()
+  })
+ }
  // Inviting and joining
  function joinToken(){return (/^#join=([0-9a-f]{32})$/.exec(location.hash||'')||[])[1]}
  function peek(){
@@ -337,5 +380,5 @@ const Relay=(()=>{
  }
  function today(){return Records.local(s?.zone||zone()).slice(0,10)}
  function time(){return Records.local(s?.zone||zone()).slice(11,16)}
- return {init,open,change,end,previewProfile,defer,undoOrReset,tick,today,time,peek,join,share,manage,joinToken,invite:()=>invite,active:()=>{quiet=0},speaks:i=>!s||speaksIn(s,i),busy:()=>pending}
+ return {init,open,change,end,previewProfile,defer,undoOrReset,tick,today,time,peek,join,share,manage,joinToken,invite:()=>invite,active:()=>{quiet=0},read,ask,intake,settle,settleDraft,ai:()=>ai,reading:()=>reading===scope&&!!scope,speaks:i=>!s||speaksIn(s,i),busy:()=>pending}
 })()

@@ -19,6 +19,22 @@ FaunaRelay brings the conversation, daily planner and animal profiles together. 
 
 Use **Settings → Reset demo** to replay the scenario. For a fresh family workspace, begin at **Explore as guest → Start from scratch**.
 
+## What Kiko's AI does
+
+| You write | Kiko does |
+| --- | --- |
+| “I fed all the cats” | Marks each cat's breakfast done, linked to your message |
+| “Gave Bella her breakfast” a second time | Adds nothing and says who logged it and when |
+| “Bella is vomiting” | Raises an alert for the whole team and adds it to the handover |
+| “I think Bella had the tablet” | Keeps it unconfirmed until another caregiver checks |
+| “Luna is a 3-year-old cat, allergic to fish” | Drafts a profile for you to review and save |
+| “Is Bella allergic to anything?” | Answers from the records |
+| A PDF or a description | Fills the profile and lists medical details to approve |
+
+The model only suggests. `kiko.mjs` sends short codes instead of record IDs, accepts a fixed set of actions and checks each one against the latest records. Medicine is never marked as given by the AI. New profiles and medical facts need a person's approval. The author can undo Kiko's last step. Kiko does not diagnose or suggest doses.
+
+Message text, animal records, caregiver names and today's tasks are sent to Google for each request. Google may use content from its free tier to improve its products, so use fictional data. The key stays on the server. Each guest can make 60 AI requests a day. If the first model is busy the server tries a second one, and then says so plainly.
+
 ## Share a workspace
 
 1. Open a workspace and choose **Chat → Invite**, then copy the link.
@@ -41,7 +57,7 @@ Each person acts only as themselves, and the server enforces it. A medication re
 
 ## Server and database
 
-The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication, external AI or file storage. Choose fictional data. People sharing one browser profile share its guest cookie.
+The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication or file storage. Kiko uses Google Gemini when a `GEMINI_API_KEY` secret is set, and simple built-in rules when it is not. Choose fictional data. People sharing one browser profile share its guest cookie.
 
 | Table | What it stores |
 | --- | --- |
@@ -72,7 +88,7 @@ npm test
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot handle saves. The tests run the frontend, import and animation checks plus database integration checks for private copies, reload, revision conflicts, repeat meals and doses, dates, cleanup and rate limits. `tests/shared.mjs` covers separate guests sharing a workspace.
+Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot handle saves. The tests run the frontend, import and animation checks plus database integration checks for private copies, reload, revision conflicts, repeat meals and doses, dates, cleanup and rate limits. `tests/shared.mjs` covers separate guests sharing a workspace. `tests/kiko.mjs` simulates correct, wrong and missing model replies, so it needs no key.
 
 ## Build and deploy
 

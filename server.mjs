@@ -63,6 +63,7 @@ function refreshAlerts(d,now){
  if([0,1,3].includes(d.block))add(d.blockId,'block')
  for(const r of d.reports)if(!r.outcome||r.outcome==='Not given'&&!r.followUp)add(r.id,r.outcome?'missed':'unconfirmed')
  for(const r of d.repeats)if(!r.closed)add(r.id,'repeat')
+ for(const c of d.concerns||[])if(c.open)add(c.id,'concern')
  return d
 }
 function roll(d,day){
@@ -118,6 +119,7 @@ function setAnimal(r,old,d){
  if(r.archived&&!old?.archived){
   check(!d.reports.some(x=>(!x.animal||x.animal===r.id)&&(!x.outcome||x.outcome==='Not given'&&!x.followUp)))
   check(!d.repeats.some(x=>!x.closed&&x.animal===r.id))
+  check(!(d.concerns||[]).some(x=>x.open&&x.animal===r.id))
   check(![0,1,3].includes(d.block)||!d.tasks.some(t=>t.animal===r.id&&t.blockA))
  }
 }
@@ -163,7 +165,7 @@ function completeTask(r,old,d){
 function reviewMedication(r,old,d){
  fields(r,'id message author animal outcome confirmation followUp')
  const m=lookup(d.messages,r.message)
- check(m&&medication(m.text)&&m.author===r.author&&(!r.animal||lookup(d.animals,r.animal)))
+ check(m&&(medication(m.text)||m.medicine)&&m.author===r.author&&(!r.animal||lookup(d.animals,r.animal)))
  check(r.animal===null||validId(r.animal))
  check(!d.reports.some(x=>x.message===r.message&&x.id!==r.id))
  if(!old){
@@ -302,6 +304,12 @@ async function limit(db,key,now,max){
  check(row.hits<=max,429)
  return row.hits
 }
+// Counts for a whole UTC day, for the shared free model allowance.
+async function limitDay(db,key,now,max){
+ const day=Math.floor(now/DAY)
+ const row=await db.prepare('INSERT INTO request_limits(bucket,expires,hits) VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 RETURNING hits').bind(await digest('day:'+key+':'+day),(day+1)*DAY).first()
+ check(row.hits<=max,429)
+}
 async function purge(db,now){
  await db.batch([db.prepare('DELETE FROM visitors WHERE expires<=?').bind(now),db.prepare('DELETE FROM request_limits WHERE expires<=?').bind(now)])
 }
@@ -336,7 +344,7 @@ function limitChecks(key,now){
  const n=(checks.get(key)||0)+1
  check(n<=80,429);checks.set(key,n)
 }
-async function api(request,db,now){
+async function api(request,db,now,env){
  const origin=new URL(request.url).origin
  check(request.method==='POST'&&request.headers.get('origin')===origin&&request.headers.get('x-fauna')==='1',403)
  const local=/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
@@ -344,7 +352,7 @@ async function api(request,db,now){
  const raw=request.headers.get('cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  const b=await payload(request)
- fields(b,'op id slot zone input revision day changes label token caregiver name people')
+ fields(b,'op id slot zone input revision day changes label token caregiver name people message question text kind item note')
  const live=b.op==='sync'
  if(!live&&await limit(db,'address:'+ip,now,240)===1)await purge(db,now)
  const headers={'Cache-Control':'no-store','Content-Type':'application/json'}
@@ -387,7 +395,7 @@ async function api(request,db,now){
   const rows=(await db.prepare(query).bind(now,visitor).all()).results
   const list=[]
   for(const r of rows)if(await allowed(r))list.push(view(await today(r),iso))
-  return send({until:guest.expires,list})
+  return send({until:guest.expires,list,ai:!!env.GEMINI_API_KEY})
  }
  if(b.op==='create'){
   fields(b,'op slot zone input')
@@ -450,6 +458,71 @@ async function api(request,db,now){
   return send(b.revision===row.revision&&b.people===(row.people||'')?{same:true}:view(row,iso))
  }
  if(b.op==='read'){fields(b,'op id');return send(view(row,iso))}
+ // Saves one server-made change on the latest version, with undo.
+ async function mutate(label,edit){
+  for(let attempt=0;attempt<8;attempt++){
+   let r=await find(b.id);check(r,404);r=await today(r)
+   const d=JSON.parse(r.body);roll(d,Records.local(r.zone,iso).slice(0,10))
+   const who=actor(r,d)
+   if(!edit(d,who,r))return null
+   d.editor=who.me;refreshAlerts(d,iso)
+   const body=JSON.stringify(d);check(encoder.encode(body).length<=750000,413)
+   const saved=await db.batch([
+    db.prepare('INSERT INTO undo_history(workspace,revision,label,body) SELECT id,revision,?,body FROM workspaces WHERE id=? AND revision=?').bind(label,r.id,r.revision),
+    db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE id=? AND revision=?').bind(body,r.id,r.revision),
+    db.prepare('DELETE FROM undo_history WHERE workspace=? AND revision NOT IN (SELECT revision FROM undo_history WHERE workspace=? ORDER BY revision DESC LIMIT 25)').bind(r.id,r.id)])
+   if(saved[1].meta.changes===1)return view(await find(r.id),iso)
+  }
+  check(false,409)
+ }
+ if(['kiko','ask','intake'].includes(b.op)){
+  const d=roll(JSON.parse(row.body),Records.local(row.zone,iso).slice(0,10)),who=actor(row,d)
+  let message
+  if(b.op==='kiko'){
+   fields(b,'op id message');check(validId(b.message))
+   message=lookup(d.messages,b.message)
+   check(message&&message.author&&who.speaks(message.author)&&message.day===d.day&&now-Date.parse(message.createdAt)<600000)
+   if(message.kiko)return send({row:view(row,iso)})
+  }else if(b.op==='ask'){fields(b,'op id question');text(b.question,400)}
+  else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter,403)}
+  if(!env.GEMINI_API_KEY)return send({busy:true})
+  await limitDay(db,'ai:'+visitor,now,60);await limitDay(db,'ai-address:'+ip,now,200)
+  if(b.op==='intake'){
+   const found=await gemini(env,intakeRules,'<text>\n'+b.text+'\n</text>',intakeSchema)
+   return send(found?{fields:cleanIntake(found,d.day)}:{busy:true})
+  }
+  const {ids,about}=kikoContext(d,row.zone,now,b.message)
+  if(b.op==='ask'){
+   const said=await gemini(env,askRules,JSON.stringify({...about,question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
+   const answer=clip(said?.answer,900)
+   return send(answer?{answer}:{busy:true})
+  }
+  const plan=await gemini(env,chatRules,JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
+  if(!plan)return send({busy:true})
+  // Someone may have saved while the model was thinking. Check against the latest.
+  const saved=await mutate('Kiko’s update',(latest,me,r)=>{
+   const m=lookup(latest.messages,b.message)
+   return m&&!m.kiko&&m.day===latest.day&&applyKiko(latest,plan,ids,m,me,r.zone,iso)
+  })
+  return send(saved?{row:saved}:{quiet:true})
+ }
+ if(b.op==='settle'){
+  fields(b,'op id kind item note');check(validId(b.item)&&['concern','proposal'].includes(b.kind))
+  if(b.kind==='concern')text(b.note,300)
+  const saved=await mutate(b.kind==='concern'?'health concern':'Kiko’s suggestion',(d,me,r)=>{
+   const x=lookup(d[b.kind+'s']||[],b.item)
+   if(!x?.open)return false
+   x.open=false
+   if(b.kind==='concern'){
+    const by=lookup(d.caregivers,me.me)
+    const m={id:uuid(),author:by.id,by:by.name,text:(lookup(d.animals,x.animal)?.name||'')+' · '+x.what+' · Checked: '+b.note.trim(),time:Records.local(r.zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
+    stamp('messages',m,r.zone,d.day,iso);d.messages.push(m)
+    x.closedBy=m.id
+   }
+   return true
+  })
+  return send({row:saved||view(await find(b.id),iso)})
+ }
  if(b.op==='leave'){
   fields(b,'op id');check(row.claim,403)
   await db.prepare('DELETE FROM members WHERE workspace=? AND visitor=?').bind(row.id,visitor).run()
@@ -518,7 +591,7 @@ async function api(request,db,now){
 }
 // Reports whether the database answers. It never returns guest data.
 async function health(url,env){
- const out={ok:false,scheme:url.protocol,setup:env.SELF_SETUP==='1',tables:0}
+ const out={ok:false,scheme:url.protocol,setup:env.SELF_SETUP==='1',ai:!!env.GEMINI_API_KEY,tables:0}
  try{
   const count=async()=>(await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('visitors','workspaces','undo_history','request_limits','members','invites')").first()).n
   out.tables=await count()
@@ -535,12 +608,12 @@ export default {
   if(url.pathname!=='/api')return env.ASSETS?env.ASSETS.fetch(request):new Response(null,{status:404})
   const again=env.SELF_SETUP==='1'?request.clone():null
   try{
-   try{return await api(request,env.DB,Date.now())}
+   try{return await api(request,env.DB,Date.now(),env)}
    catch(e){
     // A new database has no tables yet. Create them, then answer the request.
     if(!again||!/no such table/i.test(e?.message||''))throw e
     await env.DB.batch(setup.map(q=>env.DB.prepare(q)))
-    return await api(again,env.DB,Date.now())
+    return await api(again,env.DB,Date.now(),env)
    }
   }
   catch(e){if(!(e instanceof Response))console.error('request failed',e?.message);return new Response(null,{status:e instanceof Response?e.status:400,headers:{'Cache-Control':'no-store'}})}

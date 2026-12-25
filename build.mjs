@@ -16,7 +16,7 @@ db.list`,{structuredClone})
 const setup=fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().flatMap(f=>read('drizzle/'+f).split('--> statement-breakpoint'))
  .map(q=>q.trim().replace(/^CREATE (TABLE|INDEX|UNIQUE INDEX) /,'CREATE $1 IF NOT EXISTS ')).filter(Boolean)
 if(!setup.every(q=>/^CREATE (TABLE|INDEX|UNIQUE INDEX) IF NOT EXISTS /.test(q)))throw Error('Only new tables and indexes can be created automatically')
-const worker=read('dist/records.js')+'\nconst setup='+JSON.stringify(setup)+'\nconst fixtures='+JSON.stringify(demo)+'\n'+read('server.mjs')
+const worker=read('dist/records.js')+'\nconst setup='+JSON.stringify(setup)+'\nconst fixtures='+JSON.stringify(demo)+'\n'+read('kiko.mjs')+'\n'+read('server.mjs')
 for(const folder of ['client','server']){
  fs.rmSync('dist/'+folder,{recursive:true,force:true})
  fs.mkdirSync('dist/'+folder)

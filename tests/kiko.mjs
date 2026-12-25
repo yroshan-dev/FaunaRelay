@@ -1,0 +1,140 @@
+// Kiko with a simulated model, including wrong, hostile and missing replies.
+import assert from 'node:assert/strict'
+import {database} from '../local.mjs'
+import '../build.mjs'
+import fs from 'node:fs'
+import vm from 'node:vm'
+const worker=(await import('../dist/server/index.js')).default
+const codec=vm.runInNewContext(fs.readFileSync('dist/records.js','utf8')+';Records',{crypto})
+const DB=database(),host='https://test.invalid',KEY='secret-test-key'
+let now=Date.parse('2026-12-26T06:00:00Z'),ip=0,model,calls=[]
+Date.now=()=>now
+console.error=()=>{}
+const empty={done:[],plan:[],concerns:[],medicine:[],records:[],new_animals:[],answer:''}
+const answer=(v,status=200)=>new Response(typeof v==='string'?v:JSON.stringify({candidates:[{content:{parts:[{text:'ignored',thought:true},{text:JSON.stringify(v)}]}}]}),{status})
+globalThis.fetch=async(url,o)=>{
+ const body=JSON.parse(o.body),input=body.contents[0].parts[0].text
+ assert.equal(o.headers['x-goog-api-key'],KEY);assert(!url.includes(KEY)&&!o.body.includes(KEY))
+ calls.push({url,body,input});return model({url,body,data:input[0]==='{'?JSON.parse(input):input,n:calls.length})
+}
+function visitor(env={GEMINI_API_KEY:KEY}){
+ let cookie='';const address='10.1.0.'+(++ip)
+ return async(b,expected=200)=>{
+  const res=await worker.fetch(new Request(host+'/api',{method:'POST',headers:{origin:host,cookie,'x-fauna':'1','content-type':'application/json','CF-Connecting-IP':address},body:JSON.stringify(b)}),{DB,...env})
+  if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0]
+  if(expected)assert.equal(res.status,expected,b.op+' status '+res.status)
+  const text=await res.text();assert(!text.includes(KEY));return res.ok?JSON.parse(text):res.status
+ }
+}
+const command=(r,op='change')=>({id:r.id,day:r.day,revision:r.revision,op})
+function change(row,fn){const v=codec.view(row.data,row.zone,row.day),old=codec.encode(v);fn(v);return {...command(row),label:'chat',changes:codec.diff(old,codec.encode(v))}}
+// Sends a message, then lets Kiko read it.
+async function tell(who,id,text,reply,med=false){
+ let row=await who({op:'read',id})
+ row=await who(change(row,v=>{
+  const by=v.members[v.memberIds.indexOf(row.me)],n=v.messages.push({by,text,time:'11:30'})-1
+  if(med)v.med.push({id:n,author:v.members.indexOf(by),pet:v.pets.findIndex(p=>text.includes(p.name))})
+ }))
+ const message=row.data.messages.at(-1).id
+ model=({data,...x})=>answer(typeof reply==='function'?{...empty,...reply({
+  animal:n=>data.animals.find(a=>a.name===n).id,task:(n,w='Breakfast')=>data.tasks_today.find(t=>t.animal===data.animals.find(a=>a.name===n).id&&t.what===w)?.id,data,...x})}:reply)
+ const out=await who({op:'kiko',id,message})
+ return {out,message,row:out.row||await who({op:'read',id}),said:out.row?out.row.data.messages.at(-1):null}
+}
+const taskOf=(row,name,label='Breakfast')=>row.data.tasks.filter(t=>t.animal===row.data.animals.find(a=>a.name===name).id&&t.label===label)
+const sarah=visitor(),james=visitor()
+assert.equal((await sarah({op:'load'})).ai,true);await james({op:'load'})
+const id=(await sarah({op:'create',slot:'shelter',zone:'Asia/Kolkata'})).id
+const {token}=await sarah({op:'invite',id})
+const seat=await james({op:'join',token,name:'Roshan'})
+// 1. A finished meal is logged, once, as the person who said it.
+let r=await tell(sarah,id,'I fed Bella breakfast',c=>({done:[{animal:c.animal('Bella'),task:c.task('Bella'),what:'Breakfast'}]}))
+assert(taskOf(r.row,'Bella')[0].done);assert.equal(taskOf(r.row,'Bella')[0].source,r.message)
+assert.equal(r.said.by,'Kiko');assert.equal(r.said.text,'✓ Breakfast logged for Bella.')
+const sent=calls.at(-1)
+assert(sent.url.includes('gemini-3.5-flash-lite'));assert(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(sent.input),'no internal IDs leave the server')
+assert.match(sent.input,/Penicillin/);assert.equal(JSON.parse(sent.input).newest_message.from,'Sarah Mitchell')
+await sarah({op:'kiko',id,message:r.message});assert.equal((await sarah({op:'read',id})).revision,r.row.revision)
+// 2. The same meal again adds nothing and says who logged it.
+r=await tell(james,id,'Gave Bella her breakfast',c=>({done:[{animal:c.animal('Bella'),task:'',what:'breakfast'}]}))
+assert.equal(taskOf(r.row,'Bella').length,1);assert.match(r.said.text,/Bella already had breakfast logged by Sarah Mitchell at 11:30 AM/)
+// 3. Undo removes Kiko's step only, and only for its author.
+r=await tell(james,id,'Fed Oliver, Luna and Mia',c=>({done:['Oliver','Luna','Mia'].map(n=>({animal:c.animal(n),task:c.task(n),what:'Breakfast'}))}))
+assert.equal(r.said.text,'✓ Breakfast logged for Oliver, Luna and Mia.')
+await sarah(command(await sarah({op:'read',id}),'undo'),409)
+let row=await james(command(r.row,'undo'));assert(!taskOf(row,'Luna')[0].done);assert.equal(row.data.messages.at(-1).text,'Fed Oliver, Luna and Mia')
+// 4. Max's breakfast closes the Block A alert.
+r=await tell(james,id,'Max has eaten breakfast now',c=>({done:[{animal:c.animal('Max'),task:c.task('Max'),what:'Breakfast'}]}))
+assert(taskOf(r.row,'Max')[0].done&&r.row.data.block===2&&!r.row.data.alerts.some(a=>a.type==='block'))
+// 5. A sick animal raises an alert, which a person closes.
+r=await tell(sarah,id,'Bella is vomiting',c=>({concerns:[{animal:c.animal('Bella'),what:'vomiting',urgent:false}],answer:''}))
+assert.match(r.said.text,/^⚠ Alert raised for Bella: Vomiting\./);assert(r.row.data.alerts.some(a=>a.type==='concern'))
+await sarah(change(r.row,v=>{v.pets.find(p=>p.name==='Bella').archived=true}),400)
+r=await tell(james,id,'Bella still vomiting',c=>({concerns:[{animal:c.animal('Bella'),what:'Vomiting',urgent:false}]}));assert.match(r.said.text,/already an open alert/)
+await james({op:'settle',id,kind:'concern',item:r.row.data.concerns[0].id},400)
+row=(await james({op:'settle',id,kind:'concern',item:r.row.data.concerns[0].id,note:'Vet called, resting now'})).row
+assert(!row.data.concerns[0].open&&!row.data.alerts.some(a=>a.type==='concern'));assert.match(row.data.messages.at(-1).text,/Checked: Vet called/);assert.equal(row.data.messages.at(-1).by,'Roshan')
+r=await tell(sarah,id,'Rio cannot breathe properly',c=>({concerns:[{animal:c.animal('Rio'),what:'Trouble breathing',urgent:true}]}));assert.match(r.said.text,/Call a vet now/)
+// 6. Medicine is never marked as given, even when the model says so.
+r=await tell(sarah,id,'I think Bella had the tablet',c=>({done:[{animal:c.animal('Bella'),task:'',what:'Tablet'}],medicine:[{animal:c.animal('Bella')}]}),true)
+assert.equal(taskOf(r.row,'Bella','Tablet').length,0);assert.match(r.said.text,/not confirmed yet\. Another caregiver/);assert.equal(r.row.data.reports.filter(x=>x.message===r.message).length,1)
+r=await tell(sarah,id,'Gave Luna her Apoquel',c=>({done:[{animal:c.animal('Luna'),task:'',what:'Apoquel dose'}],medicine:[{animal:c.animal('Luna')}]}))
+const report=r.row.data.reports.at(-1);assert(report.message===r.message&&!report.outcome&&report.animal===r.row.data.animals.find(a=>a.name==='Luna').id)
+row=await james(change(await james({op:'read',id}),v=>{const n=v.messages.push({by:'Roshan',text:'Luna · Medication · Given',time:'11:30',evidence:'Chart note'})-1;Object.assign(v.med.at(-1),{outcome:'Given',confirmation:n})}))
+assert.equal(row.data.reports.at(-1).outcome,'Given')
+r=await tell(sarah,id,'Give Leo an antibiotic pill at 6',c=>({plan:[{animal:c.animal('Leo'),what:'Antibiotic pill',time:'18:00',caregiver:''}]}));assert(!r.row.data.tasks.some(t=>/pill/i.test(t.label)));assert.match(r.said.text,/yourself in Planner/)
+// 7. Planning, activities without a task, and missing details.
+r=await tell(sarah,id,'Roshan, fresh water for Daisy at 5pm. I also brushed Leo',c=>({plan:[{animal:c.animal('Daisy'),what:'fresh water',time:'17:00',caregiver:c.data.caregivers.find(x=>x.name==='Roshan').id}],done:[{animal:c.animal('Leo'),task:'',what:'Brushing'}]}))
+assert.equal(taskOf(r.row,'Daisy','Fresh water')[0].owner,seat.me);assert(taskOf(r.row,'Leo','Brushing')[0].done);assert.match(r.said.text,/Planned: Fresh water for Daisy at 5:00 PM, Roshan\./)
+r=await tell(sarah,id,'Walk Rocky later',c=>({plan:[{animal:c.animal('Rocky'),what:'Walk',time:'',caregiver:''}]}));assert.match(r.said.text,/What time should I plan walk for Rocky/);assert.equal(taskOf(r.row,'Rocky','Walk').length,0)
+r=await tell(sarah,id,'Dinner for Lucy at 8, breakfast at 9',c=>({plan:[{animal:c.animal('Lucy'),what:'Breakfast',time:'09:00',caregiver:''}]}));assert.equal(taskOf(r.row,'Lucy').length,1)
+// 8. Questions get an answer. Small talk gets silence and no save.
+r=await tell(james,id,'Feed the Bird?',{...empty,answer:'Rio, Sunny, Blue and Sage have no breakfast logged yet.'});assert.match(r.said.text,/^Rio, Sunny/)
+const quiet=(await sarah({op:'read',id})).revision
+r=await tell(sarah,id,'Good morning all',empty);assert.deepEqual(r.out,{quiet:true});assert.equal(r.row.revision,quiet+1)
+// 9. Invented IDs, wrong shapes and hostile fields change nothing.
+for(const bad of [{...empty,done:[{animal:'A999',task:'T999',what:'Breakfast'}]},{...empty,done:'all',plan:{a:1},concerns:[null,5,'x']},{done:[{animal:{},what:{}}]},{delete:'everything',changes:[{group:'animals'}],...empty},{...empty,done:[{animal:'__proto__',what:'Breakfast'}]}]){
+ const start=(await sarah({op:'read',id})).data;r=await tell(sarah,id,'test',bad)
+ assert.deepEqual(r.out,{quiet:true});assert.equal(JSON.stringify(r.row.data.tasks),JSON.stringify(start.tasks))
+}
+// A task ID for a different animal is ignored in favour of the right animal's task.
+r=await tell(sarah,id,'Fed Teddy',c=>({done:[{animal:c.animal('Teddy'),task:c.task('Hazel'),what:'Breakfast'}]}));assert(taskOf(r.row,'Teddy')[0].done&&!taskOf(r.row,'Hazel')[0].done)
+// 10. Someone saves while the model thinks. Both survive.
+row=await sarah(change(await sarah({op:'read',id}),v=>v.messages.push({by:'Sarah Mitchell',text:'Fed Hazel',time:'11:30'})))
+const hazel=row.data.messages.at(-1).id
+model=async({data})=>{
+ await james(change(await james({op:'read',id}),v=>{const n=v.messages.push({by:'Roshan',text:'Breakfast completed for Hazel.',time:'11:30'})-1;Object.assign(v.tasks.find(t=>v.pets[t.pet].name==='Hazel'),{done:true,source:n})}))
+ const a=data.animals.find(x=>x.name==='Hazel').id;return answer({...empty,done:[{animal:a,task:data.tasks_today.find(t=>t.animal===a).id,what:'Breakfast'}]})
+}
+row=(await sarah({op:'kiko',id,message:hazel})).row
+assert.equal(taskOf(row,'Hazel').length,1);assert.match(row.data.messages.at(-1).text,/Hazel already had breakfast logged by Roshan/)
+// 11. Limits of access: not someone else's message, not a stranger's workspace.
+await james({op:'kiko',id,message:hazel},400);await visitor()({op:'kiko',id,message:hazel},401)
+now+=11*60000;row=await sarah({op:'read',id});await sarah({op:'kiko',id,message:row.data.messages.findLast(m=>m.by==='Sarah Mitchell').id},400)
+// 12. The model failing: fallback model, other request format, then a clear "busy".
+calls=[];model=({url})=>url.includes('3.5')?answer('limit',429):answer({answer:'From the backup.'})
+assert.equal((await sarah({op:'ask',id,question:'Is Bella allergic to anything?'})).answer,'From the backup.');assert.equal(calls.length,2)
+calls=[];model=({body})=>body.generationConfig.responseFormat?answer('bad field',400):answer({answer:'Older format works.'})
+assert.equal((await sarah({op:'ask',id,question:'Hello?'})).answer,'Older format works.')
+for(const fail of [()=>answer('down',503),()=>answer('{"candidates":[]}'),()=>answer('not json'),()=>{throw Error('offline')},()=>answer([1])]){model=fail;assert.deepEqual(await sarah({op:'ask',id,question:'Hello?'}),{busy:true})}
+await sarah({op:'ask',id,question:''},400);await sarah({op:'ask',id,question:'x'.repeat(401)},400)
+// 13. An empty workspace works from the very first message, with approval.
+let home=await sarah({op:'create',slot:'my'+crypto.randomUUID(),zone:'Asia/Kolkata',input:{name:'Home',centre:false,kind:0,owner:'You'}})
+r=await tell(sarah,home.id,'Luna is a 3 year old cat, allergic to fish',{...empty,new_animals:[{name:'Luna',species:'Cat',breed:'',age:'3 years',sex:'Female',color:'',notes:'',allergies:'fish'},{name:'',species:'Cat'}]})
+assert.equal(r.row.data.animals.length,0);assert.equal(r.row.data.proposals.length,1);assert.deepEqual(r.row.data.proposals[0].fields.records[0].title,'Fish');assert.match(r.said.text,/drafted a profile for Luna/)
+row=(await sarah({op:'settle',id:home.id,kind:'proposal',item:r.row.data.proposals[0].id})).row;assert(!row.data.proposals.some(p=>p.open))
+// A lasting medical fact is also only a suggestion.
+r=await tell(sarah,id,'The vet says Leo is allergic to chicken',c=>({records:[{animal:c.animal('Leo'),category:'Allergy',title:'Chicken',details:''},{animal:c.animal('Bella'),category:'Allergy',title:'penicillin allergy',details:''}]}))
+assert.equal(r.row.data.medical.length,3);assert.match(r.said.text,/Save “Chicken” to Leo/);assert.match(r.said.text,/already in Bella/)
+// 14. Descriptions and PDFs become clean fields.
+model=()=>answer({name:' Olive ',species:'Dragon',breed:'Russian tortoise',age:'3 years',sex:'female',color:'',reason:'',days:'-4',notes:'Likes kale',records:[{category:'Allergy',title:'fish',date:'2031-01-01',clinic:'',details:'',follow:'soon'},{category:'Made up',title:'Checkup',date:'2026-12-01',clinic:'Oak Vet',details:'5 mg',follow:'2027-01-05'},{title:''}]})
+const f=(await sarah({op:'intake',id,text:'Olive'})).fields
+assert.deepEqual([f.name,f.species,f.sex,f.days,f.records.length],['Olive','','','',2]);assert.deepEqual([f.records[0].date,f.records[0].follow,f.records[1].category,f.records[1].follow],['','','Other','2027-01-05'])
+await sarah({op:'intake',id,text:'x'.repeat(20001)},400)
+// 15. No key: the app keeps working. Daily limit: a clear stop.
+const plain=visitor({});assert.equal((await plain({op:'load'})).ai,false)
+const p=await plain({op:'create',slot:'family0',zone:'Asia/Kolkata'});assert.deepEqual(await plain({op:'ask',id:p.id,question:'Hi'}),{busy:true})
+const heavy=visitor();await heavy({op:'load'});const h=await heavy({op:'create',slot:'family0',zone:'Asia/Kolkata'});model=()=>answer({answer:'ok'})
+let last;for(let i=0;i<61;i++){if(i%40===39)now+=60000;last=await heavy({op:'ask',id:h.id,question:'Hi'},0)}
+assert.equal(last,429)
+console.log('Kiko logging, repeats, undo, alerts, medicine, planning, answers, bad replies, races, access, failures, drafts, intake and limits passed')
