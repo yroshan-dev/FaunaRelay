@@ -86,11 +86,39 @@ Fill the lists only with what the newest message clearly states.
 - done: only finished care. A plan, an offer, a question, a failed attempt or something from another day is not done. "All the cats" means every cat in the records. "Everyone except one" leaves that one out. Never put medicine here.
 - Two animals with the same name, or an unclear "she": leave the lists empty and ask which one in "answer".
 - concerns: signs reported now, not questions about them. urgent is true for trouble breathing, seizure, collapse, heavy bleeding, poisoning, a swollen belly, or no urine.
-- answer: if the message asks something, answer it from the records in at most two short sentences and say so if the records do not show it. If something needed is missing, ask one short question. Otherwise return an empty string. Never claim that you saved, logged or alerted anything. Small talk gets an empty string.`+pendingRule
+- answer: if the message asks something, answer it from the records in at most two short sentences and say so if the records do not show it. If something needed is missing, ask one short question. Otherwise return an empty string. Never claim that you saved, logged or alerted anything. If the message asks how to use the app, answer that. Small talk gets an empty string.`+pendingRule
+// What Kiko may say about using the app. Every button named here exists on screen,
+// and tests/kiko.mjs checks that, so update both when a label changes.
+function appGuide(d,who){
+ const {centre,sitter}=d.info,pet=centre?'animal':'pet',tab=centre?'Animals':'Pets',people=centre?'Team':'Household',brief=centre?'Shift handover':'Sitter brief'
+ return '\n\nAPP GUIDE for this person'+(sitter?', who is visiting as a pet sitter':who.owner?', who owns this workspace':', who joined by invite')+':\n'+[
+  'Tabs: Home, '+tab+', Planner, Chat and '+people+'. At the top of every page: Ask Kiko, Alerts (the bell) and User profile.',
+  sitter?'A pet sitter cannot add or edit pets, add records or invite people. Only the owner can.':
+  'Add another '+pet+': open '+tab+' and tap "+ Add profile", or tap "+ Add '+pet+'" on Home. Then choose "Fill in manually", "Upload a PDF" or "Describe to Kiko". These three can be combined. Or describe the '+pet+' in Chat and review the profile Kiko drafts. Every workspace can hold more than one '+pet+', even one started as "'+(centre?'Single species':'One pet')+'". That choice is only a starting layout.',
+  ...(sitter?[]:['Change or remove a '+pet+': open its profile from '+tab+', then tap "Edit profile" or "Archive". Archived profiles can be restored. Profiles cannot be deleted.',
+   'Add an allergy, vaccination or vet visit: open the profile and tap "+ Add record", or say it in Chat and tap "Add to medical history" under Kiko\'s reply.',
+   'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".']),
+  'Log finished care: say in Chat who was fed or cared for, or tap "Log" beside the task in Planner.',
+  ...(sitter?[]:['Plan care: tap "+ New task" in Planner, or ask in Chat with a time. Tasks are for today only. Repeating tasks and tasks for another day are not available. Tap "Edit" beside a task to change or cancel it.']),
+  'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. The owner must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
+  'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',
+  'Undo: tap "Undo last change" in Chat. It works only for your own change, and only while it is the latest one.',
+  sitter?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
+  brief+': tap "'+brief+'" on Home for a summary to copy.',
+  'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
+  'Workspaces last up to 24 hours. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login. The app sends no reminders or notifications to phones or email. Chat accepts text only.',
+  'Guided tour: tap "Take a tour" inside Ask Kiko.'
+ ].filter(Boolean).map(x=>'- '+x).join('\n')+`
+How to use the guide:
+- For any question about using the app, answer only from the guide. Name the tab and the exact button. Do not mention "the guide" or "the records".
+- If the guide does not cover it, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
+}
 const askSchema={type:'object',properties:{...pendingFields,answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','answer']}
 const askRules=kikoRules+`
-Answer "question" from the records. Name the person and time when the records show them.
-If the records do not contain the answer, say that and suggest who to ask or where to record it.
+Answer "question". For care questions, use the records. Name the person and time when the records show them.
+If a care question is not answered in the records, say that and suggest who to ask or where to record it.
+"earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
+You can only answer here. You cannot save, log, plan or add anything. If asked to, say to write it in Chat, where you can.
 For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
  name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male']},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
@@ -108,6 +136,8 @@ const asksDose=t=>{
  const about=medication(t)||drug.test(t)
  return about&&/\b(how (much|many)|what (dose|dosage|amount|quantity)|which|can i|could i|should i|is it (ok|okay|safe|fine)|safe to give|recommend|double)\b/i.test(t)||/\b(dose|dosage)\b.*\?/i.test(t)
 }
+// "How much?" straight after a medicine question is still a medicine question.
+const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.
 function safeAnswer(answer,question,records){
  const flat=x=>x.toLowerCase().replace(/[\s,]/g,'')

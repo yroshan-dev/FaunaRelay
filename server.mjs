@@ -352,7 +352,7 @@ async function api(request,db,now,env){
  const raw=request.headers.get('cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  const b=await payload(request)
- fields(b,'op id slot zone input revision day changes label token caregiver name people message question text kind item note')
+ fields(b,'op id slot zone input revision day changes label token caregiver name people message question before text kind item note')
  const live=b.op==='sync'
  if(!live&&await limit(db,'address:'+ip,now,240)===1)await purge(db,now)
  const headers={'Cache-Control':'no-store','Content-Type':'application/json'}
@@ -483,7 +483,9 @@ async function api(request,db,now,env){
    message=lookup(d.messages,b.message)
    check(message&&message.author&&who.speaks(message.author)&&message.day===d.day&&now-Date.parse(message.createdAt)<600000)
    if(message.kiko)return send({row:view(row,iso)})
-  }else if(b.op==='ask'){fields(b,'op id question');text(b.question,400)}
+  }else if(b.op==='ask'){fields(b,'op id question before');text(b.question,400)
+   check(b.before===undefined||Array.isArray(b.before)&&b.before.length<=4)
+   for(const x of b.before||[]){fields(x,'question answer');text(x.question,400);text(x.answer,1000)}}
   else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter,403)}
   if(!env.GEMINI_API_KEY)return send({busy:true})
   await limitDay(db,'ai:'+visitor,now,60);await limitDay(db,'ai-address:'+ip,now,200)
@@ -493,12 +495,14 @@ async function api(request,db,now,env){
   }
   const {ids,about}=kikoContext(d,row.zone,now,b.message)
   if(b.op==='ask'){
-   const said=await gemini(env,askRules,JSON.stringify({...about,question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
-   const answer=said?safeAnswer(clip(said.answer,900),b.question,JSON.stringify(about)):asksDose(b.question)?askVet:''
+   const earlier=(b.before||[]).map(x=>({question:x.question,answer:x.answer})),last=earlier.at(-1)?.question||''
+   const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
+   const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
+   const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?askVet:''
    const full=[pendingList(d,said),answer].filter(Boolean).join('\n')
    return send(full?{answer:full}:{busy:true})
   }
-  const plan=await gemini(env,chatRules,JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
+  const plan=await gemini(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})
   const records=JSON.stringify({...about,recent_messages:undefined})
   // Someone may have saved while the model was thinking. Check against the latest.

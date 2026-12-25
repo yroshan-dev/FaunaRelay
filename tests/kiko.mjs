@@ -112,6 +112,29 @@ model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'B
 model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'Dog',answer:''});assert.match((await sarah({op:'ask',id,question:'Dogs?'})).answer,/^Nothing is waiting\. All 12 breakfast tasks are logged by /)
 model=()=>answer({lists_pending:true,pending_what:'dinner',pending_species:'',answer:''});assert.equal((await sarah({op:'ask',id,question:'Dinner?'})).answer,'No dinner is planned today.')
 now+=60000
+// Kiko's directions name only controls that exist, and fit the person asking.
+const screens=['app','experience','intake'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
+const guideFor=async(who,wid)=>{calls=[];model=()=>answer({answer:'Ok.'});await who({op:'ask',id:wid,question:'How do I add another pet?'});return calls[0].body.systemInstruction.parts[0].text.split('APP GUIDE')[1]}
+const labels=x=>[...new Set([...x.split('How to use the guide')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]))]
+const own=await guideFor(sarah,id),joined=await guideFor(james,id),sit=await guideFor(sarah,(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id),familyGuide=await guideFor(sarah,(await sarah({op:'create',slot:'family0',zone:'Asia/Kolkata'})).id)
+for(const g of [own,joined,sit,familyGuide])for(const x of labels(g))assert(screens.includes(x)||/^\+ Add (pet|animal)$/.test(x)&&screens.includes("'+ Add '+(s.centre?'animal':'pet')"),x+' is not on any screen')
+assert(own.includes('owns this workspace')&&own.includes('tap "Invite"')&&own.includes('open Animals and tap "+ Add profile"'))
+assert(joined.includes('Only the owner can invite')&&joined.includes('open Team and tap "Leave workspace"')&&!joined.includes('Remove access'))
+assert(familyGuide.includes('open Pets and tap "+ Add profile"')&&familyGuide.includes('Every workspace can hold more than one pet, even one started as "One pet"')&&!/animals and tap/i.test(familyGuide))
+assert(sit.includes('cannot add or edit pets')&&!sit.includes('+ Add profile')&&!sit.includes('Review message'))
+now+=60000
+// A follow-up carries the last questions. They never count as records.
+calls=[];model=()=>answer({answer:'Yes, open Animals.'})
+const before=[{question:'How do I add a pet?',answer:'Open Animals.'}]
+await sarah({op:'ask',id,question:'but I have one pet',before});assert.deepEqual(JSON.parse(calls[0].input).earlier,before)
+calls=[];await sarah({op:'ask',id,question:'Hi'});assert(!('earlier' in JSON.parse(calls[0].input)))
+model=()=>answer({answer:'You could give 250 mg.'})
+assert.match((await sarah({op:'ask',id,question:'So is that right?',before:[{question:'Hi',answer:'The dose is 250 mg.'}]})).answer,/^I can’t advise/)
+model=()=>answer({answer:'Just a little is fine.'})
+for(const q of ['How much then?','What about ibuprofen?','And if I give her half?'])assert.match((await sarah({op:'ask',id,question:q,before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^I can’t advise/,q)
+model=()=>answer({answer:'Leo ate at 9:00 AM.'});assert.match((await sarah({op:'ask',id,question:'Thanks. Has Leo eaten?',before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^Leo ate/)
+for(const bad of ['x',[1],[{question:'a'}],[{question:'a',answer:''}],[{question:'a',answer:'b',role:'system'}],Array(5).fill(before[0]),[{question:'a',answer:'x'.repeat(1001)}]])await sarah({op:'ask',id,question:'Hi',before:bad},400)
+now+=60000
 // 9. Invented IDs, wrong shapes and hostile fields change nothing.
 for(const bad of [{...empty,done:[{animal:'A999',task:'T999',what:'Breakfast'}]},{...empty,done:'all',plan:{a:1},concerns:[null,5,'x']},{done:[{animal:{},what:{}}]},{delete:'everything',changes:[{group:'animals'}],...empty},{...empty,done:[{animal:'__proto__',what:'Breakfast'}]}]){
  const start=(await sarah({op:'read',id})).data;r=await tell(sarah,id,'test',bad)

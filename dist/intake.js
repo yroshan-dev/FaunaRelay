@@ -74,7 +74,7 @@ function foundRecords(f){
  return (f.found||[]).filter((r,i)=>f.elements['found'+i]?.checked).map(r=>({category:r.category,title:r.title,date:r.date||localDay(),clinic:r.clinic||r.src,details:r.details,follow:r.follow,by:s.members[chatRole]}))
 }
 function drawFound(f){
- $('found').innerHTML=f.found.length?'<div class=intake><b>Medical details found</b>'+f.found.map((r,i)=>'<label class=consent><input type=checkbox name=found'+i+' '+(r.off?'':'checked')+' onchange="this.form.found['+i+'].off=!this.checked"><span>'+esc(r.category)+' · '+esc(r.title)+(r.date?' · '+healthDate(r.date):'')+(r.details?'<small>'+esc(r.details)+'</small>':'')+(r.follow?'<small>Follow-up '+healthDate(r.follow)+'</small>':'')+'</span></label>').join('')+'<small>Ticked items go into medical history when you save. Check them against the original.</small></div>':''
+ $('found').innerHTML=f.found.length?'<div class=intake><b>Kiko noticed these health details. Untick any that are wrong.</b>'+f.found.map((r,i)=>'<label class=consent><input type=checkbox name=found'+i+' '+(r.off?'':'checked')+' onchange="this.form.found['+i+'].off=!this.checked"><span>'+esc(r.category)+' · '+esc(r.title)+(r.date?' · '+healthDate(r.date):'')+(r.details?'<small>'+esc(r.details)+'</small>':'')+(r.follow?'<small>Follow-up '+healthDate(r.follow)+'</small>':'')+'</span></label>').join('')+'<small>Ticked items go into medical history when you save. Check them against the original.</small></div>':''
 }
 function displayField(k,v){return k==='type'?[...types,'Other'][v]:k==='sex'?genders[v]:v}
 function drawChoices(){

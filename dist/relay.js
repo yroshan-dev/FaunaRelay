@@ -301,9 +301,9 @@ const Relay=(()=>{
   if(waiting&&free())apply()
   else if(!pending)refresh()
  }
- async function ask(question){
+ async function ask(question,before=[]){
   const row=snapshots.get(scope)
-  try{return (await api({op:'ask',id:row.id,question},45000)).answer||''}catch{return ''}
+  try{return (await api({op:'ask',id:row.id,question,...(before.length?{before}:{})},45000)).answer||''}catch{return ''}
  }
  async function intake(text){
   const row=snapshots.get(scope)
