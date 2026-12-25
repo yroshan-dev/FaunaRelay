@@ -519,7 +519,16 @@ async function api(request,db,now){
 export default {
  async fetch(request,env){
   if(new URL(request.url).pathname!=='/api')return env.ASSETS?env.ASSETS.fetch(request):new Response(null,{status:404})
-  try{return await api(request,env.DB,Date.now())}
+  const again=env.SELF_SETUP==='1'?request.clone():null
+  try{
+   try{return await api(request,env.DB,Date.now())}
+   catch(e){
+    // A new database has no tables yet. Create them, then answer the request.
+    if(!again||!/no such table/i.test(e?.message||''))throw e
+    await env.DB.batch(setup.map(q=>env.DB.prepare(q)))
+    return await api(again,env.DB,Date.now())
+   }
+  }
   catch(e){return new Response(null,{status:e instanceof Response?e.status:400,headers:{'Cache-Control':'no-store'}})}
  },
  async scheduled(event,env){await purge(env.DB,Date.now())}

@@ -78,4 +78,8 @@ Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot 
 
 Run `npm run build` to generate `dist/client` and `dist/server/index.js`. The Worker source is in `server.mjs`. The build compiles the fictional starter records from the same setup functions used by the UI. The browser transport and UUID conversion live in `dist/relay.js` and `dist/records.js`. For a new Site, use its own project ID in `.openai/hosting.json`, set the D1 binding to `DB`, leave R2 null and omit the static setting. The private hosting manifest is excluded from the public mirror. The Site applies the SQL under `drizzle/` before deployment. Edit `db/schema.ts` and run `npm run db:generate` to append future migrations.
 
+### Cloudflare
+
+`wrangler.jsonc` holds the Cloudflare setup. Create a D1 database, put its ID in that file and run `npx wrangler deploy`. Missing tables are created on first use because `SELF_SETUP` is on. This applies only to Cloudflare. An hourly trigger deletes expired guest data.
+
 The public demo is for coordination testing. It cannot verify identity or whether a medication was administered. It provides no diagnosis, treatment or dosing advice.
