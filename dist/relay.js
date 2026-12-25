@@ -73,7 +73,7 @@ const Relay=(()=>{
     s=db.list[scope];resume();tab=stateBefore.tab||0;page='space';render()
    }else if(location.hash==='#shelter'){env='demo';open('shelter',0)}
    else{history.replaceState(state(),'');render()}
-  })
+  },undefined,e=>{toast('Couldn’t connect'+(e.status?' ('+e.status+')':'')+'. Reload to try again.',8000);return true})
  }
  function open(key,initialTab=0,input){
   if(!loaded)return init(()=>open(key,initialTab,input))
