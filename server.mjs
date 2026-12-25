@@ -494,15 +494,16 @@ async function api(request,db,now,env){
   const {ids,about}=kikoContext(d,row.zone,now,b.message)
   if(b.op==='ask'){
    const said=await gemini(env,askRules,JSON.stringify({...about,question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
-   const answer=clip(said?.answer,900)
+   const answer=said?safeAnswer(clip(said.answer,900),b.question,JSON.stringify(about)):asksDose(b.question)?askVet:''
    return send(answer?{answer}:{busy:true})
   }
   const plan=await gemini(env,chatRules,JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
-  if(!plan)return send({busy:true})
+  if(!plan&&!asksDose(message.text))return send({busy:true})
+  const records=JSON.stringify({...about,recent_messages:undefined})
   // Someone may have saved while the model was thinking. Check against the latest.
   const saved=await mutate('Kiko’s update',(latest,me,r)=>{
    const m=lookup(latest.messages,b.message)
-   return m&&!m.kiko&&m.day===latest.day&&applyKiko(latest,plan,ids,m,me,r.zone,iso)
+   return m&&!m.kiko&&m.day===latest.day&&applyKiko(latest,plan||{},ids,m,me,r.zone,iso,records)
   })
   return send(saved?{row:saved}:{quiet:true})
  }
