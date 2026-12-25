@@ -10,6 +10,33 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  start(key)
  for(let i=0;i<5;i++)nav(i)
  brief()
+ if(key!=='shelter')assert(!modal.innerHTML.includes('Health to know'))
+ else{
+  const clinic='Willow Creek demo clinic'
+  const five=new Date()
+  five.setDate(five.getDate()+5)
+  const due=five.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+  const original=['Bella · Allergy · Penicillin allergy · '+clinic,'Max · Condition · Sensitive stomach · '+clinic,'Mochi · Follow-up '+due+' · Routine check · '+clinic]
+  assert.deepEqual(healthToKnow(),original)
+  assert(modal.innerHTML.includes(['Health to know',...original,'','Still open'].join(String.fromCharCode(10))))
+  assert.equal(s.pets.flatMap(p=>p.health||[]).length,3)
+  assert.equal(s.pets[20].health[0].category,'Veterinary visit')
+  profile(12)
+  assert(modal.innerHTML.indexOf('Penicillin allergy')>0)
+  assert(modal.innerHTML.indexOf('Penicillin allergy')<modal.innerHTML.indexOf('Leave the carrier'))
+  profile(0);assert(!modal.innerHTML.includes('<strong>Allergy</strong>'))
+  s.pets[12].archived=true
+  assert.deepEqual(healthToKnow(),original.slice(1))
+  s.pets[0].health[0].follow=localDay(-1)
+  assert.equal(healthToKnow().filter(x=>x.includes('Check whether completed')).length,1)
+  s.pets[0].health[0].follow=localDay()
+  assert(!healthToKnow().join('').includes('Check whether completed'))
+  s.pets[20].health=[]
+  resetAsk()
+  const confirmReset=modal.innerHTML.match(/onclick="([^"]+)" *>Confirm reset/)
+  assert(confirmReset);eval(confirmReset[1])
+  assert.deepEqual(healthToKnow(),original)
+ }
  for(let i=0;i<s.pets.length;i++)profile(i)
  chooseAnimal();assert.match(modal.innerHTML,/Fill in manually.*Upload a PDF.*Describe to Kiko/)
  if(key==='shelter'){
@@ -20,6 +47,18 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  }
 }
 sitter();brief()
+assert(!modal.innerHTML.includes('Health to know'))
+s.pets[0].health=[{category:'Allergy',title:'Hay & grass',clinic:'Test clinic'}]
+brief()
+assert(modal.innerHTML.includes('Cooper · Allergy · Hay &amp; grass · Test clinic'))
+const rendered=modal.innerHTML.split('<div id=summary style="white-space:pre-wrap">')[1].split('</div>')[0]
+const savedGet=document.getElementById
+document.getElementById=k=>k==='summary'?{textContent:rendered}:savedGet(k)
+let copied
+const navigator={clipboard:{writeText:text=>{copied=text}}}
+copyBrief()
+assert.equal(copied,rendered)
+document.getElementById=savedGet
 db.list.my1=model('Wilson',false);db.list.local2=model('Jones',true)
 enterMode('guest');assert(!app.innerHTML.includes('Miller'));assert(app.innerHTML.includes('Wilson'));start('my1');assert(!s.pets.length);assert(!intakeUI('manual').includes('Try Olive'))
 enterMode('personal');assert(!app.innerHTML.includes('Wilson'));assert(app.innerHTML.includes('Jones'));enterMode('demo');assert(!app.innerHTML.includes('Wilson'));assert(!app.innerHTML.includes('Jones'))
