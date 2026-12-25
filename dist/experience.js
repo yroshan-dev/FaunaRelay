@@ -156,7 +156,7 @@ function tourStep(dir){
  let overlay=$('tour')
  $('app').inert=true
  overlay.hidden=false
- overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class="spread loginRow">${brand}${btn('Skip',"stopTour('skip')",'plain')}</div><small>${tour.step+1} of 8</small><h2>${title}</h2><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===7?'Finish':'Next','tourStep(1)','primary')}</div></section>`
+ overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class="spread loginRow">${brand()}${btn('Skip',"stopTour('skip')",'plain')}</div><small>${tour.step+1} of 8</small><h2>${title}</h2><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===7?'Finish':'Next','tourStep(1)','primary')}</div></section>`
  window.scrollTo(0,0);placeTour();overlay.querySelector('.primary').focus({preventScroll:true})
  requestAnimationFrame(()=>Crew.greet(document.querySelector('#guide .friend')))
 }
