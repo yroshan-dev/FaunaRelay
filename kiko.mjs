@@ -76,7 +76,7 @@ const chatSchema={type:'object',properties:{
  concerns:list({animal:animalId,what:{type:'string',description:'The sign in two to six words, such as Vomiting since morning'},urgent:{type:'boolean'}},'Signs of illness, injury or danger reported now.'),
  medicine:list({animal:animalId},'Animals whose medicine the author says was given, may have been given or was missed.'),
  records:list({animal:animalId,category:{type:'string',enum:healthKinds},title:str,details:str},'Lasting medical facts, such as an allergy or a vaccination.'),
- new_animals:list({name:str,species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male']},color:str,notes:str,allergies:str},'Animals described in the message that are not in the records.'),
+ new_animals:list({name:str,species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,notes:str,allergies:str},'Animals described in the message that are not in the records.'),
  ...pendingFields,
  answer:{type:'string',description:'See the rules. Often empty.'}
 },required:['done','plan','concerns','medicine','records','new_animals','lists_pending','pending_what','pending_species','answer']}
@@ -115,15 +115,19 @@ How to use the guide:
 - If it is listed as NOT AVAILABLE, say plainly that the app cannot do that yet, then name the closest thing it can do.
 - If the guide does not cover it at all, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
 }
-const askSchema={type:'object',properties:{...pendingFields,answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','answer']}
+const askSchema={type:'object',properties:{...pendingFields,request:{type:'boolean',description:'True only when the person asks you to do something now: add an animal, log finished care, plan a task, or record a health fact or concern. False for questions, including how to do it themselves.'},answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','request','answer']}
 const askRules=kikoRules+`
 Answer "question". For care questions, use the records. Name the person and time when the records show them. Give a date only if that same fact has one.
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
 "earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
-You can only answer here. You cannot save, log, plan or add anything. If asked to, say to write it in Chat, where you can.
+This is the Ask Kiko window, not Chat. Never call it Chat and never say "here in Chat". Nothing is saved from here, so never claim that you added, logged or planned anything.
+When someone asks you to do something, or simply tells you about care or an animal to record, set "request" to true and answer with one short sentence: they can tap "Send to Chat" below and you will do it there. The app shows that button and posts their newest question word for word.
+- The newest question must hold the details itself. If a name or another needed detail is missing or only in an earlier question, set "request" to false and ask them to write it in one message.
+- If the APP GUIDE says this person cannot do it, set "request" to false and say who can.
+- If that animal or record already exists, set "request" to false and say so.
 For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
- name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male']},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
+ name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
  notes:{type:'string',description:'Feeding, behaviour and handling notes that fit no other field'},
  records:list({category:{type:'string',enum:healthKinds},title:str,date:{type:'string',description:'YYYY-MM-DD, or empty'},clinic:str,details:str,follow:{type:'string',description:'Follow-up date YYYY-MM-DD, or empty'}},'Allergies, conditions, vaccinations, visits, procedures and results. Keep any medicine exactly as written, inside details.')
 },required:['name','species','breed','age','sex','color','reason','days','notes','records']}
@@ -138,6 +142,8 @@ const asksDose=t=>{
  const about=medication(t)||drug.test(t)
  return about&&/\b(how (much|many)|what (dose|dosage|amount|quantity)|which|can i|could i|should i|is it (ok|okay|safe|fine)|safe to give|recommend|double)\b/i.test(t)||/\b(dose|dosage)\b.*\?/i.test(t)
 }
+// Asked to do something in Ask Kiko, the person gets a button that posts it in Chat.
+const sendHint='Tap “Send to Chat” and I can do that there.'
 // "How much?" straight after a medicine question is still a medicine question.
 const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.
@@ -250,7 +256,9 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
   const drafted=[]
   for(const x of listOf(plan.new_animals).slice(0,8)){
    const name=clip(x.name,120)
-   if(!name||d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())||d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase()))continue
+   if(!name)continue
+   if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
+   if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for your review.');continue}
    const f={name,species:species.includes(x.species)?x.species:'Other',sex:['Female','Male'].includes(x.sex)?x.sex:'Unknown',notes:clip(x.notes,1000)}
    for(const k of ['breed','age','color'])f[k]=clip(x[k],120)
    const allergies=clip(x.allergies,200)

@@ -803,7 +803,7 @@ function importChat(){
  if(rows.length)update(()=>rows.forEach(r=>record(r.by,r.text,r.time,r.importDay)))
 }
 function showAnswers(){
- let el=$('response');el.innerHTML=(s.asks||[]).map(entry=>'<div class="bubble mine">'+esc(entry.question)+'</div><div class=bubble><b>Kiko</b>'+entry.answer+'</div>').join('')
+ let el=$('response');el.innerHTML=(s.asks||[]).map((entry,i)=>'<div class="bubble mine">'+esc(entry.question)+'</div><div class=bubble><b>Kiko</b>'+entry.answer+'</div>'+(entry.chat?'<div class=drafts>'+btn('Send to Chat','sendAsk('+i+')','soft')+'</div>':'')).join('')
  el.scrollTop=el.scrollHeight
 }
 function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .dialogBody .friend')));box('Ask Kiko',`<div class=center>${av(8,105)}<p>${remote?.ai()?'Ask anything about today’s care or your records.':'Ask about tasks, meals or alerts.'}</p></div><div class=tools>${btn('Care and hygiene','chooseGuide()')+btn('What’s left today?',`ask('pending')`)+btn('Who fed them?',`ask('fed')`)+btn('Any alerts?',`ask('alerts')`)}</div><div id=response></div><form class=send onsubmit="event.preventDefault();ask(this.q.value)"><input name=q maxlength=300 placeholder="Ask about today’s care" aria-label="Question"><button class=primary>Ask</button></form>${btn('Take a tour','startTour()','full')+btn(handover(),'brief()','soft full')}`);showAnswers()}
@@ -811,15 +811,22 @@ function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dia
 function earlierAsks(){
  return (s.asks||[]).slice(-4).map(x=>({question:x.question.slice(0,400),answer:new DOMParser().parseFromString(x.answer.replace(/<br>|<\/p>|<\/h3>/g,'$&\n'),'text/html').body.textContent.trim().slice(0,1000)})).filter(x=>x.question&&x.answer)
 }
+// Posts a request from Ask Kiko in Chat, in the person's own words. Kiko acts on it there.
+function sendAsk(i){
+ const entry=s.asks[i];if(!entry?.chat)return
+ let sent;update(()=>{record(s.members[chatRole],entry.question);sent=s.messages.at(-1)})
+ const show=()=>{if(remote.defer(show))return;entry.chat=false;nav(3);remote.read(sent)}
+ if(sent)show()
+}
 async function askKiko(q){
  const form=document.querySelector('dialog .send'),where=s
  if(form.busy)return
  const before=earlierAsks()
  form.busy=true;const entry={question:q,answer:'<p>Kiko is checking the records…</p>'}
  ;(s.asks??=[]).push(entry);s.asks=s.asks.slice(-12);showAnswers();form.q.value=''
- const answer=await remote.ask(q,before)
+ const {answer,chat}=await remote.ask(q,before)
  form.busy=false;where.asks=where.asks.filter(x=>x!==entry);if(s!==where)s.asks=(s.asks||[]).filter(x=>x!==entry)
- if(answer)(s.asks??=[]).push({question:q,answer:'<p>'+esc(answer).replaceAll('\n','<br>')+'</p>'})
+ if(answer)(s.asks??=[]).push({question:q,answer:'<p>'+esc(answer).replaceAll('\n','<br>')+'</p>',chat:!!chat})
  if(!form.isConnected)return
  if(answer)showAnswers()
  else{ask(q,true);toast('Kiko is busy. This answer uses simple rules.',6000)}

@@ -303,7 +303,7 @@ const Relay=(()=>{
  }
  async function ask(question,before=[]){
   const row=snapshots.get(scope)
-  try{return (await api({op:'ask',id:row.id,question,...(before.length?{before}:{})},45000)).answer||''}catch{return ''}
+  try{return await api({op:'ask',id:row.id,question,...(before.length?{before}:{})},45000)}catch{return {}}
  }
  async function intake(text){
   const row=snapshots.get(scope)
