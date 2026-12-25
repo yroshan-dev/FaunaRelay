@@ -98,16 +98,6 @@ function applyMotion(){
  document.body.classList.toggle('motionOn',motionMode==='on')
 }
 applyMotion()
-function playDesktop(){
- if(motionMode==='off'||(motionMode==='auto'&&matchMedia('(prefers-reduced-motion: reduce)').matches)){
-  motionMode='on'
-  try{localStorage.frMotion='on'}catch{}
-  applyMotion()
- }
- Crew.sync()
- for(const el of document.querySelectorAll('#app .friend[data-rig]'))Crew.greet(el)
- toast('Animations on · Hover over a character')
-}
 function setMotion(mode){
  motionMode=mode;applyMotion()
  try{localStorage.frMotion=mode}catch{}

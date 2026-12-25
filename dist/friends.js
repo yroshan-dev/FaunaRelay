@@ -66,10 +66,6 @@ function animate(now){
  let t=now/1000
  for(let a of actors){if(!a.el.isConnected){detach(a);continue}if(!a.visible&&!paused)continue;
  let {set,k,cat,dog}=a,dt=(now-a.last)/1000,active=dt>=0&&dt<1.65&&!paused,phase=active?Math.sin(dt*Math.PI/1.65):0
- // The welcome characters greet visitors in turn, including on touch screens.
- if(!paused&&a.welcome&&!active&&now>=a.nextHello){
-  a.last=now;a.nextHello=now+12400
- }
  let settle=active?phase*phase:0
  let wave=paused?0:Math.sin(t*2+a.offset),bob=paused?0:Math.sin(t*1.9+a.offset)
  let dx=0,dy=0
@@ -130,9 +126,7 @@ function sync(){
   let parts={},kind=el.dataset.rig
   el.querySelectorAll('[data-part]').forEach(n=>(parts[n.dataset.part]??=[]).push(n))
   function set(p,v){parts[p]?.forEach(n=>n.setAttribute('transform',v))}
-  const welcome=!!el.closest?.('.welcomeRoom')
-  const delay=kind==='kiko'?350:kind==='dog'?3700:7200
-  el.actor={el,set,welcome,nextHello:performance.now()+delay,species:Number(kind),k:kind==='kiko',dog:kind==='dog',cat:kind==='cat',offset:Math.random()*6,x:0,y:0,last:-10000,blink:performance.now()/1000+Math.random()*3+.5,visible:true}
+  el.actor={el,set,species:Number(kind),k:kind==='kiko',dog:kind==='dog',cat:kind==='cat',offset:Math.random()*6,x:0,y:0,last:-10000,blink:performance.now()/1000+Math.random()*3+.5,visible:true}
   actors.add(el.actor);watch.observe(el)
  })
  cancelAnimationFrame(frame);animate(performance.now())
@@ -141,7 +135,7 @@ function greet(el){
  if(!el||paused)return
  if(!el.actor||!actors.has(el.actor)||performance.now()-lastFrame>650)sync()
  let a=el.actor
- if(a){a.visible=true;let now=performance.now();if(a.welcome)a.nextHello=now+12400;if(now-a.last<1650)return;a.last=now;if(a.cat)a.blink=now/1000+3.5}
+ if(a){a.visible=true;let now=performance.now();if(now-a.last<1650)return;a.last=now;if(a.cat)a.blink=now/1000+3.5}
  else {el.classList.remove('react');void el.offsetWidth;el.classList.add('react')}
 }
 // A desktop pointer can return after a suspended tab without a focus event.

@@ -30,8 +30,7 @@ function state(){return {page,env,scope,kind,tab,chatRole}}
 function go(x){closeBox();if(['modes','welcome'].includes(x)){env='';s=null;scope='';prev=null;historyStack=[]}page=x;history.pushState(state(),'');render();window.scrollTo(0,0)}
 history.replaceState(state(),'')
 window.onpopstate=e=>{stopTour();closeBox();let d=e.state||{};env=d.env||"";kind=d.kind;tab=d.tab||0;scope=d.scope;s=db.list[scope];chatRole=0;filter='';historyStack=[];prev=null;if(s)resume();page=d.page==='space'&&!s?'choose':d.page||'welcome';render()}
-const playCharacters=btn('▶ Play animations','playDesktop()','plain desktopPlay')
-function titlebar(back){if(!back)return `<header class=toolbar>${brand}<div class=row>${playCharacters}${mode}${btn(back?'Back':'Sign up',back?`go('${back}')`:'accountPreview(true)',back?'plain':'soft')}</div></header>`;return `<header class="toolbar inside">${brand}<div class=row>${playCharacters}${badge()}${btn('Back',"go('"+back+"')",'plain')}${env?userButton():mode}</div></header>`}
+function titlebar(back){if(!back)return `<header class=toolbar>${brand}<div class=row>${mode}${btn(back?'Back':'Sign up',back?`go('${back}')`:'accountPreview(true)',back?'plain':'soft')}</div></header>`;return `<header class="toolbar inside">${brand}<div class=row>${badge()}${btn('Back',"go('"+back+"')",'plain')}${env?userButton():mode}</div></header>`}
 function accountPreview(register=false){box(register?'Create account':'Log in',`<div class=center>${av(7,100)}<p>Preview only. Sign-in isn’t connected.</p></div><button class=full disabled>Continue with Google</button>${register?'<label>Name<input disabled placeholder="Emily Miller"></label>':''}<label>Email<input disabled placeholder="emily@example.com"></label><label>Password<input disabled placeholder="••••••••"></label>${btn('Preview personal account',"enterMode('personal')",'soft full')+btn('Explore as guest',"go('modes')",'primary full')+btn(register?'Preview login':'Preview sign up',`accountPreview(${!register})`,'plain full')}`)}
 function tile(i,name,desc,link,fn,j,p){return btn(`<div class=art>${p?picture(p,140):av(i,140)}${j===undefined?'':av(j,120)}</div><div class=copy><strong>${name}</strong><p>${desc}</p><b>${link}</b></div>`,fn,'tile')}
 function pick(k){kind=k;go('pick')}
@@ -98,36 +97,11 @@ seedPhotos()
 function nav(n){tab=n;filter='';go('space')}
 function join(){box('Caregiver access',`<p>Try a sitter’s view. Check Cooper’s breakfast and log a walk.</p>${btn('View as sitter','sitter()','primary full')}`)}
 function sitter(){let a=model('Cooper’s care circle',false,true);a.pets=[{...animal(0),sample:"cooper",notes:"The blue harness is by the door."}];a.members=['Jessica Wilson'];a.messages=[{by:people[1],text:'I fed Cooper at 7:15. The blue harness is by the door.',time:'7:15 AM'}];a.tasks=[task(0,'Breakfast','07:15',0,true,0),task(0,'Evening walk','18:00',0)];a.sitter=true;db.list.sitter??=a;start('sitter')}
-function welcomeRoom(){
- const crew=[[0,'Cooper'],['k','Kiko'],[1,'Bella']].map(([i,name])=>btn(Crew.art(i,230),'Crew.greet(this.firstElementChild)','roomFriend','Say hello to '+name)).join('')
- return `<div class=welcomeRoom>
-<svg class=interior viewBox="105 0 790 460" aria-hidden=true>
-<defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--shine)"/></linearGradient>
-<linearGradient id="floor" x2="0" y2="1"><stop stop-color="var(--shade)" stop-opacity=".18"/><stop offset="1" stop-color="var(--floor)" stop-opacity="0"/></linearGradient>
-<clipPath id="view"><path d="M276 279V0H724V279Z"/></clipPath>
-<g id="tree"><rect x="-7" width="14" y="-126" height="140" fill="#96684a"/><path fill="var(--hill)" d="M0 -200C60 -200 115 -31 0 -38C-107 -30 -59 -200 0 -200"/><path fill="#326545" opacity=".26" d="M0 -200Q55 -64 -45 -59C26 12 106 -105 0 -200"/></g>
-<g id="pot"><path d="M0 0Q-61 -114 -28 -164M0 0Q0 -81 60 -125M0 0Q-11 -56 -65 -68" fill="none" stroke="#416746" stroke-width="5"/><g fill="#64975a"><path d="M-16 -93Q-86 -108 -21 -207Q22 -167 -16 -93"/><path d="M15 -63Q7 -144 90 -150Q90 -86 15 -63"/><path d="M-20 -34Q-81 -25 -91 -105Q-32 -97 -20 -34"/></g><path fill="#89ae63" d="M-4 0Q-26 -72 28 -102Q52 -55 -4 0M-8 -23Q45 -81 85 -46Q73 -6 -8 -23"/><ellipse cy="56" rx="63" ry="9" fill="#543924" opacity=".18"/><path d="M-45 -12H45L32 47Q30 62 0 62Q-30 62 -32 47Z" fill="#c27753"/><path d="M-30 -8H37L25 48Q17 58 -12 52Z" fill="#e1986e"/><rect x="-50" y="-19" width="100" height="21" rx="8" fill="#edaf80"/></g>
-</defs>
-<g clip-path="url(#view)"><rect width="1000" height="280" fill="url(#sky)"/><circle cx="623" cy="67" r="36" fill="#fffad4"/><circle class=moon cx="608" cy="54" r="32" fill="#3d5672"/>
-<path class=day d="M295 95q3 -26 35 -23q42 -65 82 0q32 -5 39 23Z" fill="#fff" opacity=".82"/><path class=moon d="M349 44v16m-8 -8h16M400 123v10m-5 -5h10M550 29v12m-6 -6h12" stroke="#fff" stroke-width="3"/>
-<path d="M242 218Q442 69 600 171T790 103V320H231Z" fill="var(--hill)"/><path d="M232 260Q570 235 758 128L805 320H220Z" fill="#497b5c" opacity=".52"/><use href="#tree" transform="translate(328 273) scale(.77)"/><use href="#tree" transform="translate(698 257) scale(.86)"/></g>
-<path d="M268 0V275H732V0M500 0V273M270 124H730" stroke="var(--frame)" fill="none" stroke-width="14"/><rect x="235" y="267" width="530" height="19" rx="9" fill="var(--frame)"/>
-<path d="M149 0Q148 118 203 176L154 322H280L251 180Q308 95 333 0" fill="#83a68b"/><path d="M188 0Q193 136 228 172L203 321H255L235 177Q278 86 289 0" fill="#aec4a0"/><path d="M793 0Q783 98 755 176L718 321H843L808 177Q855 76 848 0" fill="#84a68a"/><path d="M682 0Q697 126 762 182L731 322H793L779 177Q810 80 812 0" fill="#aec4a0"/>
-<path d="M196 169l65 8m489 0l65 -8" stroke="#e1af67" stroke-width="13" stroke-linecap="round"/>
-<path d="M0 313H1000" stroke="var(--frame)" stroke-width="20"/><path d="M0 323H1000V460H0Z" fill="var(--floor)"/><rect y="323" width="1000" height="137" fill="url(#floor)"/>
-<path d="M0 367H1000M0 428H1000M120 324L20 460M872 324L992 460" stroke="var(--shade)" opacity=".18" stroke-width="3"/>
-<path class=day d="M295 0H626L953 460H606Z" fill="#fffbd2" opacity=".17"/>
-<ellipse cx="500" cy="396" rx="421" ry="59" fill="#674634" opacity=".24"/><ellipse cx="500" cy="390" rx="422" ry="58" fill="var(--rug)"/><ellipse cx="500" cy="390" rx="397" ry="49" fill="none" stroke="#fff6da" stroke-width="4" stroke-dasharray="12 6" opacity=".65"/>
-<g class="pouf"><ellipse cx="500" cy="370" rx="96" ry="16" fill="var(--shade)" opacity=".22"/><rect x="414" y="289" width="172" height="85" rx="33" fill="#b96b4b"/><ellipse cx="500" cy="294" rx="86" ry="24" fill="#e59b6c"/><path d="M418 318Q500 350 582 318" stroke="#f6c892" fill="none" stroke-width="4" stroke-dasharray="9 4"/></g>
-<use href="#pot" transform="translate(62 305) scale(.91)"/><use href="#pot" transform="translate(948 323) scale(-.73 .73)"/>
-</svg><div class=cast>${crew}</div></div>`
-}
 function portraitWithAvatar(p){
  return media(p)?'<div class=portraitPair>'+picture(p,124)+Crew.art(p.i,78,p.tint||0)+'</div>':picture(p,144)
 }
 function screens(){
-if(page==='welcome')return titlebar('')+`<main class=hero><article><span class=pill>Family & shelter care</span><h1>Welcome to<br>FaunaRelay</h1><p>Keep meals, walks and care updates in one place. Kiko helps everyone see what’s done and what’s next.</p><div class=actions>${btn('Log in','accountPreview()','primary')+btn('Explore as guest',`go('modes')`,'primary')}</div><small>No account needed to try the demo.</small></article>${welcomeRoom()}</main>`
+if(page==='welcome')return titlebar('')+`<main class=hero><article><span class=pill>Family & shelter care</span><h1>Welcome to<br>FaunaRelay</h1><p>Keep meals, walks and care updates in one place. Kiko helps everyone see what’s done and what’s next.</p><div class=actions>${btn('Log in','accountPreview()','primary')+btn('Explore as guest',`go('modes')`,'primary')}</div><small>No account needed to try the demo.</small></article><img src="welcome.webp" alt="Kiko greeting Cooper and Bella in a sunny living room"></main>`
 if(page!=='space')return hub()
 
 return workspace()}
@@ -209,7 +183,7 @@ function count(){return activeTasks().filter(t=>t.done).length}
 function stat(label,value){if(value===1&&label.endsWith('s'))label=label.slice(0,-1);return `<div class=stat><b>${value}</b><small>${label}</small></div>`}
 function alerts(){return (s.block===0||s.block===1||s.block===3?1:0)+s.med.filter(medOpen).length+(s.repeats||[]).filter(r=>!r.closed).length}
 function workspace(){let tabs=['Home',s.centre?'Animals':'Pets','Planner','Chat',s.centre?'Team':'Household'],names=['Home','Pets','Planner','Chat','Team']
-return `<div class=shell><aside>${brand}${btn(icon('switch')+'Switch workspace',`go('choose')`,'soft')}<nav>${tabs.map((t,i)=>btn(icon(names[i])+t,`nav(${i})`,tab===i?'active':'')).join('')}</nav><div class=bottom>${playCharacters}<p class=sub>${namesByMode[env]} · This tab only</p>${btn('Settings','settings()','soft full')}</div></aside><main class=content><div class="spread top"><div class=row>${btn(icon('switch'),"go('choose')",'plain mobile','Switch workspace')}<div class=spaceName>${badge()}<strong>${esc(s.name)}</strong></div></div><div class=row>${btn(av(6,36)+'<span class=kikoLabel>Ask Kiko</span>','kiko()','plain','Ask Kiko')+btn(icon('bell')+(alerts()||''),'notifications()','plain','Alerts')+userButton()}</div></div>${[home,animals,planner,chat,members][tab]()}</main></div>`}
+return `<div class=shell><aside>${brand}${btn(icon('switch')+'Switch workspace',`go('choose')`,'soft')}<nav>${tabs.map((t,i)=>btn(icon(names[i])+t,`nav(${i})`,tab===i?'active':'')).join('')}</nav><div class=bottom><p class=sub>${namesByMode[env]} · This tab only</p>${btn('Settings','settings()','soft full')}</div></aside><main class=content><div class="spread top"><div class=row>${btn(icon('switch'),"go('choose')",'plain mobile','Switch workspace')}<div class=spaceName>${badge()}<strong>${esc(s.name)}</strong></div></div><div class=row>${btn(av(6,36)+'<span class=kikoLabel>Ask Kiko</span>','kiko()','plain','Ask Kiko')+btn(icon('bell')+(alerts()||''),'notifications()','plain','Alerts')+userButton()}</div></div>${[home,animals,planner,chat,members][tab]()}</main></div>`}
 
 function resetAsk(){box('Clear changes?',`<p>Only this workspace will change.</p>${btn('Confirm reset',"histories.delete(scope);delete db.list[scope];save();if(scope==='sitter')sitter();else if(s.demo)start(scope);else go('choose')",'primary full')}`)}
 function notifications(){box('Alerts','<div class=center>'+av(8,82)+'</div>'+(warnings()||'<p>No alerts.</p>'))}
