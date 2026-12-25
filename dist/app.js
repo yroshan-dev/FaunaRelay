@@ -98,8 +98,36 @@ seedPhotos()
 function nav(n){tab=n;filter='';go('space')}
 function join(){box('Caregiver access',`<p>Try a sitter’s view. Check Cooper’s breakfast and log a walk.</p>${btn('View as sitter','sitter()','primary full')}`)}
 function sitter(){let a=model('Cooper’s care circle',false,true);a.pets=[{...animal(0),sample:"cooper",notes:"The blue harness is by the door."}];a.members=['Jessica Wilson'];a.messages=[{by:people[1],text:'I fed Cooper at 7:15. The blue harness is by the door.',time:'7:15 AM'}];a.tasks=[task(0,'Breakfast','07:15',0,true,0),task(0,'Evening walk','18:00',0)];a.sitter=true;db.list.sitter??=a;start('sitter')}
+function welcomeRoom(){
+ const crew=[[0,'Cooper'],['k','Kiko'],[1,'Bella']].map(([i,name])=>btn(Crew.art(i,230),'Crew.greet(this.firstElementChild)','roomFriend','Say hello to '+name)).join('')
+ return `<div class=welcomeRoom>
+<svg class=interior viewBox="105 0 790 460" aria-hidden=true>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--shine)"/></linearGradient>
+<linearGradient id="floor" x2="0" y2="1"><stop stop-color="var(--shade)" stop-opacity=".18"/><stop offset="1" stop-color="var(--floor)" stop-opacity="0"/></linearGradient>
+<clipPath id="view"><path d="M276 279V0H724V279Z"/></clipPath>
+<g id="tree"><rect x="-7" width="14" y="-126" height="140" fill="#96684a"/><path fill="var(--hill)" d="M0 -200C60 -200 115 -31 0 -38C-107 -30 -59 -200 0 -200"/><path fill="#326545" opacity=".26" d="M0 -200Q55 -64 -45 -59C26 12 106 -105 0 -200"/></g>
+<g id="pot"><path d="M0 0Q-61 -114 -28 -164M0 0Q0 -81 60 -125M0 0Q-11 -56 -65 -68" fill="none" stroke="#416746" stroke-width="5"/><g fill="#64975a"><path d="M-16 -93Q-86 -108 -21 -207Q22 -167 -16 -93"/><path d="M15 -63Q7 -144 90 -150Q90 -86 15 -63"/><path d="M-20 -34Q-81 -25 -91 -105Q-32 -97 -20 -34"/></g><path fill="#89ae63" d="M-4 0Q-26 -72 28 -102Q52 -55 -4 0M-8 -23Q45 -81 85 -46Q73 -6 -8 -23"/><ellipse cy="56" rx="63" ry="9" fill="#543924" opacity=".18"/><path d="M-45 -12H45L32 47Q30 62 0 62Q-30 62 -32 47Z" fill="#c27753"/><path d="M-30 -8H37L25 48Q17 58 -12 52Z" fill="#e1986e"/><rect x="-50" y="-19" width="100" height="21" rx="8" fill="#edaf80"/></g>
+</defs>
+<g clip-path="url(#view)"><rect width="1000" height="280" fill="url(#sky)"/><circle cx="623" cy="67" r="36" fill="#fffad4"/><circle class=moon cx="608" cy="54" r="32" fill="#3d5672"/>
+<path class=day d="M295 95q3 -26 35 -23q42 -65 82 0q32 -5 39 23Z" fill="#fff" opacity=".82"/><path class=moon d="M349 44v16m-8 -8h16M400 123v10m-5 -5h10M550 29v12m-6 -6h12" stroke="#fff" stroke-width="3"/>
+<path d="M242 218Q442 69 600 171T790 103V320H231Z" fill="var(--hill)"/><path d="M232 260Q570 235 758 128L805 320H220Z" fill="#497b5c" opacity=".52"/><use href="#tree" transform="translate(328 273) scale(.77)"/><use href="#tree" transform="translate(698 257) scale(.86)"/></g>
+<path d="M268 0V275H732V0M500 0V273M270 124H730" stroke="var(--frame)" fill="none" stroke-width="14"/><rect x="235" y="267" width="530" height="19" rx="9" fill="var(--frame)"/>
+<path d="M149 0Q148 118 203 176L154 322H280L251 180Q308 95 333 0" fill="#83a68b"/><path d="M188 0Q193 136 228 172L203 321H255L235 177Q278 86 289 0" fill="#aec4a0"/><path d="M793 0Q783 98 755 176L718 321H843L808 177Q855 76 848 0" fill="#84a68a"/><path d="M682 0Q697 126 762 182L731 322H793L779 177Q810 80 812 0" fill="#aec4a0"/>
+<path d="M196 169l65 8m489 0l65 -8" stroke="#e1af67" stroke-width="13" stroke-linecap="round"/>
+<path d="M0 313H1000" stroke="var(--frame)" stroke-width="20"/><path d="M0 323H1000V460H0Z" fill="var(--floor)"/><rect y="323" width="1000" height="137" fill="url(#floor)"/>
+<path d="M0 367H1000M0 428H1000M120 324L20 460M872 324L992 460" stroke="var(--shade)" opacity=".18" stroke-width="3"/>
+<path class=day d="M295 0H626L953 460H606Z" fill="#fffbd2" opacity=".17"/>
+<ellipse cx="500" cy="396" rx="421" ry="59" fill="#674634" opacity=".24"/><ellipse cx="500" cy="390" rx="422" ry="58" fill="var(--rug)"/><ellipse cx="500" cy="390" rx="397" ry="49" fill="none" stroke="#fff6da" stroke-width="4" stroke-dasharray="12 6" opacity=".65"/>
+<g class="pouf"><ellipse cx="500" cy="370" rx="96" ry="16" fill="var(--shade)" opacity=".22"/><rect x="414" y="289" width="172" height="85" rx="33" fill="#b96b4b"/><ellipse cx="500" cy="294" rx="86" ry="24" fill="#e59b6c"/><path d="M418 318Q500 350 582 318" stroke="#f6c892" fill="none" stroke-width="4" stroke-dasharray="9 4"/></g>
+<use href="#pot" transform="translate(62 305) scale(.91)"/><use href="#pot" transform="translate(948 323) scale(-.73 .73)"/>
+</svg><div class=cast>${crew}</div></div>`
+}
+function portraitWithAvatar(p){
+ return media(p)?'<div class=portraitPair>'+picture(p,124)+Crew.art(p.i,78,p.tint||0)+'</div>':picture(p,144)
+}
 function screens(){
-if(page==='welcome')return titlebar('')+`<main class=hero><article><span class=pill>Family & shelter care</span><h1>Welcome to<br>FaunaRelay</h1><p>Keep meals, walks and care updates in one place. Kiko helps everyone see what’s done and what’s next.</p><div class=actions>${btn('Log in','accountPreview()','primary')+btn('Explore as guest',`go('modes')`,'primary')}</div><small>No account needed to try the demo.</small></article><img src="welcome.webp" alt="Kiko greeting Cooper and Bella in a sunny living room"></main>`
+if(page==='welcome')return titlebar('')+`<main class=hero><article><span class=pill>Family & shelter care</span><h1>Welcome to<br>FaunaRelay</h1><p>Keep meals, walks and care updates in one place. Kiko helps everyone see what’s done and what’s next.</p><div class=actions>${btn('Log in','accountPreview()','primary')+btn('Explore as guest',`go('modes')`,'primary')}</div><small>No account needed to try the demo.</small></article>${welcomeRoom()}</main>`
 if(page!=='space')return hub()
 
 return workspace()}
@@ -203,7 +231,7 @@ function animals(){let groups=Array.from(new Set(currentPets().map(p=>p.type)))
 return `<div class=spread><h1>${s.centre?'Animal registry':'My pets'}</h1>${!s.sitter?btn('+ Add profile','chooseAnimal()','primary'):''}</div><p id=matches>${registryCount(s.pets.filter(p=>filter===':archived'?p.archived:!p.archived&&(!filter||p.type===filter)).length)}</p><div class=tools>${(s.pets.some(p=>p.archived)?btn('Archived',"filter=':archived';render()",filter===':archived'?'active':''):'')+btn('All',"filter='';render()",filter?'':'active')+groups.map(g=>btn(esc(g),`setFilter(${s.pets.findIndex(p=>p.type===g)})`,filter===g?'active':'')).join('')}</div><input style="width:100%" type=search placeholder="Search animals" aria-label="Search animals" oninput="findPets(this.value)">${!currentPets().length&&filter!==':archived'?'<section><h2>No active '+(s.centre?'animals':'pets')+'</h2><p>'+(s.pets.length?'Choose Archived to view or restore a profile.':'Choose Add profile to get started.')+'</p></section>':''}<div class=deck id=cards>${s.pets.map((p,i)=>filter===':archived'?!p.archived?'':tile(p.i,cardName(p,i),'Archived','View profile',`profile(${i})`,undefined,p):p.archived||filter&&p.type!==filter?'':tile(p.i,cardName(p,i),esc(detailsFor(p)+(s.centre?' · '+stay(p):'')),'View profile',`profile(${i})`,undefined,p)).join('')}</div><p id=empty hidden>No matching profiles.</p>`}
 function findPets(q){let n=0;for(let x of $('cards').children){x.hidden=!x.textContent.toLowerCase().includes(q.trim().toLowerCase());if(!x.hidden)n++}$('matches').textContent=registryCount(n);$('empty').hidden=n>0}
 let editing=-1
-function addPet(i=-1,mode="manual"){editing=i;draftPhoto='';draftDoc=null;let p=s.pets[i]||{i:9,sex:'Unknown'},opts=types;form(i<0?'Add profile':'Edit profile',intakeUI(mode)+`<div class=center id=preview>${picture(p,108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=removePetPhoto type=button class=soft onclick="removePetPhoto()" ${media(p)?'':'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i<0?-1:p.i)}<input type=hidden name=type value="${i<0?'':p.i}">`+field('Name or intake ID','name',p.name)+field('Breed / species','breed',p.breed,false)+field('Age','age',p.age,false)+field('Color','color',p.color,false)+select('Sex','sex',['Unknown','Female','Male'],['Unknown','Female','Male'].indexOf(p.sex))+(s.centre?field('Admission reason','reason',p.reason,false)+field('Days in care','days',p.days??'',false,'number'):'')+'<label>Care notes<textarea rows=4 name=notes>'+esc(p.notes)+'</textarea></label>'+'<details><summary>Attach a separate file</summary>'+fileField().replace('Add document','Save a file without filling fields')+'</details>',d=>{let index=i<0?s.pets.length:i;update(()=>{let v=+d.type,a=animal(v,d.name,opts[v],d.breed,d.age,d.reason,d.days===''?p.days??0:Number(d.days??0),['Unknown','Female','Male'][+d.sex]);if(v===9&&d.breed.trim())a.type=d.breed.trim();a.name=d.name.trim();a.notes=d.notes;a.color=d.color;a.photo=draftPhoto||(!f.noPhoto?p.photo:'');a.sample=!f.noPhoto&&p.i===v?p.sample:'';a.tint=p.tint;a.docs=[...(p.docs||[]),...f.pdfs];if(draftDoc)a.docs.push(draftDoc);if(i===-1)s.pets.push(a);else s.pets[i]=a;filter='';tab=1});profile(index);toast('Profile saved');requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')))}, 'Save profile')
+function addPet(i=-1,mode="manual"){editing=i;draftPhoto='';draftDoc=null;let p=s.pets[i]||{i:9,sex:'Unknown'},opts=types;form(i<0?'Add profile':'Edit profile',intakeUI(mode)+`<div class=center id=preview>${picture(p,108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=removePetPhoto type=button class=soft onclick="removePetPhoto()" ${media(p)?'':'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i<0?-1:p.i)}<input type=hidden name=type value="${i<0?'':p.i}"><div id=carePreview>${i<0?'':careGuide(p)}</div>`+field('Name or intake ID','name',p.name)+field('Breed / species','breed',p.breed,false)+field('Age','age',p.age,false)+field('Color','color',p.color,false)+select('Sex','sex',['Unknown','Female','Male'],['Unknown','Female','Male'].indexOf(p.sex))+(s.centre?field('Admission reason','reason',p.reason,false)+field('Days in care','days',p.days??'',false,'number'):'')+'<label>Care notes<textarea rows=4 name=notes>'+esc(p.notes)+'</textarea></label>'+'<details><summary>Attach a separate file</summary>'+fileField().replace('Add document','Save a file without filling fields')+'</details>',d=>{let index=i<0?s.pets.length:i;update(()=>{let v=+d.type,a=animal(v,d.name,opts[v],d.breed,d.age,d.reason,d.days===''?p.days??0:Number(d.days??0),['Unknown','Female','Male'][+d.sex]);if(v===9&&d.breed.trim())a.type=d.breed.trim();a.name=d.name.trim();a.notes=d.notes;a.color=d.color;a.photo=draftPhoto||(!f.noPhoto?p.photo:'');a.sample=!f.noPhoto&&p.i===v?p.sample:'';a.tint=p.tint;a.health=p.health||[];a.docs=[...(p.docs||[]),...f.pdfs];if(draftDoc)a.docs.push(draftDoc);if(i===-1)s.pets.push(a);else s.pets[i]=a;filter='';tab=1});profile(index);toast('Profile saved');requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')))}, 'Save profile')
 let f=$('editor')
 f.conflicts={};f.origins={};f.pdfs=[]
 f.original=p;f.elements.type.onchange=petPreview;f.elements.name.addEventListener('input',()=>Crew.greet(document.querySelector('#preview .friend')))
@@ -212,7 +240,81 @@ f.addEventListener('input',e=>{let k=e.target.name;if(!k||!labels[k])return
  if(f.conflicts[k]&&e.target.value.trim()){delete f.conflicts[k];drawChoices()}
 })
 drawChoices()}
-function profile(i){let p=s.pets[i];box(esc(p.name),`<div class=center>${picture(p,144)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${medHistory(i)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
+// Recorded history is independent of chat interpretation and preventive guidance.
+const healthTypes=['Veterinary visit','Vaccination','Allergy','Condition','Procedure','Lab result','Other']
+function localDay(){
+ const d=new Date()
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+function healthDate(v){return new Date(v+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function addHealth(i){
+ const p=s.pets[i]
+ if(!p||p.archived||s.sitter)return
+ form('Add medical record','<p>'+esc(p.name)+' · Use fictional records for this demo.</p>'+
+ select('Record type','category',healthTypes)+field('Date recorded','recorded',localDay(),true,'date')+
+ field('Record title','entry')+field('Clinic or source','clinic')+
+ '<label>Details<textarea rows=3 maxlength=1500 name=details></textarea></label>'+
+ field('Vet-provided follow-up date','follow','',false,'date')+
+ '<small>Leave the follow-up blank unless it appears in the original record. Attach supporting files under Documents.</small>',d=>{
+ update(()=>{(p.health??=[]).push({category:healthTypes[+d.category],title:d.entry.trim(),date:d.recorded,clinic:d.clinic.trim(),details:d.details.trim(),follow:d.follow,by:s.members[chatRole]})})
+ profile(i);toast('Medical record saved')
+ },'Save medical record')
+ const f=$('editor').elements
+ f.recorded.max=localDay()
+ f.follow.min=f.recorded.value
+ f.recorded.onchange=()=>f.follow.min=f.recorded.value
+}
+function historyPanel(i){
+ const p=s.pets[i],records=[...(p.health||[])].reverse().sort((a,b)=>b.date.localeCompare(a.date))
+ const reports=medHistory(i)
+ const other=s.tasks.filter(t=>t.pet===i&&t.done&&medication(t.label)&&!s.med.some(r=>r.confirmation===t.source))
+ const entries=records.map(r=>'<details class=healthRow><summary><small>'+esc(r.category)+' · '+healthDate(r.date)+'</small>'+esc(r.title)+'</summary><small>Source · '+esc(r.clinic)+'<br>Entered by '+esc(r.by)+'</small><p>'+esc(r.details)+'</p>'+(r.follow?'<b>Follow-up · '+healthDate(r.follow)+'</b>':'')+'</details>').join('')
+ return '<div class=medical><div class=spread><h3>Medical history</h3>'+(!s.sitter&&!p.archived?btn('+ Add record','addHealth('+i+')','soft'):'')+'</div>'+
+ (entries||'<small>No clinical records entered yet.</small>')+
+ (reports||other.length?'<h4>Medication reports</h4>'+reports+other.map(t=>bubble(s.messages[t.source])).join(''):'')+'</div>'
+}
+function carePlan(p){
+ const cdc='https://www.cdc.gov/healthy-pets/about/'
+ const msd='https://www.msdvetmanual.com/'
+ const clean=cdc+'cleaning-and-disinfecting-pet-supplies.html'
+ const basics=['Ask a veterinarian familiar with this species about preventive care and what changes to track.','Keep care equipment separate from food preparation. Wash hands after handling supplies.',clean]
+ const reptile=['Review habitat temperature, humidity and lighting with an exotic-animal veterinarian.','Keep habitat equipment out of the kitchen. Wash hands after contact with the animal or its enclosure.',cdc+'reptiles-and-amphibians.html']
+ const wild=['Follow the treating wildlife team’s medical plan. Report changes to the assigned specialist.','Avoid direct contact. Only trained staff should clean the enclosure using the facility protocol.',cdc+'wildlife.html']
+ const mammal=['Track changes in appetite and droppings. Discuss concerns with a small-mammal veterinarian.','Replace soiled bedding and wash hands after handling habitat supplies.',cdc+'small-mammals.html']
+ const plans={
+  0:['Review vaccination records, lifestyle and parasite prevention at the next vet visit.','Wash food and water bowls regularly and clean bedding when soiled.','https://www.aaha.org/resources/2022-aaha-canine-vaccination%20guidelines/'],
+  1:['Review vaccination history and parasite prevention with your veterinarian. Report changes in appetite or litter box habits.','Scoop litter daily. Keep the box away from food areas and wash hands afterward.',cdc+'cats.html'],
+  2:['Record changes in appetite, activity and droppings. Contact an avian veterinarian if these change.','Dampen cage debris before cleanup to reduce dust. Clean food and water dishes regularly.',cdc+'birds.html'],
+  3:mammal,4:reptile,5:reptile,
+  6:['Keep a water quality log. Ask an aquatic veterinarian about species-specific targets and changes in swimming or feeding.','Keep tank tools separate. Never put household cleaners in the aquarium.',msd+'all-other-pets/fish/providing-a-home-for-fish'],
+  7:['Review dental care, hoof care and vaccination history with an equine veterinarian.','Arrange routine grooming and hoof checks with an experienced handler. Keep grooming tools clean.',msd+'horse-owners/routine-care-of-horses/routine-health-care-of-horses'],
+  8:mammal,10:wild,11:wild,12:wild,13:reptile,
+  14:['Confirm the species and its habitat requirements with an exotic-animal specialist.','Use dedicated enclosure tools and wash hands after habitat care.',clean],
+  15:reptile,16:wild,17:wild
+ }
+ const [review,hygiene,source]=plans[p.i]||basics
+ const links=[...new Set([source,clean])].map(h=>'<a class=record href="'+h+'" target=_blank rel="noopener noreferrer">'+(h===clean?'CDC · Cleaning supplies':h.startsWith(msd)?'MSD Veterinary Manual':h.startsWith(cdc)?'CDC · Animal care':'AAHA · Canine vaccination')+'</a>').join('')
+ const dates=(p.health||[]).filter(r=>r.follow).sort((a,b)=>a.follow.localeCompare(b.follow))
+ const follow=dates.map(r=>'<li>'+esc(r.title)+' · '+healthDate(r.follow)+(r.follow<localDay()?' · Check whether completed':'')+'</li>').join('')
+ const i=s.pets.indexOf(p),unresolved=i>=0&&s.med.some(r=>medOpen(r)&&r.pet===i)
+ return '<div class=careBody><small>'+esc(p.type||types[p.i]||'General')+' · General guidance from saved rules</small>'+
+ (unresolved?'<p class=notice>Open medication report. Review the source in Medical history.</p>':'')+
+ (follow?'<h4>Recorded follow-ups</h4><ul>'+follow+'</ul>':'')+
+ '<h4>Health checks</h4><p>'+esc(review)+'</p><h4>Hygiene</h4><p>'+esc(hygiene)+'</p>'+
+ '<small>For symptoms, treatment or medication decisions, contact a veterinarian. Kiko cannot diagnose or prescribe.</small>'+links+'</div>'
+}
+function careGuide(p,open=false){
+ return '<details class=careGuide '+(open?'open':'')+'><summary>'+Crew.art('k',46)+'<span>Kiko’s care guide<small>Health checks and hygiene</small></span></summary>'+carePlan(p)+'</details>'
+}
+function chooseGuide(){
+ box('Care and hygiene','<p>Choose a profile for recorded follow-ups or preview a species.</p><div class=tools>'+s.pets.map((p,i)=>p.archived?'':btn(esc(p.name),'openGuide('+i+')','soft')).join('')+'</div><h3>Browse species</h3><div class=tools>'+types.map((n,i)=>btn(esc(n),'openGuide('+i+',true)')).join('')+'</div>')
+}
+function openGuide(i,preview=false){
+ const p=preview?{i,type:types[i]}:s.pets[i]
+ box(esc(p.name||p.type),careGuide(p,true)+(preview?'':btn('Open medical history','profile('+i+')','soft full'))+btn('Choose another','chooseGuide()','full'))
+}
+
+function profile(i){let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
 function planner(){return `<div class=spread><h1>Care planner</h1>${btn('+ New task','newTask()','primary')}</div><div class=tools>${['All','Pending','Done','Mine'].map(n=>btn(n,`filter='${n}';render()`,(filter||'All')===n?'active':'')).join('')}</div><section><h2>${filter&&filter!=='All'?filter:'Today'} · ${filtered().length} task${filtered().length===1?'':'s'}</h2>${tasks()}</section>`}
 function filtered(view){return s.tasks.map((t,i)=>({...t,i})).filter(t=>typeof view==='number'?t.pet===view:visibleTask(t)&&(view==='home'||!filter||filter==='All'||(filter==='Mine'?t.owner===chatRole:t.done===(filter==='Done')))).sort((a,b)=>a.done-b.done||minutes(taskTime(a))-minutes(taskTime(b)))}
 function taskTime(t){return t.done?s.messages[t.source]?.time:t.time}
@@ -481,6 +583,8 @@ function verified(i,given,distinction=''){
 function validTime(time){return /^\d{2}:[0-5]\d$/.test(time)&&time<=clock()}
 function validSource(v){return (v?.match(/[\p{L}\d]/gu)||[]).length>=4&&new Set(v.trim().toLowerCase()).size>=3}
 function validateEntry(d){
+ if(d.recorded>localDay())return ['recorded','Enter a date no later than today.']
+ if(d.follow&&d.follow<d.recorded)return ['follow','Choose a date on or after the record.']
  if('when' in d&&!validTime(d.when))return ['when','Choose a time no later than now.']
  if('source' in d&&(!validSource(d.source)||(!d.when&&d.source.trim().length<6)))return ['source','Enter a specific name or record reference.']
  if(d.days!==undefined&&d.days!==''&&(!/^\d+$/.test(d.days)||!Number.isSafeInteger(+d.days)))return ['days','Enter zero or a positive whole number.']
@@ -553,10 +657,16 @@ function showAnswers(){
  let el=$('response');el.innerHTML=(s.asks||[]).map(entry=>'<div class="bubble mine">'+esc(entry.question)+'</div><div class=bubble><b>Kiko</b>'+entry.answer+'</div>').join('')
  el.scrollTop=el.scrollHeight
 }
-function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')));box('Ask Kiko',`<div class=center>${av(8,105)}<p>Ask about tasks, meals or alerts.</p></div><div class=tools>${btn('What’s left today?',`ask('pending')`)+btn('Who fed them?',`ask('fed')`)+btn('Any alerts?',`ask('alerts')`)}</div><div id=response></div><form class=send onsubmit="event.preventDefault();ask(this.q.value)"><input name=q placeholder="Ask about today’s care" aria-label="Question"><button class=primary>Ask</button></form>${btn('Take a tour','startTour()','full')+btn(handover(),'brief()','soft full')}`);showAnswers()}
+function kiko(){requestAnimationFrame(()=>Crew.greet(document.querySelector('dialog .friend')));box('Ask Kiko',`<div class=center>${av(8,105)}<p>Ask about tasks, meals or alerts.</p></div><div class=tools>${btn('Care and hygiene','chooseGuide()')+btn('What’s left today?',`ask('pending')`)+btn('Who fed them?',`ask('fed')`)+btn('Any alerts?',`ask('alerts')`)}</div><div id=response></div><form class=send onsubmit="event.preventDefault();ask(this.q.value)"><input name=q placeholder="Ask about today’s care" aria-label="Question"><button class=primary>Ask</button></form>${btn('Take a tour','startTour()','full')+btn(handover(),'brief()','soft full')}`);showAnswers()}
 function ask(q){
  q=q.trim();if(!q)return toast('Enter a question.')
  if(/\btour\b|show me around|how (do|can) i use|walk me through/i.test(q))return startTour();let feed=/fed|feed|breakfast|meal/i.test(q),pet=s.pets.findIndex(p=>q.toLowerCase().includes(p.name.toLowerCase()))
+if(/hygiene|groom|cleaning|preventive|medical care|care guide|health check|vaccin|medical history|care for/i.test(q)){
+ const matches=s.pets.flatMap((p,i)=>!p.archived&&mentions(q,p.name)?[i]:[])
+ if(matches.length===1)return /history/i.test(q)?profile(matches[0]):openGuide(matches[0])
+ const kind=types.findIndex(n=>mentions(q,n))
+ return kind>=0?openGuide(kind,true):chooseGuide()
+}
 let list=activeTasks().filter(t=>(pet<0||t.pet===pet)&&(feed?t.done&&/breakfast|feed|dinner|meal/i.test(t.label):!t.done))
 let answer=/alert|medic|tablet/i.test(q)?warnings()||'No alerts.':feed||/pending|task|open|next|today|left/i.test(q)?(!feed?warnings():'')+list.map(t=>`<p>${esc(s.pets[t.pet].name+' · '+t.label+' · '+(t.done?s.messages[t.source]?.by:s.members[t.owner]))} · ${esc(pretty(taskTime(t)))}</p>`).join('')+btn('View source','sources()')+(list.length?'':'<p>No matching records.</p>'):'<p>Try one of the sample questions above. Free-form AI is not connected yet.</p>'
  let question=new Map([['fed','Who fed them?'],['alerts','Any alerts?'],['pending','What’s left today?']]).get(q)||q

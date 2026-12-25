@@ -119,3 +119,28 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .desktopPlay{color:var(--deep);font-weight:650}
 .dark .desktopPlay{color:var(--ink)}
 @media(max-width:760px){.desktopPlay{display:none!important}}
+.welcomeRoom{position:relative;width:100%;aspect-ratio:790/460;background:#f7e9cd;--floor:#edc99a;--sky:#bde6e5;--hill:#abcb88;--frame:#fffbec;--rug:#d2dfaf;--shine:#fff7c4;--shade:#733e23;overflow:hidden;border-radius:44% 44% 28px 28px}
+.dark .welcomeRoom{background:#294948;--floor:#71594e;--frame:#55706b;--sky:#183252;--hill:#42615e;--rug:#416657;--shine:#558798;--shade:#101f20}
+.welcomeRoom .interior{width:100%;height:100%;display:block}
+.welcomeRoom .pouf,.welcomeRoom .moon,.dark .welcomeRoom .day{display:none}
+.dark .welcomeRoom .moon{display:block}
+.cast{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4%}
+.roomFriend,.roomFriend:hover{padding:0;border:0;background:none;width:31.5%;border-radius:35%;min-width:0}
+.roomFriend:nth-child(2){width:33%;margin-bottom:3%}
+.roomFriend .friend{width:100%}
+.portraitPair{display:inline-flex;align-items:flex-end}
+.portraitPair .friend{margin-left:-20px}
+@media(max-width:760px){.welcomeRoom{width:min(100%,60svh,470px);flex:none}}
+.medical{border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+.medical h3,.medical h4{margin:6px 0}
+.healthRow{border-top:1px solid var(--line);margin:10px 0 0}
+.healthRow p{white-space:pre-wrap}
+.careGuide{border-radius:18px;background:var(--tint);padding:5px 14px}
+.careGuide summary{display:flex;gap:10px;align-items:center}
+.careGuide summary::after{content:'+';margin-left:auto;font-size:22px}
+.careGuide[open] summary::after{content:'−'}
+.careGuide small{display:block;font-weight:400}
+.careBody{padding:8px 0}
+.careBody h4{margin:12px 0 4px}
+.careBody p{font-size:15px;margin:0 0 10px;color:var(--ink)}
+.careBody a{font-size:13px}

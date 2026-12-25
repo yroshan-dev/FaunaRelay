@@ -213,6 +213,7 @@ function petPreview(){
  $('speciesCards').previousElementSibling.querySelector('input').setCustomValidity('')
  let temp={i:v===''?9:+v,photo:draftPhoto||(!f.noPhoto&&f.original.photo),sample:!f.noPhoto&&f.original.sample}
  $('preview').innerHTML=picture(temp,108)
+ $('carePreview').innerHTML=v===''?'':careGuide({i:+v,type:types[v]})
  $('removePetPhoto').hidden=!media(temp)
  for(let b of $('speciesCards').children)b.classList.toggle('active',b.textContent===types[v])
  requestAnimationFrame(()=>Crew.greet(document.querySelector('#preview .friend')))
