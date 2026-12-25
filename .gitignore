@@ -7,3 +7,8 @@ node_modules/
 uploads/
 *.pem
 *.key
+
+dist/client/
+dist/server/
+.local/
+.wrangler/

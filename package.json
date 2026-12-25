@@ -1,0 +1,15 @@
+{
+    "type": "module",
+    "name": "faunarelay",
+    "private": true,
+    "scripts": {
+        "dev": "node local.mjs",
+        "build": "node build.mjs",
+        "test": "node tests/frontend.cjs && node tests/chat-import.cjs && node tests/motion.cjs && node tests/backend.mjs",
+        "db:generate": "drizzle-kit generate"
+    },
+    "devDependencies": {
+        "drizzle-orm": "0.45.2",
+        "drizzle-kit": "0.31.10"
+    }
+}

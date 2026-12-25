@@ -30,24 +30,40 @@ Use **Settings → Reset demo** to replay the scenario. For a fresh family works
 - Open **Medical history → Add record** on a profile to log a dated visit, vaccination, allergy, condition, procedure or test result. Include a source and any follow-up date supplied by a veterinarian. Use fictional data only.
 - Open **Kiko’s care guide** during intake or on a profile for general health and hygiene guidance. The guide uses local rules, flags unresolved medication reports and displays recorded follow-ups. It cannot diagnose or prescribe.
 
+
+## Server and database
+
+The live Site runs a Worker and its own D1 database. The app uses a temporary guest session, with no real authentication, invitations, external AI or file storage. Choose fictional data. People sharing one browser profile share its guest cookie.
+
+| Table | What it stores |
+| --- | --- |
+| visitors | Guest credential digest and fixed expiration time |
+| workspaces | Owner, workspace verifier, time zone, revision and a bounded JSON document with UUID-linked records |
+| undo_history | Up to 25 previous workspace revisions and action descriptions |
+| request_limits | Short-lived request counters for each visitor and network address |
+
+The workspace document contains caregivers, animals, medical history, chat, tasks, medication reports and outcomes, repeat meal reviews and alerts. Guest workspaces expire with their visitor 24 hours after the first session load. Access checks enforce that cutoff independently of cleanup. Expired rows are physically removed on subsequent requests or when the Worker receives a scheduled event. A scheduled trigger is not assumed on Sites. Ending a guest session deletes the visitor and cascades to the workspaces and history immediately.
+
+A Secure, HttpOnly, SameSite cookie carries the anonymous capability. Each workspace has a separate verifier derived from that random secret and its ID. The API never returns credentials in JSON. The app checks the request origin, limits request body size and text lengths, and throttles requests. Each visitor can send 90 API requests per minute, with an additional network limit. Do not commit credentials, database files or guest records.
+
+Records use UUIDs. Only the rendering adapter uses temporary numeric form options. UTC instants and the workspace’s IANA time zone determine the day. Time-only entries use the workspace day. Imported dates default to day/month unless ISO or unambiguously month/day. Date-only medical entries retain their calendar dates, with local noon as a sortable instant. Unknown imported times retain their label.
+
+A change request carries the current revision and typed record changes. The Worker checks references and validates task, medical and caregiver changes, then checks meal and dose conflicts. A conditional D1 batch saves the revision and undo history together. A stale write fails instead of overwriting someone else’s work. If another tab edited the workspace, keep a copy of the draft and reopen the workspace before retrying. File bytes, names and object URLs stay in memory. Review any fields extracted from a document before saving them.
+
 ## Run locally
 
-Use Python 3 to serve the static files. No API key, package installation or build step is needed.
+Use Node.js 24. The local server runs the Worker code against a separate SQLite database under `.local/`. The local HTTP cookie is restricted to loopback development.
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+npm ci
+npm test
+npm run dev
 ```
 
-Open [localhost](http://127.0.0.1:8080/). Use HTTP so the PDF module and worker can load. Run the regression checks from the repository root with Node.js 20 or newer.
+Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot handle saves. The tests run the frontend, import and animation checks plus database integration checks for private copies, reload, revision conflicts, repeat meals and doses, dates, cleanup and rate limits.
 
-```sh
-node tests/frontend.cjs
-node tests/chat-import.cjs
-node tests/motion.cjs
-```
+## Build and deploy
 
-## Prototype boundaries
+Run `npm run build` to generate `dist/client` and `dist/server/index.js`. The Worker source is in `server.mjs`. The build compiles the fictional starter records from the same setup functions used by the UI. The browser transport and UUID conversion live in `dist/relay.js` and `dist/records.js`. For a new Site, use its own project ID in `.openai/hosting.json`, set the D1 binding to `DB`, leave R2 null and omit the static setting. The private hosting manifest is excluded from the public mirror. The Site applies the SQL under `drizzle/` before deployment. Edit `db/schema.ts` and run `npm run db:generate` to append future migrations.
 
-Use fictional data. This hackathon demo runs in one browser tab. Sign-in, permissions and multiple speakers are simulated. Kiko uses local parsing and scripted examples. There is no connected language model, cloud database or real-time synchronization.
-
-Care records are temporary. The app cannot verify a person's identity, determine whether medication was administered or decide whether another dose is safe. Do not use it as a clinical record or dosing tool.
+The public demo is for coordination testing. It cannot verify identity or whether a medication was administered. It provides no diagnosis, treatment or dosing advice.

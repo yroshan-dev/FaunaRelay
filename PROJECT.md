@@ -17,16 +17,14 @@ Suggested topics include `animal-welfare`, `pet-care`, `hackathon`, `javascript`
 | `dist/friends.js` | Original SVG characters, animation timing and interactions |
 | `dist/app.css`, `dist/experience.css` | Responsive layouts, light and dark themes |
 | `tests/` | Standalone Node.js regression checks |
+| `server.mjs` | Guest access, input limits, domain actions, duplicate checks and atomic persistence |
+| `dist/records.js` | Stable UUIDs, UTC time conversion and view projection |
+| `dist/relay.js` | Save acknowledgments, draft retention, reload, undo and reset |
+| `db/schema.ts`, `drizzle/` | D1 schema and versioned migrations |
 
-A chat message has a position in its workspace's message list. A confirmed medication task references the same entry as the confirmation. The repeat check compares those references for the animal. This is a conservative prototype rule. It can flag distinct medications and miss descriptions it does not recognize.
+A medication report and matching completed task reference the same confirmation message UUID. The server checks other confirmations for that animal on the workspace day. A separate administration requires documented evidence. A missed dose stays open until follow-up, with its original outcome retained. A session can undo up to 25 changes per workspace, even after a refresh.
 
-A missed dose stays open until a follow-up is recorded. Follow-up preserves the missed outcome. Undo history belongs to the active workspace and lasts until reload.
-
-## Data and security
-
-Guest records use session storage with a 24-hour expiry. Uploaded files use temporary browser object URLs and clear on reload. Theme, motion and tour preferences can outlast the tab. The import preview is a convenience and does not guarantee anonymization.
-
-Before handling real records, implement authenticated membership, server-side workspace isolation, expiring sitter access, durable record IDs, transactional duplicate checks, audit history, private file storage and deletion controls. Review imported text and document handling before adding model access. Keep credentials on the server. These items are future work.
+Use fictional data only. Guest sessions expire after 24 hours. Files clear on refresh. Demo speaker controls are simulations. The import preview cannot guarantee anonymization. See the [README](README.md) for database, privacy and deployment details.
 
 ## Manual checks
 
