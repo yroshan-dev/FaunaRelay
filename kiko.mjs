@@ -115,16 +115,13 @@ How to use the guide:
 - If it is listed as NOT AVAILABLE, say plainly that the app cannot do that yet, then name the closest thing it can do.
 - If the guide does not cover it at all, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
 }
-const askSchema={type:'object',properties:{...pendingFields,request:{type:'string',enum:['none','ready','missing'],description:'none: a question, including how to do something themselves. ready: they ask you to add an animal, log finished care, plan a task or record a health fact or concern, and the newest question names the animal. missing: they ask for that, but the newest question has no animal name, or no time for a task to plan. Nothing else counts as missing.'},answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','request','answer']}
+const askSchema={type:'object',properties:{...pendingFields,request:{type:'string',enum:['none','add_animal','log_care','plan_care','record_health'],description:'What the person asks you to do now, or tells you about so that it is recorded. none for any question, including how to do something themselves.'},new_animal_name:{type:'string',description:'For add_animal, the name given in the newest question, or an empty string if it gives none.'},answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','request','new_animal_name','answer']}
 const askRules=kikoRules+`
 Answer "question". For care questions, use the records. Name the person and time when the records show them. Give a date only if that same fact has one.
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
 "earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
 This is the Ask Kiko window, not Chat. Never call it Chat and never say "here in Chat". Nothing is saved from here, so never claim that you added, logged or planned anything.
-When someone asks you to do something, or simply tells you about care or an animal to record, set "request" to "ready" and answer with one short sentence: they can tap "Send to Chat" below and you will do it there. The app shows that button and posts their newest question word for word.
-- If the newest question itself does not give the animal's name, or a time for a task, set "request" to "missing". Ask for what is missing and tell them to write it all in one message. Do not mention "Send to Chat" yet. Age, breed, sex and color are optional, so never ask for them.
-- If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
-- If that animal or record already exists, set "request" to "none" and say so.
+When someone asks you to do something, or simply tells you about care or an animal to record, set "request" and leave "answer" empty, unless they describe signs of illness, injury or danger: then use "answer" to say in one sentence to contact a vet, at once if it is urgent. The app writes the reply and shows a button that posts their newest question in Chat, where you can do it. If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
 For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
  name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
@@ -143,7 +140,17 @@ const asksDose=t=>{
  return about&&/\b(how (much|many)|what (dose|dosage|amount|quantity)|which|can i|could i|should i|is it (ok|okay|safe|fine)|safe to give|recommend|double)\b/i.test(t)||/\b(dose|dosage)\b.*\?/i.test(t)
 }
 // Asked to do something in Ask Kiko, the person gets a button that posts it in Chat.
-const sendHint='Tap “Send to Chat” and I can do that there.',askDetails='Which animal is it, and what should I record? Write it all in one message.'
+// The app decides this from the records, so Kiko never asks for details it does not need.
+function askRequest(d,x){
+ if(!['add_animal','log_care','plan_care','record_health'].includes(x?.request))return null
+ if(x.request!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
+ if(d.info.sitter)return {text:'Only the owner can add a pet here.'}
+ const name=tidy(clip(x.new_animal_name,120)),same=y=>y.name.toLowerCase()===name.toLowerCase()
+ if(!name)return {text:'What is the name? Write it all in one message, with the kind of animal, age and any allergies you know.'}
+ if(d.animals.some(same))return {text:name+' already has a profile.'}
+ if((d.proposals||[]).some(p=>p.open&&p.kind==='animal'&&same(p.fields)))return {text:'A draft profile for '+name+' is already waiting for your review in Chat.'}
+ return {text:'Tap “Send to Chat” and I’ll draft a profile for '+name+' there. You review it before it is saved.',chat:true}
+}
 // "How much?" straight after a medicine question is still a medicine question.
 const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.

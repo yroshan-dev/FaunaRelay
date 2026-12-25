@@ -116,7 +116,8 @@ now+=60000
 const screens=['app','experience','intake'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
 const guideFor=async(who,wid)=>{calls=[];model=()=>answer({answer:'Ok.'});await who({op:'ask',id:wid,question:'How do I add another pet?'});return calls[0].body.systemInstruction.parts[0].text.split('APP GUIDE for this person')[1]}
 const labels=x=>[...new Set([...x.split('How to use the guide')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]))]
-const own=await guideFor(sarah,id),joined=await guideFor(james,id),sit=await guideFor(sarah,(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id),familyGuide=await guideFor(sarah,(await sarah({op:'create',slot:'family0',zone:'Asia/Kolkata'})).id)
+const sitterId=(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id
+const own=await guideFor(sarah,id),joined=await guideFor(james,id),sit=await guideFor(sarah,sitterId),familyGuide=await guideFor(sarah,(await sarah({op:'create',slot:'family0',zone:'Asia/Kolkata'})).id)
 for(const g of [own,joined,sit,familyGuide])for(const x of labels(g))assert(screens.includes(x)||/^\+ Add (pet|animal)$/.test(x)&&screens.includes("'+ Add '+(s.centre?'animal':'pet')"),x+' is not on any screen')
 assert(own.includes('owns this workspace')&&own.includes('tap "Invite"')&&own.includes('open Animals and tap "+ Add profile"'))
 assert(joined.includes('Only the owner can invite')&&joined.includes('open Team and tap "Leave workspace"')&&!joined.includes('Remove access'))
@@ -136,14 +137,19 @@ for(const q of ['How much then?','What about ibuprofen?','And if I give her half
 model=()=>answer({answer:'Leo ate at 9:00 AM.'});assert.match((await sarah({op:'ask',id,question:'Thanks. Has Leo eaten?',before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^Leo ate/)
 now+=60000
 // A request made in Ask Kiko saves nothing. It comes back with a "Send to Chat" button.
-const beforeAsk=(await sarah({op:'read',id})).revision
-model=()=>answer({request:'ready',answer:'Tap "Send to Chat" below and I will draft Olive there.'})
-let asked=await sarah({op:'ask',id,question:'can you add a brown tortoise named Olive'});assert.equal(asked.chat,true);assert.equal(asked.answer.match(/Send to Chat/g).length,1)
-for(const silent of ['','Sure.']){model=()=>answer({request:'ready',answer:silent});asked=await sarah({op:'ask',id,question:'add Olive'});assert.equal(asked.chat,true);assert.match(asked.answer,/Tap “Send to Chat”/)}
-for(const [say,want] of [['Which animal?',/^Which animal\?$/],['',/one message/]]){model=()=>answer({request:'missing',answer:say});asked=await sarah({op:'ask',id,question:'add one'});assert(!asked.chat);assert.match(asked.answer,want)}
-model=()=>answer({request:true,answer:'Ok.'});assert(!(await sarah({op:'ask',id,question:'hm'})).chat)
-model=()=>answer({request:'ready',answer:'Half a tablet.'});asked=await sarah({op:'ask',id,question:'how much paracetamol can I give Bella'});assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
-assert.equal((await sarah({op:'read',id})).revision,beforeAsk)
+const asker=visitor();await asker({op:'load'});const mine=(await asker({op:'create',slot:'shelter',zone:'Asia/Kolkata'})).id
+const want=async(reply,question)=>{model=()=>answer(reply);return asker({op:'ask',id:mine,question})}
+let asked=await want({request:'add_animal',new_animal_name:'olive',answer:'How old is she?'},'can you add a brown tortoise named olive')
+assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat” and I’ll draft a profile for Olive there/)
+asked=await want({request:'add_animal',new_animal_name:'',answer:'Age please.'},'add my cat');assert(!asked.chat);assert.match(asked.answer,/^What is the name\?/)
+assert.deepEqual(await want({request:'add_animal',new_animal_name:'leo',answer:''},'add leo'),{answer:'Leo already has a profile.'})
+for(const request of ['log_care','plan_care','record_health']){asked=await want({request,new_animal_name:'',answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
+for(const request of ['none',true,'delete',null,undefined])assert.deepEqual(await want({request,answer:'Fine.'},'hm'),{answer:'Fine.'})
+asked=await want({request:'log_care',answer:'Half a tablet.'},'how much paracetamol can I give Bella');assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
+asked=await want({request:'record_health',answer:'Call a vet now.'},'Leo collapsed, note it');assert.equal(asked.chat,true);assert.match(asked.answer,/^Call a vet now\.\nTap “Send to Chat”/)
+now+=60000
+model=()=>answer({request:'add_animal',new_animal_name:'Rex',answer:''});asked=await sarah({op:'ask',id:sitterId,question:'add a dog Rex'});assert.deepEqual(asked,{answer:'Only the owner can add a pet here.'})
+assert.equal((await asker({op:'read',id:mine})).revision,1)
 now+=60000
 for(const bad of ['x',[1],[{question:'a'}],[{question:'a',answer:''}],[{question:'a',answer:'b',role:'system'}],Array(5).fill(before[0]),[{question:'a',answer:'x'.repeat(1001)}]])await sarah({op:'ask',id,question:'Hi',before:bad},400)
 now+=60000
