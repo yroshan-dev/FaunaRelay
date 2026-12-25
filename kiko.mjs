@@ -141,11 +141,18 @@ const asksDose=t=>{
 }
 // Asked to do something in Ask Kiko, the person gets a button that posts it in Chat.
 // The app decides this from the records, so Kiko never asks for details it does not need.
-function askRequest(d,x){
- if(!['add_animal','log_care','plan_care','record_health'].includes(x?.request))return null
- if(x.request!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
+// "Add my new puppy" gives a kind of animal, not a name.
+const petWords='pets?|animals?|pupp(?:y|ies)|pups?|kittens?|kitt(?:y|ies)|bunn(?:y|ies)|birds?|parrots?|'+species.filter(x=>x!=='Other').map(x=>x.toLowerCase()+'s?').join('|')
+const onlyKind=new RegExp('^(?:(?:my|our|a|an|the|new|another|little|baby)\\s+)*(?:'+petWords+')$','i')
+const petName=x=>{const name=tidy(clip(x,120));return onlyKind.test(name)||/^(unknown|none|unnamed|n\/a)$/i.test(name)?'':name}
+// A plain "add a cat called Luna" is always a request, even if the model reads it as a question.
+const addsPet=new RegExp('^(?:(?:hi|hey|hello|ok|okay|kiko|please|can you|could you|would you|will you|i want to|i want you to|i would like to|i’d like to|i\'d like to)[\\s,]+)*(?:please\\s+)?(?:add|register)\\s+(?:[\\w-]+\\s+){0,5}?(?:'+petWords+')\\b(?!\\W*s?\\s*(?:task|record|note|allerg|vaccin|walk))','i')
+function askRequest(d,x,question){
+ const kinds=['add_animal','log_care','plan_care','record_health'],kind=kinds.includes(x?.request)?x.request:addsPet.test(question.trim())?'add_animal':''
+ if(!kind)return null
+ if(kind!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
  if(d.info.sitter)return {text:'Only the owner can add a pet here.'}
- const name=tidy(clip(x.new_animal_name,120)),same=y=>y.name.toLowerCase()===name.toLowerCase()
+ const name=petName(x.new_animal_name)||petName(/\b(?:called|named?)\s+(?:is\s+)?([\p{L}'’-]+)/iu.exec(question)?.[1]),same=y=>y.name.toLowerCase()===name.toLowerCase()
  if(!name)return {text:'What is the name? Write it all in one message, with the kind of animal, age and any allergies you know.'}
  if(d.animals.some(same))return {text:name+' already has a profile.'}
  if((d.proposals||[]).some(p=>p.open&&p.kind==='animal'&&same(p.fields)))return {text:'A draft profile for '+name+' is already waiting for your review in Chat.'}
@@ -262,8 +269,8 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  if(!d.info.sitter){
   const drafted=[]
   for(const x of listOf(plan.new_animals).slice(0,8)){
-   const name=tidy(clip(x.name,120))
-   if(!name)continue
+   const name=petName(x.name)
+   if(!name){say.push('What is the new '+(d.info.centre?'animal':'pet')+'’s name?');continue}
    if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
    if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for your review.');continue}
    const f={name,species:species.includes(x.species)?x.species:'Other',sex:['Female','Male'].includes(x.sex)?x.sex:'Unknown',notes:clip(x.notes,1000)}

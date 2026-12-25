@@ -144,6 +144,13 @@ assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”
 asked=await want({request:'add_animal',new_animal_name:'',answer:'Age please.'},'add my cat');assert(!asked.chat);assert.match(asked.answer,/^What is the name\?/)
 assert.deepEqual(await want({request:'add_animal',new_animal_name:'leo',answer:''},'add leo'),{answer:'Leo already has a profile.'})
 for(const request of ['log_care','plan_care','record_health']){asked=await want({request,new_animal_name:'',answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
+for(const n of ['Puppy','my new puppy','cat','Unknown'])assert.match((await want({request:'add_animal',new_animal_name:n,answer:''},'please add my new puppy')).answer,/^What is the name\?/,n)
+// A plain request counts even when the model reads it as a question.
+const plainAsk=q=>want({request:'none',new_animal_name:'',answer:'Open Animals.'},q)
+assert.deepEqual(await plainAsk('add a cat called Leo'),{answer:'Leo already has a profile.'})
+assert.match((await plainAsk('Can you please add a white cat name nori, she is 3')).answer,/draft a profile for Nori/);assert.match((await plainAsk('add my dog')).answer,/^What is the name/)
+for(const q of ['how do I add a cat?','Can I add more than one pet?','add a dog walk at 5','who added the cat?'])assert.deepEqual(await plainAsk(q),{answer:'Open Animals.'},q)
+now+=60000
 for(const request of ['none',true,'delete',null,undefined])assert.deepEqual(await want({request,answer:'Fine.'},'hm'),{answer:'Fine.'})
 asked=await want({request:'log_care',answer:'Half a tablet.'},'how much paracetamol can I give Bella');assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
 asked=await want({request:'record_health',answer:'Call a vet now.'},'Leo collapsed, note it');assert.equal(asked.chat,true);assert.match(asked.answer,/^Call a vet now\.\nTap “Send to Chat”/)
@@ -169,6 +176,7 @@ model=async({data})=>{
 }
 row=(await sarah({op:'kiko',id,message:hazel})).row
 assert.equal(taskOf(row,'Hazel').length,1);assert.match(row.data.messages.at(-1).text,/Hazel already had breakfast logged by Roshan/)
+r=await tell(sarah,id,'We got a new puppy',{...empty,new_animals:[{name:'puppy',species:'Dog'}]});assert.equal(r.said.text,'What is the new animal’s name?')
 // An animal that exists, or already has a draft waiting, is never drafted twice.
 r=await tell(sarah,id,'Please add Leo the cat',{...empty,new_animals:[{name:'leo',species:'Cat'}]});assert.match(r.said.text,/^Leo already has a profile\.$/);assert(!r.row.data.proposals.some(p=>/^leo$/i.test(p.fields.name)))
 r=await tell(sarah,id,'New arrival Nori, a cat',{...empty,new_animals:[{name:'Nori',species:'Cat',sex:'Female'}]});assert.equal(r.row.data.proposals.at(-1).fields.sex,'Female')
