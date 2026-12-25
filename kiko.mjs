@@ -65,6 +65,11 @@ If someone asks which medicine or how much to give, say you cannot advise on med
 Write in the language of the newest message. Be warm, plain and brief.`
 const str={type:'string'},animalId={type:'string',description:'Animal id such as A3'}
 const list=(properties,description)=>({type:'array',description,items:{type:'object',properties,required:Object.keys(properties)}})
+const pendingFields={
+ lists_pending:{type:'boolean',description:'true if the person asks which animals or tasks are still waiting, left, due, overdue or not done yet, or whether a group such as the birds has been cared for'},
+ pending_what:{type:'string',description:'The activity asked about, such as breakfast, or an empty string for everything'},
+ pending_species:{type:'string',enum:['',...species],description:'The species asked about, or an empty string for all animals'}}
+const pendingRule='\n- When lists_pending is true, the app writes the full list itself. Leave "answer" empty unless something else was also asked. Never list waiting animals yourself.'
 const chatSchema={type:'object',properties:{
  done:list({animal:animalId,task:{type:'string',description:'Matching task id such as T7, or an empty string'},what:{type:'string',description:'Short activity name, such as Breakfast'}},'Care the author says is already finished today. One entry per animal.'),
  plan:list({animal:animalId,what:str,time:{type:'string',description:'24-hour HH:MM, or an empty string if no time was given'},caregiver:{type:'string',description:'Caregiver id if one was named, or an empty string'}},'Care the author asks to schedule later today.'),
@@ -72,20 +77,21 @@ const chatSchema={type:'object',properties:{
  medicine:list({animal:animalId},'Animals whose medicine the author says was given, may have been given or was missed.'),
  records:list({animal:animalId,category:{type:'string',enum:healthKinds},title:str,details:str},'Lasting medical facts, such as an allergy or a vaccination.'),
  new_animals:list({name:str,species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male']},color:str,notes:str,allergies:str},'Animals described in the message that are not in the records.'),
+ ...pendingFields,
  answer:{type:'string',description:'See the rules. Often empty.'}
-},required:['done','plan','concerns','medicine','records','new_animals','answer']}
+},required:['done','plan','concerns','medicine','records','new_animals','lists_pending','pending_what','pending_species','answer']}
 const chatRules=kikoRules+`
 Read "newest_message". Earlier messages are only for context, so never act on them again.
 Fill the lists only with what the newest message clearly states.
 - done: only finished care. A plan, an offer, a question, a failed attempt or something from another day is not done. "All the cats" means every cat in the records. "Everyone except one" leaves that one out. Never put medicine here.
 - Two animals with the same name, or an unclear "she": leave the lists empty and ask which one in "answer".
 - concerns: signs reported now, not questions about them. urgent is true for trouble breathing, seizure, collapse, heavy bleeding, poisoning, a swollen belly, or no urine.
-- answer: if the message asks something, answer it from the records in at most two short sentences and say so if the records do not show it. If something needed is missing, ask one short question. Otherwise return an empty string. Never claim that you saved, logged or alerted anything. Small talk gets an empty string.`
-const askSchema={type:'object',properties:{answer:{type:'string',description:'At most three short sentences of plain text'}},required:['answer']}
+- answer: if the message asks something, answer it from the records in at most two short sentences and say so if the records do not show it. If something needed is missing, ask one short question. Otherwise return an empty string. Never claim that you saved, logged or alerted anything. Small talk gets an empty string.`+pendingRule
+const askSchema={type:'object',properties:{...pendingFields,answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','answer']}
 const askRules=kikoRules+`
 Answer "question" from the records. Name the person and time when the records show them.
 If the records do not contain the answer, say that and suggest who to ask or where to record it.
-For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`
+For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
  name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male']},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
  notes:{type:'string',description:'Feeding, behaviour and handling notes that fit no other field'},
@@ -109,6 +115,29 @@ function safeAnswer(answer,question,records){
  if(amounts.some(a=>!flat(records).includes(flat(a))))return askVet
  if(asksDose(question)&&(!/\bvet/i.test(answer)||/\b(half|quarter|one|two|three|a|once|twice)\b[^.]{0,20}\b(tablets?|pills?|capsules?|doses?|drops?|spoons?|teaspoons?|daily|a day)\b/i.test(answer)))return askVet
  return answer
+}
+
+// Lists of waiting care come from the records, never from the model, so no animal is left out.
+function pendingList(d,x){
+ if(x?.lists_pending!==true)return ''
+ const what=clip(x.pending_what,80).toLowerCase(),kind=meal(what),only=species.includes(x.pending_species)?x.pending_species:''
+ const today=d.tasks.filter(t=>t.day===d.day&&!t.cancelled),animal=t=>lookup(d.animals,t.animal)
+ const fits=t=>{const a=animal(t);return a&&!a.archived&&(!only||a.type===only)&&(!what||(kind?!!meal(t.label)&&(kind==='meal'||meal(t.label)===kind||meal(t.label)==='meal'):t.label.toLowerCase().includes(what)||what.includes(t.label.toLowerCase())))}
+ const all=today.filter(fits)
+ if(what&&!all.length&&!kind)return pendingList(d,{...x,pending_what:''})
+ const open=all.filter(t=>!t.done),topic=kind&&kind!=='meal'?kind:kind?'meal':'task'
+ if(!all.length)return 'No '+topic+' is planned today'+(only?' for that species':'')+'.'
+ if(!open.length){
+  const last=[...new Set(all.map(t=>lookup(d.messages,t.source)?.by).filter(Boolean))]
+  return 'Nothing is waiting. '+(all.length===1?'The '+topic+' is':'All '+all.length+' '+(topic==='task'?'tasks are':topic==='meal'?'meals are':topic+' tasks are'))+' logged'+(last.length?' by '+names(last):'')+'.'
+ }
+ const groups=new Map()
+ for(const t of open.sort((a,b)=>a.time.localeCompare(b.time))){
+  const key=t.label.toLowerCase()+'|'+t.owner
+  if(!groups.has(key))groups.set(key,{label:t.label,owner:lookup(d.caregivers,t.owner)?.name||'',time:t.time,names:[]})
+  groups.get(key).names.push(animal(t).name)
+ }
+ return 'Still waiting ('+open.length+'):\n'+[...groups.values()].map(g=>'• '+g.label+': '+names(g.names)+' · '+g.owner+', from '+spoken(g.time)).join('\n')
 }
 
 // Applies the model's suggestions to the records. Returns what Kiko may say.
@@ -208,6 +237,8 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  }
  for(const q of skipped)say.push(q)
  const answer=safeAnswer(clip(plan.answer,600),message.text,records)
+ const waiting=pendingList(d,plan)
+ if(waiting)say.push(waiting)
  if(answer&&(!skipped.size||asksDose(message.text)))say.push(answer)
  if(!say.length)return false
  const reply={id:uuid(),author:null,by:'Kiko',text:say.join('\n').slice(0,3000),time:Records.local(zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}

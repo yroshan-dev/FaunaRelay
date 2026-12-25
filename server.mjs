@@ -495,7 +495,8 @@ async function api(request,db,now,env){
   if(b.op==='ask'){
    const said=await gemini(env,askRules,JSON.stringify({...about,question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),b.question,JSON.stringify(about)):asksDose(b.question)?askVet:''
-   return send(answer?{answer}:{busy:true})
+   const full=[pendingList(d,said),answer].filter(Boolean).join('\n')
+   return send(full?{answer:full}:{busy:true})
   }
   const plan=await gemini(env,chatRules,JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})

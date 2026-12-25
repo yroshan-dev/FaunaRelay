@@ -103,6 +103,15 @@ model=()=>answer('down',503);row=(await sarah({op:'kiko',id,message:row.data.mes
 model=()=>answer({answer:'You could try 5ml.'});assert.match((await sarah({op:'ask',id,question:'Leo is coughing, any tips?'})).answer,/^I can’t advise/)
 model=()=>answer({answer:'Leo ate breakfast at 9:00 AM. 3 cats are waiting.'});assert.match((await sarah({op:'ask',id,question:'Which cats are waiting?'})).answer,/^Leo ate/)
 now+=60000
+// "Who is still waiting?" is answered from the records, complete, whatever the model says.
+const waitingNow=async()=>{const x=(await sarah({op:'read',id})).data;return x.tasks.filter(t=>!t.done&&t.label==='Breakfast').map(t=>x.animals.find(a=>a.id===t.animal).name)}
+r=await tell(sarah,id,'I fed Rio and Blue. Which animals still need breakfast?',c=>({done:['Rio','Blue'].map(n=>({animal:c.animal(n),task:c.task(n),what:'Breakfast'})),lists_pending:true,pending_what:'breakfast',pending_species:'',answer:''}))
+const left=await waitingNow();assert(left.length>8&&!left.includes('Rio'));assert.match(r.said.text,/^✓ Breakfast logged for Rio and Blue\./);assert(r.said.text.includes('Still waiting ('+left.length+')'))
+for(const n of left)assert(r.said.text.includes(n),n+' missing from the list')
+model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'Bird',answer:''});let text=(await sarah({op:'ask',id,question:'Birds?'})).answer;assert.equal(text,'Still waiting (2):\n• Breakfast: Sunny and Sage · Olivia Brooks, from 9:00 AM')
+model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'Dog',answer:''});assert.match((await sarah({op:'ask',id,question:'Dogs?'})).answer,/^Nothing is waiting\. All 12 breakfast tasks are logged by /)
+model=()=>answer({lists_pending:true,pending_what:'dinner',pending_species:'',answer:''});assert.equal((await sarah({op:'ask',id,question:'Dinner?'})).answer,'No dinner is planned today.')
+now+=60000
 // 9. Invented IDs, wrong shapes and hostile fields change nothing.
 for(const bad of [{...empty,done:[{animal:'A999',task:'T999',what:'Breakfast'}]},{...empty,done:'all',plan:{a:1},concerns:[null,5,'x']},{done:[{animal:{},what:{}}]},{delete:'everything',changes:[{group:'animals'}],...empty},{...empty,done:[{animal:'__proto__',what:'Breakfast'}]}]){
  const start=(await sarah({op:'read',id})).data;r=await tell(sarah,id,'test',bad)
