@@ -99,23 +99,25 @@ function appGuide(d,who){
    'Add an allergy, vaccination or vet visit: open the profile and tap "+ Add record", or say it in Chat and tap "Add to medical history" under Kiko\'s reply.',
    'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".']),
   'Log finished care: say in Chat who was fed or cared for, or tap "Log" beside the task in Planner.',
-  ...(sitter?[]:['Plan care: tap "+ New task" in Planner, or ask in Chat with a time. Tasks are for today only. Repeating tasks and tasks for another day are not available. Tap "Edit" beside a task to change or cancel it.']),
+  ...(sitter?[]:['Plan care: tap "+ New task" in Planner, or ask in Chat with a time. Tasks are for today only. Tap "Edit" beside a task to change or cancel it.']),
   'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. The owner must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
   'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',
   'Undo: tap "Undo last change" in Chat. It works only for your own change, and only while it is the latest one.',
   sitter?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
   brief+': tap "'+brief+'" on Home for a summary to copy.',
   'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
-  'Workspaces last up to 24 hours. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login. The app sends no reminders or notifications to phones or email. Chat accepts text only.',
+  'Workspaces last up to 24 hours. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login.',
+  'NOT AVAILABLE in this app: reminders or notifications on a phone or by email, repeating tasks, tasks for another day, voice messages or photos in Chat, and exporting care records to Excel or another file.',
   'Guided tour: tap "Take a tour" inside Ask Kiko.'
  ].filter(Boolean).map(x=>'- '+x).join('\n')+`
 How to use the guide:
 - For any question about using the app, answer only from the guide. Name the tab and the exact button. Do not mention "the guide" or "the records".
-- If the guide does not cover it, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
+- If it is listed as NOT AVAILABLE, say plainly that the app cannot do that yet, then name the closest thing it can do.
+- If the guide does not cover it at all, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
 }
 const askSchema={type:'object',properties:{...pendingFields,answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','answer']}
 const askRules=kikoRules+`
-Answer "question". For care questions, use the records. Name the person and time when the records show them.
+Answer "question". For care questions, use the records. Name the person and time when the records show them. Give a date only if that same fact has one.
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
 "earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
 You can only answer here. You cannot save, log, plan or add anything. If asked to, say to write it in Chat, where you can.

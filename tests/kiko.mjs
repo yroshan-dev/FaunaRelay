@@ -122,6 +122,7 @@ assert(own.includes('owns this workspace')&&own.includes('tap "Invite"')&&own.in
 assert(joined.includes('Only the owner can invite')&&joined.includes('open Team and tap "Leave workspace"')&&!joined.includes('Remove access'))
 assert(familyGuide.includes('open Pets and tap "+ Add profile"')&&familyGuide.includes('Every workspace can hold more than one pet, even one started as "One pet"')&&!/animals and tap/i.test(familyGuide))
 assert(sit.includes('cannot add or edit pets')&&!sit.includes('+ Add profile')&&!sit.includes('Review message'))
+assert([own,joined,sit,familyGuide].every(g=>/NOT AVAILABLE in this app: reminders/.test(g)))
 now+=60000
 // A follow-up carries the last questions. They never count as records.
 calls=[];model=()=>answer({answer:'Yes, open Animals.'})
