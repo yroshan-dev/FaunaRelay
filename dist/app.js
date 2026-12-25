@@ -109,6 +109,14 @@ msg(team[1],'Fed all the dogs in Block A except Max.','7:10 AM');msg(team[2],'I�
 s.tasks=names.slice(0,12).map((x,i)=>task(i,'Breakfast','07:15',i?1:0,!!i,i?0:-1));s.tasks.push(task(20,'Clean rabbit enclosure','07:14',3,true,3),task(26,'Aviary water','07:14',3,true,3))
 for(let p of s.pets)if(['Bella','Luna','Mia','Lily','Rosie','Lucy','Daisy','Hazel'].includes(p.name))p.sex='Female'
 s.pets[12].notes='Leave the carrier open before travel.'
+const clinic='Willow Creek demo clinic'
+function record(name,category,title,days,follow=''){
+ const pet=s.pets.find(p=>p.name===name)
+ pet.health=[{category,title,date:localDay(days),clinic,by:clinic,details:'',follow}]
+}
+record('Bella','Allergy','Penicillin allergy',-3)
+record('Max','Condition','Sensitive stomach',-2)
+record('Mochi','Veterinary visit','Routine check',-1,localDay(5))
 s.pets.slice(12).forEach((p,i)=>s.tasks.push(task(i+12,'Breakfast',i<8?'08:00':i<14?'08:30':'09:00',2)))
 s.block=0;s.pets.forEach((p,i)=>p.tint=i%5)
 seedPhotos()
@@ -236,8 +244,9 @@ f.addEventListener('input',e=>{let k=e.target.name;if(!k||!labels[k])return
 drawChoices()}
 // Recorded history is independent of chat interpretation and preventive guidance.
 const healthTypes=['Veterinary visit','Vaccination','Allergy','Condition','Procedure','Lab result','Other']
-function localDay(){
+function localDay(offset=0){
  const d=new Date()
+ d.setDate(d.getDate()+offset)
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
 function healthDate(v){return new Date(v+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
@@ -258,11 +267,15 @@ function addHealth(i){
  f.follow.min=f.recorded.value
  f.recorded.onchange=()=>f.follow.min=f.recorded.value
 }
+function profileAllergies(p){
+ return (p.health||[]).filter(r=>r.category==='Allergy').map(r=>
+  '<div class=notice><strong>Allergy</strong> · '+esc(r.title)+'</div>').join('')
+}
 function historyPanel(i){
  const p=s.pets[i],records=[...(p.health||[])].reverse().sort((a,b)=>b.date.localeCompare(a.date))
  const reports=medHistory(i)
  const other=s.tasks.filter(t=>t.pet===i&&t.done&&medication(t.label)&&!s.med.some(r=>r.confirmation===t.source))
- const entries=records.map(r=>'<details class=healthRow><summary><small>'+esc(r.category)+' · '+healthDate(r.date)+'</small>'+esc(r.title)+'</summary><small>Source · '+esc(r.clinic)+'<br>Entered by '+esc(r.by)+'</small><p>'+esc(r.details)+'</p>'+(r.follow?'<b>Follow-up · '+healthDate(r.follow)+'</b>':'')+'</details>').join('')
+ const entries=records.map(r=>'<details class=healthRow><summary><small>'+esc(r.category)+' · '+healthDate(r.date)+'</small><span>'+esc(r.title)+'</span></summary><small>Source · '+esc(r.clinic)+'<br>Entered by '+esc(r.by)+'</small><p>'+esc(r.details)+'</p>'+(r.follow?'<b>Follow-up · '+healthDate(r.follow)+'</b>':'')+'</details>').join('')
  return '<div class=medical><div class=spread><h3>Medical history</h3>'+(!s.sitter&&!p.archived?btn('+ Add record','addHealth('+i+')','soft'):'')+'</div>'+
  (entries||'<small>No clinical records entered yet.</small>')+
  (reports||other.length?'<h4>Medication reports</h4>'+reports+other.map(t=>bubble(s.messages[t.source])).join(''):'')+'</div>'
@@ -308,7 +321,7 @@ function openGuide(i,preview=false){
  box(esc(p.name||p.type),careGuide(p,true)+(preview?'':btn('Open medical history','profile('+i+')','soft full'))+btn('Choose another','chooseGuide()','full'))
 }
 
-function profile(i){let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
+function profile(i){let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stay(p))}</p>`:''}${profileAllergies(p)}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${repeatWarnings(i)}${documents(i)}<h3>Routine</h3>${tasks(i)}<div class=tools>${p.archived?btn('Restore profile',`archivePet(${i})`):btn('Add task',`newTask(${i})`,'primary')+(!s.sitter?btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`)+(!s.sitter?btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
 function planner(){return `<div class=spread><h1>Care planner</h1>${btn('+ New task','newTask()','primary')}</div><div class=tools>${['All','Pending','Done','Mine'].map(n=>btn(n,`filter='${n}';render()`,(filter||'All')===n?'active':'')).join('')}</div><section><h2>${filter&&filter!=='All'?filter:'Today'} · ${filtered().length} task${filtered().length===1?'':'s'}</h2>${tasks()}</section>`}
 function filtered(view){return s.tasks.map((t,i)=>({...t,i})).filter(t=>typeof view==='number'?t.pet===view:visibleTask(t)&&(view==='home'||!filter||filter==='All'||(filter==='Mine'?t.owner===chatRole:t.done===(filter==='Done')))).sort((a,b)=>a.done-b.done||minutes(taskTime(a))-minutes(taskTime(b)))}
 function taskTime(t){return t.done?s.messages[t.source]?.time:t.time}
@@ -511,6 +524,23 @@ function summaryRows(list){
  })
 }
 function handover(){return s.centre?'Shift handover':'Sitter brief'}
+function healthToKnow(){
+ const allergies=[],conditions=[],dates=[],today=localDay()
+ for(const p of s.pets){
+  if(p.archived)continue
+  for(const r of p.health||[]){
+   const line=type=>[p.name,type,r.title,r.clinic].map(x=>String(x??'').replace(/[\r\n]+/g,' ')).join(' · ')
+   if(r.category==='Allergy')allergies.push(line(r.category))
+   if(r.category==='Condition')conditions.push(line(r.category))
+   if(r.follow){
+    const label='Follow-up '+healthDate(r.follow)+(r.follow<today?' (Check whether completed)':'')
+    dates.push({date:r.follow,text:line(label)})
+   }
+  }
+ }
+ dates.sort((a,b)=>a.date.localeCompare(b.date))
+ return [...allergies,...conditions,...dates.map(d=>d.text)]
+}
 function brief(){
 let list=filtered('home'),done=list.filter(t=>t.done),open=list.filter(t=>!t.done)
 let lines=[s.name,alerts()?alerts()+' unresolved · Review before handover':'No outstanding alerts',open.length+' scheduled task'+(open.length===1?'':'s')+' pending']
@@ -521,6 +551,8 @@ for(let r of s.med){
  lines.push((r.outcome==='Not given'?'Dose missed · ':'Medication · ')+s.messages[r.confirmation??r.id].text)
  if(r.followUp!=null)lines.push(s.messages[r.followUp].text)
 }
+const health=healthToKnow()
+if(health.length)lines.push('\nHealth to know',...health)
 lines.push('\nStill open',...summaryRows(open),'\nCompleted care',...summaryRows(done))
 
 lines.push('\nCare notes',...s.pets.filter(p=>p.notes).map(p=>p.name+' · '+p.notes))

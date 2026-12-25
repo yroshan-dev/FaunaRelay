@@ -121,6 +121,12 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .medical{border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
 .medical h3,.medical h4{margin:6px 0}
 .healthRow{border-top:1px solid var(--line);margin:10px 0 0}
+.healthRow summary{display:grid;grid-template-columns:1em minmax(0,1fr);list-style:none}
+.healthRow summary::-webkit-details-marker{display:none}
+.healthRow summary small{grid-column:1/-1;grid-row:1}
+.healthRow summary::before{content:"▸";grid-column:1;grid-row:2}
+.healthRow[open] summary::before{content:"▾"}
+.healthRow summary span{grid-column:2;grid-row:2}
 .healthRow p{white-space:pre-wrap}
 .careGuide{border-radius:18px;background:var(--tint);padding:5px 14px}
 .careGuide summary{display:flex;gap:10px;align-items:center}
