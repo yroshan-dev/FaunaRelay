@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),esc=x=>String(x??'').replaceAll('&','&am
 const icons={Home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',Pets:'M5 13Q1 8 5 8Q8 9 5 13M19 13Q23 8 19 8Q16 9 19 13M9 9Q5 2 9 3Q12 4 9 9M15 9Q19 2 15 3Q12 4 15 9M12 12C8 12 1 23 10 21Q12 20 14 21C23 23 16 12 12 12Z',Planner:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15h3',Chat:'M3 4H21V17H9L3 21Z M7 9h10M7 13h6',Team:'M15 20v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .1 0M16 4a4 4 0 0 1 0 7M17 13q5 1 5 7',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',switch:'M4 7h15l-4-4M20 17H5l4 4',bell:'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4ZM10 21h4M12 2v1'}
 function icon(i){return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`}
 function av(i=6,w=50){return Crew.art([6,7,8].includes(i)?'k':i,w)}
-const btn=(label,fn,c='',title='')=>`<button type=button class="${c}" onclick="${fn}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${label}</button>`, brand=`<div class=brand>${av(6,55)}FaunaRelay</div>`
+const btn=(label,fn,c='',title='')=>`<button type=button class="${c}" onclick="${fn}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${label}</button>`, brand=`<a class=brand href="./" aria-label="FaunaRelay · Return to login page" style="color:inherit;text-decoration:none" onclick="return brandHome(event)">${av(6,55)}FaunaRelay</a>`
 let s,db,page='welcome',tab=0,scope='',filter='',timer,kind=false,chatRole=0,query='',prev=null
 const storeKey='fauna.v4'
 try{db=JSON.parse(sessionStorage.getItem(storeKey));document.body.classList.toggle('dark',localStorage.faunaTheme==='dark')}catch{}
@@ -27,6 +27,12 @@ function theme(){document.body.classList.toggle('dark');try{localStorage.faunaTh
 const mode=btn('<span class=moon>'+icon('moon')+'</span><span class=sun>☀</span>','theme()','plain','Switch color theme')
 
 function state(){return {page,env,scope,kind,tab,chatRole}}
+function brandHome(event){
+ if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return true
+ if(page==='welcome')window.scrollTo(0,0)
+ else go('welcome')
+ return false
+}
 function go(x){closeBox();if(['modes','welcome'].includes(x)){env='';s=null;scope='';prev=null;historyStack=[]}page=x;history.pushState(state(),'');render();window.scrollTo(0,0)}
 history.replaceState(state(),'')
 window.onpopstate=e=>{stopTour();closeBox();let d=e.state||{};env=d.env||"";kind=d.kind;tab=d.tab||0;scope=d.scope;s=db.list[scope];chatRole=0;filter='';historyStack=[];prev=null;if(s)resume();page=d.page==='space'&&!s?'choose':d.page||'welcome';render()}
