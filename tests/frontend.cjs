@@ -1,0 +1,80 @@
+const path=require('node:path')
+const assert=require('assert'),fs=require('fs')
+let app={},modal={close(){},showModal(){}}
+const document={body:{classList:{toggle(){},contains(){return false}}},getElementById:k=>k==='modal'?modal:k==='app'?app:k==='toast'?{}:null},history={replaceState(){},pushState(){}},window={scrollTo(){}},location={},setTimeout=()=>{},setInterval=()=>{},addEventListener=()=>{},requestAnimationFrame=()=>{},sessionStorage={setItem(){}},localStorage={},Crew={art:(i)=>'<avatar>'+i+'</avatar>'}
+eval(['intake','experience','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
+assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
+go('modes');assert.match(app.innerHTML,/Explore demo.*Start from scratch/s)
+enterMode('demo')
+for(let key of ['family0','family1','family2','dogs','wild','shelter']){
+ start(key)
+ for(let i=0;i<5;i++)nav(i)
+ brief()
+ for(let i=0;i<s.pets.length;i++)profile(i)
+ chooseAnimal();assert.match(modal.innerHTML,/Fill in manually.*Upload a PDF.*Describe to Kiko/)
+ if(key==='shelter'){
+ assert.equal(s.tasks.length,32);clarify();resolveFeed(true);assert.equal(alerts(),1);undo();resolveFeed(false);assert.equal(alerts(),0)
+ tryMed();assert.equal(s.med[0].pet,12);assert.equal(alerts(),1);assert(medHistory(12).includes('unconfirmed'))
+ }else if(!s.centre){
+ plan(task(0,'BREAKFAST','09:00',1));assert.equal(alerts(),1);skipMeal(0);assert.equal(alerts(),0);undo();undo();assert(!s.repeats)
+ }
+}
+sitter();brief()
+db.list.my1=model('Wilson',false);db.list.local2=model('Jones',true)
+enterMode('guest');assert(!app.innerHTML.includes('Miller'));assert(app.innerHTML.includes('Wilson'));start('my1');assert(!s.pets.length);assert(!intakeUI('manual').includes('Try Olive'))
+enterMode('personal');assert(!app.innerHTML.includes('Wilson'));assert(app.innerHTML.includes('Jones'));enterMode('demo');assert(!app.innerHTML.includes('Wilson'));assert(!app.innerHTML.includes('Jones'))
+assert.equal(Object.fromEntries(extract('Daisy is a horse')).type,7)
+assert.equal(Object.fromEntries(extract('Olive is a 5-year-old female tortoise.')).age,'5 years')
+
+// Each pass starts with a new demo state.
+db=blank();histories.clear()
+
+enterMode('demo');start('family2');tryMed()
+let callback; form=(title,body,fn)=>callback=fn
+verified(0,true);let input={pet:'0',when:'00:00',by:'1',source:'James Miller',checked:'on'}
+for(let bad of [{when:'24:00'},{source:'x'},{by:'0'}]){callback({...input,...bad});assert.equal(alerts(),1)}
+callback(input);assert.equal(s.med[0].pet,1);assert.equal(alerts(),0)
+undo();verified(0,false);callback(input);brief();assert.equal(alerts(),1);assert(!modal.innerHTML.includes('No outstanding alerts'))
+reviewMed(0);callback({source:'Called shift lead'});assert.equal(alerts(),0)
+assert(validateEntry({days:'-3'}));assert(validateEntry({age:'−5'}))
+assert(Object.fromEntries(extract('Hay at 7 AM and 5 PM. No apples.')).notes.includes('No apples'))
+
+db=blank();histories.clear()
+
+enterMode('demo');start('family2');s.speaker=chatRole=1;toggleArchive(2);assert.equal(currentPets().length,5);start('shelter');assert.equal(chatRole,0);start('family2');assert.equal(chatRole,1);undo();assert.equal(currentPets().length,6);confirmRemoval(1);assert.equal(chatRole,0);assert.equal(activeMembers().length,2);undo();assert.equal(activeMembers().length,3);cancelConfirmed(1);assert(!filtered().some(t=>t.i===1));sitter();assert(members().includes('James Miller'));
+db=blank();histories.clear()
+
+enterMode('demo');start('family0');plan(task(0,'Breakfast','10:15',1))
+assert.equal(s.messages.at(-1).by,'Kiko')
+extraMeal(0);callback({reason:'Agreed extra portion'})
+assert.equal(alerts(),0);assert.equal(conflict(s.tasks.at(-1)),undefined)
+assert.equal(pretty('18:00'),'6:00 PM')
+assert.equal(pretty('00:00'),'12:00 AM')
+
+// A single source must serve both chat and the planner.
+db=blank();histories.clear();enterMode('guest')
+db.list.mytest=model('Stable',false);start('mytest')
+s.pets=[animal(7,'Olive'),animal(0,'Max')]
+s.tasks=[task(0,'Medication','09:00',0),task(1,'Medicine','09:00',0)]
+let prompt
+form=(title,body,fn)=>{prompt={title,body};callback=fn}
+sendNote('I think Olive had her medicine');verified(0,true)
+assert(prompt.body.includes('selected>9:00 AM · Medication'))
+callback({by:'0',when:'00:00',source:'Stable log',checked:'on',scheduled:'0'})
+assert(s.tasks[0].done&&!s.tasks[1].done)
+assert.equal(s.tasks[0].source,s.med[0].confirmation)
+assert.equal(doseSources(0).length,1)
+assert(!tasks(0).includes('>Log<'))
+undo();assert(!s.tasks[0].done);assert.equal(alerts(),1)
+verified(0,false);callback({by:'0',when:'00:00',source:'Stable log',checked:'on'})
+assert(!warnings().includes('I think'));assert(warnings().includes('Dose missed'))
+undo();s.tasks.push(task(0,'Evening medication','20:00',0));verified(0,true)
+assert(!prompt.body.includes('selected>9:00 AM · Medication'))
+callback({by:'0',when:'00:00',source:'Stable log',checked:'on',scheduled:'0'})
+logTask(2);assert.equal(prompt.title,'Possible repeat dose');assert(!s.tasks[2].done)
+logTask(1);assert.equal(prompt.title,'Confirm record')
+callback({by:'0',when:'00:00',source:'Kennel log'})
+sendNote('Max had his pill');verified(1,true);assert.equal(prompt.title,'Possible repeat dose')
+linkDose(1,1,null,s.tasks[1].source);callback({})
+assert.equal(doseSources(1).length,1);assert.equal(alerts(),0)
+console.log('Workspace, intake, medication matching, duplicate warnings and identity checks passed')`)
