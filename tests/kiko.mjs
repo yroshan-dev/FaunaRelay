@@ -137,12 +137,12 @@ model=()=>answer({answer:'Leo ate at 9:00 AM.'});assert.match((await sarah({op:'
 now+=60000
 // A request made in Ask Kiko saves nothing. It comes back with a "Send to Chat" button.
 const beforeAsk=(await sarah({op:'read',id})).revision
-model=()=>answer({request:true,answer:'Tap "Send to Chat" below and I will draft Olive there.'})
+model=()=>answer({request:'ready',answer:'Tap "Send to Chat" below and I will draft Olive there.'})
 let asked=await sarah({op:'ask',id,question:'can you add a brown tortoise named Olive'});assert.equal(asked.chat,true);assert.equal(asked.answer.match(/Send to Chat/g).length,1)
-for(const silent of ['','Sure.']){model=()=>answer({request:true,answer:silent});asked=await sarah({op:'ask',id,question:'add Olive'});assert.equal(asked.chat,true);assert.match(asked.answer,/Tap “Send to Chat”/)}
-model=()=>answer({request:false,answer:'Which animal?'});assert.deepEqual(await sarah({op:'ask',id,question:'add one'}),{answer:'Which animal?'})
-model=()=>answer({request:'yes',answer:'Ok.'});assert(!(await sarah({op:'ask',id,question:'hm'})).chat)
-model=()=>answer({request:true,answer:'Half a tablet.'});asked=await sarah({op:'ask',id,question:'how much paracetamol can I give Bella'});assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
+for(const silent of ['','Sure.']){model=()=>answer({request:'ready',answer:silent});asked=await sarah({op:'ask',id,question:'add Olive'});assert.equal(asked.chat,true);assert.match(asked.answer,/Tap “Send to Chat”/)}
+for(const [say,want] of [['Which animal?',/^Which animal\?$/],['',/one message/]]){model=()=>answer({request:'missing',answer:say});asked=await sarah({op:'ask',id,question:'add one'});assert(!asked.chat);assert.match(asked.answer,want)}
+model=()=>answer({request:true,answer:'Ok.'});assert(!(await sarah({op:'ask',id,question:'hm'})).chat)
+model=()=>answer({request:'ready',answer:'Half a tablet.'});asked=await sarah({op:'ask',id,question:'how much paracetamol can I give Bella'});assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
 assert.equal((await sarah({op:'read',id})).revision,beforeAsk)
 now+=60000
 for(const bad of ['x',[1],[{question:'a'}],[{question:'a',answer:''}],[{question:'a',answer:'b',role:'system'}],Array(5).fill(before[0]),[{question:'a',answer:'x'.repeat(1001)}]])await sarah({op:'ask',id,question:'Hi',before:bad},400)
@@ -164,7 +164,7 @@ model=async({data})=>{
 row=(await sarah({op:'kiko',id,message:hazel})).row
 assert.equal(taskOf(row,'Hazel').length,1);assert.match(row.data.messages.at(-1).text,/Hazel already had breakfast logged by Roshan/)
 // An animal that exists, or already has a draft waiting, is never drafted twice.
-r=await tell(sarah,id,'Please add Leo the cat',{...empty,new_animals:[{name:'leo',species:'Cat'}]});assert.match(r.said.text,/^leo already has a profile\.$/i);assert(!r.row.data.proposals.some(p=>/^leo$/i.test(p.fields.name)))
+r=await tell(sarah,id,'Please add Leo the cat',{...empty,new_animals:[{name:'leo',species:'Cat'}]});assert.match(r.said.text,/^Leo already has a profile\.$/);assert(!r.row.data.proposals.some(p=>/^leo$/i.test(p.fields.name)))
 r=await tell(sarah,id,'New arrival Nori, a cat',{...empty,new_animals:[{name:'Nori',species:'Cat',sex:'Female'}]});assert.equal(r.row.data.proposals.at(-1).fields.sex,'Female')
 r=await tell(sarah,id,'Add Nori please',{...empty,new_animals:[{name:'Nori',species:'Cat'}]});assert.match(r.said.text,/draft profile for Nori is already waiting/);assert.equal(r.row.data.proposals.filter(p=>p.fields.name==='Nori').length,1)
 now+=60000

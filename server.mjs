@@ -499,8 +499,8 @@ async function api(request,db,now,env){
    const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
    const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?askVet:''
-   const chat=said?.request===true&&!asksDose(asked)&&answer!==askVet
-   const full=[pendingList(d,said),answer,chat&&!/send to chat/i.test(answer)?sendHint:''].filter(Boolean).join('\n')
+   const chat=said?.request==='ready'&&!asksDose(asked)&&answer!==askVet
+   const full=[pendingList(d,said),answer,chat&&!/send to chat/i.test(answer)?sendHint:'',said?.request==='missing'&&!answer?askDetails:''].filter(Boolean).join('\n')
    return send(full?{answer:full,...(chat?{chat}:{})}:{busy:true})
   }
   const plan=await gemini(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
