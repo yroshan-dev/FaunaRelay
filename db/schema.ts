@@ -15,3 +15,16 @@ export const undo=sqliteTable('undo_history',{
 export const limits=sqliteTable('request_limits',{
   bucket:text().primaryKey(),expires:integer().notNull(),hits:integer().notNull()
 },t=>[index('window_end').on(t.expires)])
+// The workspace creator stays in workspaces.visitor. This table lists only
+// people who joined by invite, so a rollback to the private version is safe.
+export const members=sqliteTable('members',{
+  workspace:text().notNull().references(()=>workspaces.id,{onDelete:'cascade'}),
+  visitor:text().notNull().references(()=>visitors.id,{onDelete:'cascade'}),
+  caregiver:text().notNull(),joined:integer().notNull()
+},t=>[primaryKey({columns:[t.workspace,t.visitor]}),uniqueIndex('one_seat').on(t.workspace,t.caregiver),index('member_visitor').on(t.visitor)])
+// Only a hash of the invite token is stored. One live link per workspace.
+export const invites=sqliteTable('invites',{
+  token:text().primaryKey(),
+  workspace:text().notNull().references(()=>workspaces.id,{onDelete:'cascade'}),
+  nonce:text().notNull(),created:integer().notNull()
+},t=>[uniqueIndex('one_invite').on(t.workspace)])

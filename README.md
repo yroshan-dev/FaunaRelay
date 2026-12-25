@@ -19,6 +19,14 @@ FaunaRelay brings the conversation, daily planner and animal profiles together. 
 
 Use **Settings → Reset demo** to replay the scenario. For a fresh family workspace, begin at **Explore as guest → Start from scratch**.
 
+## Share a workspace
+
+1. Open a workspace and choose **Chat → Invite**, then copy the link.
+2. Open the link on another phone or computer. Enter a name or pick an unused caregiver. No account is needed.
+3. Messages, tasks, profiles and alerts appear on every connected device within a few seconds.
+
+Each person acts only as themselves, and the server enforces it. A medication report needs a different person to verify it. If two people save at once, separate changes are merged. A meal or dose that is already recorded is refused, with who logged it and when. The owner can remove people, turn off the link or reset the workspace.
+
 ## What works today
 
 - Family, sitter and animal centre demos show different care responsibilities.
@@ -33,12 +41,14 @@ Use **Settings → Reset demo** to replay the scenario. For a fresh family works
 
 ## Server and database
 
-The live Site runs a Worker and its own D1 database. The app uses a temporary guest session, with no real authentication, invitations, external AI or file storage. Choose fictional data. People sharing one browser profile share its guest cookie.
+The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication, external AI or file storage. Choose fictional data. People sharing one browser profile share its guest cookie.
 
 | Table | What it stores |
 | --- | --- |
 | visitors | Guest credential digest and fixed expiration time |
 | workspaces | Owner, workspace verifier, time zone, revision and a bounded JSON document with UUID-linked records |
+| members | People who joined by invite, and the caregiver each one uses |
+| invites | A hash of the live invite token for a workspace, never the token itself |
 | undo_history | Up to 25 previous workspace revisions and action descriptions |
 | request_limits | Short-lived request counters for each visitor and network address |
 
@@ -46,9 +56,11 @@ The workspace document contains caregivers, animals, medical history, chat, task
 
 A Secure, HttpOnly, SameSite cookie carries the anonymous capability. Each workspace has a separate verifier derived from that random secret and its ID. The API never returns credentials in JSON. The app checks the request origin, limits request body size and text lengths, and throttles requests. Each visitor can send 90 API requests per minute, with an additional network limit. Do not commit credentials, database files or guest records.
 
+Anyone holding an active invite link can join and see that workspace, so use fictional data. Connected devices ask for changes about every three seconds while the page is visible, and every twelve seconds after about two quiet minutes. These checks read the database and write nothing. Undo works only on your own change, while it is still the latest. The owner ending the session, or its 24-hour limit, closes the workspace for everyone.
+
 Records use UUIDs. Only the rendering adapter uses temporary numeric form options. UTC instants and the workspace’s IANA time zone determine the day. Time-only entries use the workspace day. Imported dates default to day/month unless ISO or unambiguously month/day. Date-only medical entries retain their calendar dates, with local noon as a sortable instant. Unknown imported times retain their label.
 
-A change request carries the current revision and typed record changes. The Worker checks references and validates task, medical and caregiver changes, then checks meal and dose conflicts. A conditional D1 batch saves the revision and undo history together. A stale write fails instead of overwriting someone else’s work. If another tab edited the workspace, keep a copy of the draft and reopen the workspace before retrying. File bytes, names and object URLs stay in memory. Review any fields extracted from a document before saving them.
+A change request carries the current revision and typed record changes. The Worker checks references and validates task, medical and caregiver changes, then checks meal and dose conflicts. A conditional D1 batch saves the revision and undo history together. A stale write is refused. The browser then fetches the latest version, reapplies the change and lets the server run every check again. Edits to different fields merge. If two people edited the same field, the second person is asked before their version replaces the first. File bytes, names and object URLs stay in memory. Review any fields extracted from a document before saving them.
 
 ## Run locally
 
@@ -60,7 +72,7 @@ npm test
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot handle saves. The tests run the frontend, import and animation checks plus database integration checks for private copies, reload, revision conflicts, repeat meals and doses, dates, cleanup and rate limits.
+Open [the local app](http://127.0.0.1:4173/). A static file server alone cannot handle saves. The tests run the frontend, import and animation checks plus database integration checks for private copies, reload, revision conflicts, repeat meals and doses, dates, cleanup and rate limits. `tests/shared.mjs` covers separate guests sharing a workspace.
 
 ## Build and deploy
 

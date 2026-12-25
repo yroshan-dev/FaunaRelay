@@ -22,7 +22,7 @@ function hub(){
  let list=kind?[['Single species','Five dogs',[0,0,0,0,0],'dogs'],['Multiple species','30 animals · Four species',[0,1,3,2],'shelter'],['Wildlife rescue','Deer, owl, fox and tortoise',[10,11,12,5],'wild']]:[['One pet','One dog',[0],'family0'],['Same species','Three cats',[1,1,1],'family1'],['Mixed species','Six pets · Six species',[0,1,2,3,4,5],'family2']]
  return titlebar('choose')+`<main class="wrap center"><h1>${kind?'Select a centre type':'Select a pet setup'}</h1><div class=grid>${list.map(([label,desc,cast,key],i)=>option(!kind?'home':i===2?'wild':'centre',cast,label,demo?desc:(kind?['Care for one species.','Manage several species.','Track rescued wildlife.'][i]:['Start with one pet.','Group similar pets.','Care for different animals.'][i]),demo?'Open demo':'Create workspace',demo?"start('"+key+"')":'createSpace('+i+')')).join('')}</div>${demo?(kind?btn('Open Willow Creek team chat',"start('shelter',3)",'soft'):btn('Try caregiver access','join()','soft')):''}</main>`
 }
-function belongs(key,mode){return mode==='personal'?key.startsWith('local'):mode==='guest'?key.startsWith('my'):mode==='demo'&&!/^(my|local)/.test(key)}
+function belongs(key,mode){return mode==='personal'?key.startsWith('local'):mode==='guest'?/^(my|ws)/.test(key):mode==='demo'&&!/^(my|local|ws)/.test(key)}
 function centreDemo(key){
  let wild=key==='wild'
  s=model(wild?'Cedar Woods Rescue':'Oak Hill Dog Shelter',true,true)
@@ -54,14 +54,14 @@ function start(key,initialTab=0){
 }
 function account(){return db.user||{name:'Emily Miller',email:'emily@example.com',phone:''}}
 function person(user=account(),size=38){
- let demo=env==='demo',src=demo&&page==='space'&&s.members[chatRole]===people[0]?'emily.png':env==='personal'&&uploads.get(user.photo)
- let name=demo&&page==='space'?s.members[chatRole]:user.name;let content=src?`<img src="${esc(src)}" alt="">`:env==='personal'||demo&&page==='space'?esc(name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()):icon('Team')
+ let demo=env==='demo'||page==='space'&&!!s?.team?.shared,src=env==='demo'&&page==='space'&&s.members[chatRole]===people[0]?'emily.png':env==='personal'&&uploads.get(user.photo)
+ let name=demo&&page==='space'?s.members[chatRole]:user.name;let content=src?`<img src="${esc(src)}" alt="">`:env==='personal'&&!s?.team?.shared||demo&&page==='space'?esc(name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()):icon('Team')
  return `<span class=userpic style="--size:${size}px">${content}</span>`
 }
 function userButton(){return btn(person(),'userMenu()','userButton','User profile')}
 function userMenu(){
  let personal=env==='personal',demo=env==='demo',inside=page==='space'
- box(personal?'Personal preview':demo?'Demo profile':'Guest profile',`<div class="row identity">${person(account(),58)}<div><b>${personal?esc(account().name):demo&&inside?esc(s.members[chatRole]):demo?'Demo visitor':'Guest user'}</b><small>${personal?esc(account().email):demo&&inside?'Speaking as · '+esc(s.roles[chatRole]):'Temporary session'}</small></div></div>
+ box(personal?'Personal preview':demo?'Demo profile':'Guest profile',`<div class="row identity">${person(account(),58)}<div><b>${personal?esc(account().name):(demo||s?.team?.shared)&&inside?esc(s.members[chatRole]):demo?'Demo visitor':'Guest user'}</b><small>${personal?esc(account().email):(demo||s?.team?.shared)&&inside?'Speaking as · '+esc(s.roles[chatRole]):'Temporary session'}</small></div></div>
  <p>Changes are saved for up to 24 hours. Uploads clear on refresh.</p>
  ${personal?btn('My profile','editAccount()','full'):''}
  ${btn('Settings','settings()','soft full')}
@@ -71,7 +71,7 @@ function userMenu(){
  ${demo&&inside&&s.members[chatRole]===people[0]?'<a class=record href="https://unsplash.com/photos/a-woman-smiling-and-posing-VIpzYdCJNgs" target=_blank rel=noopener>Photo on Unsplash</a>':''}`)
 }
 function endGuest(){
- box('End guest session?',`<p>Clear your demo and blank workspaces for this guest session?</p>${btn('Keep session','closeBox()')+btn('End session','clearGuests()','primary')}`)
+ box('End guest session?',`<p>Clear your demo and blank workspaces for this guest session?</p>${Object.values(db.list).some(w=>w.team?.owner&&w.team.shared)?'<p class=notice>You shared a workspace. Ending the session closes it for everyone.</p>':''}${btn('Keep session','closeBox()')+btn('End session','clearGuests()','primary')}`)
 }
 function clearGuests(){if(remote)return remote.end();for(let k in db.list)if(!k.startsWith('local')){histories.delete(k);delete db.list[k]};save();go('welcome')}
 function editAccount(){
@@ -118,7 +118,7 @@ function settings(){
  let inside=page==='space'
  box('Settings',`<h3>Appearance</h3>${btn(document.body.classList.contains('dark')?'Use light mode':'Use dark mode','theme();settings()','full')}
  ${motionSettings()}
- ${inside?'<h3>Workspace</h3>'+btn('Take a tour','startTour()','soft full')+btn(handover(),'brief()','full')+(prev?btn('Undo last change','undo()','full'):'')+btn(s.demo?'Reset demo':'Clear workspace','resetAsk()','full'):''}
+ ${inside?'<h3>Workspace</h3>'+btn('Take a tour','startTour()','soft full')+btn(handover(),'brief()','full')+(prev?btn('Undo last change','undo()','full'):'')+(guestHere()?btn('Leave workspace','leaveBox()','full'):btn(s.demo?'Reset demo':'Clear workspace','resetAsk()','full')):''}
  ${btn('Back to profile','userMenu()','plain full')}`)
 }
 

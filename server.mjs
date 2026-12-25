@@ -75,7 +75,31 @@ function view(row,now){
  const day=Records.local(row.zone,now).slice(0,10)
  const data=refreshAlerts(roll(JSON.parse(row.body),day),now)
  data.tasks=data.tasks.filter(x=>x.day===day)
- return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:row.undo||''}
+ const who=actor(row,data)
+ return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:mayUndo(data,who)&&row.undo||'',
+  owner:who.owner,me:who.me,people:row.people||'',invited:!!row.invited}
+}
+// The creator always holds the first caregiver. Everyone else holds the
+// caregiver stored with their membership. The browser never chooses this.
+function actor(row,data){
+ const joined=(row.people||'').split(',').filter(Boolean)
+ const owner=!row.claim,me=owner?data.caregivers[0].id:row.claim
+ return {owner,me,shared:joined.length>0,
+  speaks:id=>id===me||owner&&(!joined.length||data.info.demo&&!joined.includes(id))}
+}
+// Undo is for your own change, and only while it is still the latest one.
+function mayUndo(data,who){return data.editor===undefined?who.owner:data.editor===who.me}
+// A demo opened on a later day starts that day with its usual tasks.
+function newDemoDay(d,day,zone,now){
+ const last=d.day
+ roll(d,day)
+ for(const t of d.tasks.filter(t=>t.day===last&&!t.cancelled&&!t.exception)){
+  const owner=lookup(d.caregivers,t.owner)
+  const next={id:uuid(),animal:t.animal,owner:owner.inactive?d.caregivers[0].id:owner.id,label:t.label,time:t.time,done:false,cancelled:false,source:null,exception:''}
+  stamp('tasks',next,zone,day,now);d.tasks.push(next)
+ }
+ d.editor=null
+ return refreshAlerts(d,now)
 }
 function setCaregiver(r,old){
  fields(r,'id name role duty inactive')
@@ -97,22 +121,25 @@ function setAnimal(r,old,d){
   check(![0,1,3].includes(d.block)||!d.tasks.some(t=>t.animal===r.id&&t.blockA))
  }
 }
-function addMedicalRecord(r,old,d){
+function addMedicalRecord(r,old,d,who){
  fields(r,'id animal category date title clinic details follow by')
  check(!old&&lookup(d.animals,r.animal)&&!lookup(d.animals,r.animal).archived)
  check(['Veterinary visit','Vaccination','Allergy','Condition','Procedure','Lab result','Other'].includes(r.category))
  text(r.title,250);text(r.clinic,250);text(r.by,120);text(r.details,1500,true)
  check(date(r.date)&&r.date<=d.day&&(r.follow===''||date(r.follow)&&r.follow>=r.date))
  const author=d.caregivers.find(x=>x.name===r.by&&!x.inactive)
- check(author);r.author=author.id
+ check(author);check(who.speaks(author.id),403);r.author=author.id
 }
-function addMessage(r,old,d){
+function addMessage(r,old,d,who){
  fields(r,'id author by text time importDay evidence distinction')
  text(r.evidence??'',500,true);text(r.distinction??'',500,true)
  check(!old);text(r.by,150);text(r.text,5500);text(r.time,32)
  check(r.importDay===''||date(r.importDay))
  check(r.time==='Time unknown'||/^(?:(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?|(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)?\s*[ap]m)$/i.test(r.time))
- if(r.author!==null)check(lookup(d.caregivers,r.author)?.name===r.by&&!lookup(d.caregivers,r.author).inactive)
+ if(r.author!==null){
+  check(lookup(d.caregivers,r.author)?.name===r.by&&!lookup(d.caregivers,r.author).inactive)
+  check(who.speaks(r.author),403)
+ }
  else check(r.by==='Kiko'||r.by==='Imported'||r.by.endsWith(' · Imported'))
 }
 function taskFields(r,d){
@@ -193,7 +220,7 @@ function verifyCompletion(d,before,row,source,zone,now){
   }
  }
 }
-function applyChanges(before,changes,zone,now){
+function applyChanges(before,changes,zone,now,who){
  const d=structuredClone(before)
  const handlers={caregivers:setCaregiver,animals:setAnimal,medical:addMedicalRecord,messages:addMessage,tasks:completeTask,reports:reviewMedication,repeats:mealAlert}
  const seen=new Set(Records.collections.flatMap(k=>d[k].map(x=>x.id)))
@@ -204,25 +231,30 @@ function applyChanges(before,changes,zone,now){
   const {group,value:r}=item
   check(typeof group==='string')
   if(group==='block'){
+   check(who.owner,403)
    check((d.block===0&&r===1)||(d.block===1&&[2,3].includes(r)));d.block=r;continue
   }
   if(group==='triedMeal'||group==='triedMed'){check(r===true);d[group]=r;continue}
   check(typeof group==='string'&&Object.hasOwn(handlers,group)&&validId(r?.id)&&!changed.has(r.id))
+  if(group==='caregivers')check(who.owner,403)
   if(d.info.sitter)check(['tasks','messages','reports','repeats'].includes(group))
   const rows=d[group],old=lookup(rows,r.id)
   check(old||!seen.has(r.id));changed.add(r.id)
   if(d.info.sitter&&group==='tasks')check(old&&r.done)
-  handlers[group](r,old,d)
+  handlers[group](r,old,d,who)
   if(old)r.createdAt=old.createdAt
   stamp(group,r,zone,d.day,now)
   if(old)rows[rows.indexOf(old)]=r
   else rows.push(r)
  }
+ // Kiko speaks only through a repeat-meal review created in the same change.
+ for(const m of d.messages)if(changed.has(m.id)&&m.by==='Kiko')check(d.repeats.some(r=>changed.has(r.id)&&r.message===m.id),403)
  for(const group of ['animals','caregivers']){
   const active=d[group].filter(x=>!x.inactive)
   check(active.length===new Set(active.map(x=>x.name.trim().toLowerCase())).size)
  }
  check(!d.caregivers[0].inactive)
+ d.editor=who.me
  for(const r of d.reports)if(changed.has(r.id)&&r.outcome&&!lookup(before.reports,r.id)?.outcome){
   verifyCompletion(d,before,r,r.confirmation,zone,now)
   const linked=d.tasks.find(t=>t.source===r.confirmation)
@@ -243,6 +275,22 @@ function applyChanges(before,changes,zone,now){
   }
  }
  return refreshAlerts(d,now)
+}
+// A reset demo keeps everyone who joined, under the caregiver they chose.
+function keepSeats(before,next,row){
+ const seats=[before.caregivers[0].id,...(row.people||'').split(',').filter(Boolean)]
+ let body=JSON.stringify(next)
+ const missing=[]
+ for(const id of seats){
+  const old=lookup(before.caregivers,id)
+  if(!old)continue
+  const same=id===seats[0]?next.caregivers[0]:next.caregivers.find(c=>c.name===old.name)
+  if(same)body=body.replaceAll(same.id,id)
+  else missing.push(old)
+ }
+ next=JSON.parse(body)
+ next.caregivers.push(...missing)
+ return next
 }
 const encoder=new TextEncoder()
 async function digest(value){
@@ -268,7 +316,26 @@ async function payload(request){
  }
  try{return JSON.parse(s+decoder.decode())}catch{check(false)}
 }
-const query='SELECT w.*,(SELECT label FROM undo_history WHERE workspace=w.id ORDER BY revision DESC LIMIT 1) AS undo FROM workspaces w WHERE visitor=?'
+// Rows this visitor may open: created here, or joined by invite, while the
+// creator's session is still live.
+const extras=`(SELECT label FROM undo_history WHERE workspace=w.id ORDER BY revision DESC LIMIT 1) AS undo,
+ (SELECT group_concat(caregiver) FROM (SELECT caregiver FROM members JOIN visitors v ON v.id=members.visitor AND v.expires>?1 WHERE workspace=w.id ORDER BY joined,caregiver)) AS people,
+ (SELECT count(*) FROM invites WHERE workspace=w.id) AS invited`
+const query=`SELECT w.*,m.caregiver AS claim,${extras} FROM workspaces w
+ JOIN visitors o ON o.id=w.visitor AND o.expires>?1
+ LEFT JOIN members m ON m.workspace=w.id AND m.visitor=?2
+ WHERE (w.visitor=?2 OR m.visitor IS NOT NULL)`
+const invited=`SELECT w.*,'' AS claim,${extras} FROM invites i JOIN workspaces w ON w.id=i.workspace
+ JOIN visitors o ON o.id=w.visitor AND o.expires>?1 WHERE i.token=?2`
+// Live checks are frequent and must not write to the database, so they use a
+// small per-instance counter instead of request_limits.
+const checks=new Map()
+function limitChecks(key,now){
+ const minute=Math.floor(now/60000)
+ if(checks.minute!==minute){checks.clear();checks.minute=minute}
+ const n=(checks.get(key)||0)+1
+ check(n<=80,429);checks.set(key,n)
+}
 async function api(request,db,now){
  const origin=new URL(request.url).origin
  check(request.method==='POST'&&request.headers.get('origin')===origin&&request.headers.get('x-fauna')==='1',403)
@@ -276,9 +343,10 @@ async function api(request,db,now){
  const cookie=local?'frDev':'__Host-frGuest'
  const raw=request.headers.get('cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
- if(await limit(db,'address:'+ip,now,240)===1)await purge(db,now)
  const b=await payload(request)
- fields(b,'op id slot zone input revision day changes label')
+ fields(b,'op id slot zone input revision day changes label token caregiver name people')
+ const live=b.op==='sync'
+ if(!live&&await limit(db,'address:'+ip,now,240)===1)await purge(db,now)
  const headers={'Cache-Control':'no-store','Content-Type':'application/json'}
  const send=value=>new Response(JSON.stringify(value),{headers})
  const setCookie=(value,age)=>headers['Set-Cookie']=cookie+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age+(local?'':'; Secure')
@@ -292,21 +360,33 @@ async function api(request,db,now){
   await db.prepare('INSERT INTO visitors VALUES (?,?)').bind(visitor,guest.expires).run()
   setCookie(secret,86400)
  }
- if(!guest)await purge(db,now)
+ if(!guest&&!live)await purge(db,now)
  check(guest,401)
- await limit(db,visitor,now,90)
+ if(live)limitChecks(visitor,now)
+ else await limit(db,visitor,now,90)
  // Each workspace capability is derived from the private random cookie and
  // workspace UUID. Only the verifier is persisted. No token is returned in JSON.
  const access=id=>digest('workspace:'+id+':'+secret)
+ const allowed=async r=>r&&(r.claim||r.access===await access(r.id))?r:null
+ const find=async id=>allowed(await db.prepare(query+' AND w.id=?3').bind(now,visitor,id).first())
+ // Saves the start of a new demo day once, so task IDs are the same for everyone.
+ async function today(row){
+  const day=Records.local(row.zone,now).slice(0,10),d=JSON.parse(row.body)
+  if(!d.info.demo||d.day>=day)return row
+  const body=JSON.stringify(newDemoDay(d,day,row.zone,iso))
+  const saved=await db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE id=? AND revision=?').bind(body,row.id,row.revision).run()
+  if(saved.meta.changes===1)return {...row,revision:row.revision+1,body}
+  return {...row,...await db.prepare('SELECT revision,body FROM workspaces WHERE id=?').bind(row.id).first()}
+ }
  if(b.op==='load'||b.op==='end'){
   fields(b,'op')
   if(b.op==='end'){
    await db.prepare('DELETE FROM visitors WHERE id=?').bind(visitor).run()
    setCookie('',0);return send({})
   }
-  const rows=(await db.prepare(query).bind(visitor).all()).results
+  const rows=(await db.prepare(query).bind(now,visitor).all()).results
   const list=[]
-  for(const r of rows)if(r.access===await access(r.id))list.push(view(r,iso))
+  for(const r of rows)if(await allowed(r))list.push(view(await today(r),iso))
   return send({until:guest.expires,list})
  }
  if(b.op==='create'){
@@ -321,35 +401,110 @@ async function api(request,db,now){
   check(insert.meta.changes,409)
   return send(view({id,slot:b.slot,zone:b.zone,revision:1,body:JSON.stringify(data)},iso))
  }
+ if(b.op==='peek'||b.op==='join'){
+  fields(b,b.op==='peek'?'op token':'op token caregiver name')
+  check(typeof b.token==='string'&&/^[0-9a-f]{32}$/.test(b.token),404)
+  const token=await digest('invite:'+b.token)
+  for(let attempt=0;attempt<6;attempt++){
+   let target=await db.prepare(invited).bind(now,token).first()
+   check(target,404)
+   const mine=await find(target.id)
+   if(mine)return send(b.op==='peek'?{id:mine.id}:view(await today(mine),iso))
+   target=await today(target)
+   const d=JSON.parse(target.body),taken=[d.caregivers[0].id,...(target.people||'').split(',')]
+   if(b.op==='peek')return send({name:d.info.name,centre:!!d.info.centre,demo:!!d.info.demo,host:d.caregivers[0].name,
+    people:d.caregivers.filter(c=>!c.inactive).map(c=>({id:c.id,name:c.name,role:c.role,taken:taken.includes(c.id)}))})
+   check(taken.length<=20,409)
+   check((b.caregiver===undefined)!==(b.name===undefined))
+   let c
+   if(b.caregiver!==undefined){
+    c=lookup(d.caregivers,b.caregiver)
+    check(c&&!c.inactive&&!taken.includes(c.id),409)
+   }else{
+    text(b.name,60)
+    c={id:uuid(),name:b.name.trim(),role:d.info.centre?'Caregiver':'Family member',duty:'',inactive:false}
+    setCaregiver(c)
+    check(!d.caregivers.some(x=>!x.inactive&&x.name.trim().toLowerCase()===c.name.toLowerCase()),409)
+    stamp('caregivers',c,target.zone,d.day,iso);d.caregivers.push(c)
+   }
+   const day=Records.local(target.zone,now).slice(0,10)
+   const hello={id:uuid(),author:c.id,by:c.name,text:'Joined the chat.',time:Records.local(target.zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
+   stamp('messages',hello,target.zone,day,iso);d.messages.push(hello)
+   d.editor=null
+   const body=JSON.stringify(d)
+   check(encoder.encode(body).length<=750000,413)
+   const saved=await db.batch([
+    db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM invites WHERE token=? AND workspace=workspaces.id)').bind(body,target.id,target.revision,token),
+    db.prepare('INSERT INTO members(workspace,visitor,caregiver,joined) SELECT id,?,?,? FROM workspaces WHERE id=? AND revision=? AND body=?').bind(visitor,c.id,now,target.id,target.revision+1,body)
+   ])
+   if(saved[0].meta.changes===1)return send(view(await find(target.id),iso))
+  }
+  check(false,409)
+ }
  check(validId(b.id))
- const row=await db.prepare(query+' AND w.id=? AND w.access=?').bind(visitor,b.id,await access(b.id)).first()
+ let row=await find(b.id)
  check(row,404)
+ row=await today(row)
+ if(live){
+  fields(b,'op id revision people')
+  return send(b.revision===row.revision&&b.people===(row.people||'')?{same:true}:view(row,iso))
+ }
  if(b.op==='read'){fields(b,'op id');return send(view(row,iso))}
+ if(b.op==='leave'){
+  fields(b,'op id');check(row.claim,403)
+  await db.prepare('DELETE FROM members WHERE workspace=? AND visitor=?').bind(row.id,visitor).run()
+  return send({deleted:true})
+ }
+ const makeToken=async nonce=>(await digest('invite:'+row.id+':'+nonce+':'+secret)).slice(0,32)
+ if(['invite','uninvite','remove'].includes(b.op)){
+  fields(b,b.op==='remove'?'op id caregiver':'op id')
+  check(!row.claim&&!JSON.parse(row.body).info.sitter,403)
+  if(b.op==='invite'){
+   const nonce=uuid(),token=await makeToken(nonce)
+   await db.prepare('INSERT INTO invites(token,workspace,nonce,created) VALUES(?,?,?,?) ON CONFLICT(workspace) DO NOTHING').bind(await digest('invite:'+token),row.id,nonce,now).run()
+   const live=await db.prepare('SELECT nonce FROM invites WHERE workspace=?').bind(row.id).first()
+   check(live,409)
+   return send({token:await makeToken(live.nonce),row:view(await find(row.id),iso)})
+  }
+  const work=[db.prepare('DELETE FROM invites WHERE workspace=?').bind(row.id)]
+  if(b.op==='remove'){
+   check(validId(b.caregiver))
+   work.push(db.prepare('DELETE FROM members WHERE workspace=? AND caregiver=?').bind(row.id,b.caregiver))
+  }
+  await db.batch(work)
+  return send({row:view(await find(row.id),iso)})
+ }
  check(b.revision===row.revision&&b.day===Records.local(row.zone,iso).slice(0,10),409)
  const guard='id=? AND visitor=? AND revision=? AND access=?'
- const params=[row.id,visitor,row.revision,row.access]
+ const params=[row.id,row.visitor,row.revision,row.access]
  const before=roll(JSON.parse(row.body),b.day)
- const operations=[]
+ const who=actor(row,before)
+ const operations=[],after=[]
  let next,label=row.undo
  if(b.op==='reset'){
   fields(b,'op id day revision')
+  check(who.owner,403)
   if(!before.info.demo){
    const result=await db.prepare('DELETE FROM workspaces WHERE '+guard).bind(...params).run()
    check(result.meta.changes===1,409);return send({deleted:true})
   }
-  next=makeWorkspace(row.slot,null,row.zone,iso);label=''
+  next=keepSeats(before,makeWorkspace(row.slot,undefined,row.zone,iso),row);label=''
   operations.push(db.prepare('DELETE FROM undo_history WHERE workspace IN (SELECT id FROM workspaces WHERE '+guard+')').bind(...params))
  }else if(b.op==='undo'){
   fields(b,'op id day revision')
+  check(mayUndo(before,who),409)
   const history=(await db.prepare('SELECT * FROM undo_history WHERE workspace=? ORDER BY revision DESC LIMIT 2').bind(row.id).all()).results
   check(history.length,409)
   next=refreshAlerts(roll(JSON.parse(history[0].body),b.day),iso);label=history[1]?.label||''
   operations.push(db.prepare('DELETE FROM undo_history WHERE revision=? AND workspace IN (SELECT id FROM workspaces WHERE '+guard+')').bind(history[0].revision,...params))
  }else{
   check(b.op==='change');fields(b,'op id day revision changes label');text(b.label,500)
-  next=applyChanges(before,b.changes,row.zone,iso)
+  next=applyChanges(before,b.changes,row.zone,iso,who)
   label=b.label
   operations.push(db.prepare('INSERT INTO undo_history SELECT id,revision,?,body FROM workspaces WHERE '+guard).bind(label,...params))
+  // Removing a caregiver also ends that person's access.
+  for(const c of next.caregivers)if(c.inactive&&!lookup(before.caregivers,c.id)?.inactive)
+   after.push(db.prepare('DELETE FROM members WHERE workspace=? AND caregiver=? AND EXISTS(SELECT 1 FROM workspaces WHERE id=? AND revision=?)').bind(row.id,c.id,row.id,row.revision+1))
  }
  const body=JSON.stringify(next)
  check(encoder.encode(body).length<=750000,413)
@@ -357,9 +512,9 @@ async function api(request,db,now){
  // version written. D1 commits the whole batch or rolls it back.
  operations.push(db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE '+guard).bind(body,...params))
  operations.push(db.prepare('DELETE FROM undo_history WHERE workspace=? AND revision NOT IN (SELECT revision FROM undo_history WHERE workspace=? ORDER BY revision DESC LIMIT 25)').bind(row.id,row.id))
- const results=await db.batch(operations)
+ const results=await db.batch([...operations,...after])
  check(results[1].meta.changes===1,409)
- return send(view({...row,revision:row.revision+1,body,undo:label},iso))
+ return send(view(after.length?await find(row.id):{...row,revision:row.revision+1,body,undo:label},iso))
 }
 export default {
  async fetch(request,env){

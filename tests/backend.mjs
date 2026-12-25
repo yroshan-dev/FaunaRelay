@@ -64,18 +64,22 @@ const last=command(row)
 now+=6*60000
 await a({...last,changes:[],label:'late'},409)
 row=(await a(load)).list[0]
-assert.equal(row.day,'2027-01-01');assert.equal(row.data.tasks.length,0)
+assert.equal(row.day,'2027-01-01')
+// A demo starts the new day with its usual tasks, all pending, saved once.
+assert.equal(row.data.tasks.length,34);assert(row.data.tasks.every(t=>!t.done&&t.day===row.day))
+assert.deepEqual((await a(load)).list[0].data.tasks.map(t=>t.id),row.data.tasks.map(t=>t.id))
+await a(command(row,'undo'),409)
 assert(!row.data.messages.some(m=>m.day===row.day))
-row=await a(change(row,v=>v.tasks.push(task('Breakfast','00:01'),task('Medication','00:01'))))
-assert.equal(row.data.tasks[0].at,'2026-12-31T18:31:00.000Z')
+row=await a(change(row,v=>v.tasks.push(task('Enrichment','00:01'),task('Eye drops','00:01'))))
+assert.equal(row.data.tasks.find(t=>t.label==='Enrichment').at,'2026-12-31T18:31:00.000Z')
 row=await a(change(row,v=>{v.messages.push({by:v.members[0],text:'I think Max had his tablet',time:'00:01'});v.med.push({pet:0,id:v.messages.length-1,author:0})}))
 assert.equal(row.data.alerts[0].type,'unconfirmed')
 row=await a(change(row,v=>{
  const id=v.messages.push({by:v.members[1],text:'Given',time:'00:01',evidence:'Clinic record'})-1
  Object.assign(v.med[0],{confirmation:id,outcome:'Given'})
- Object.assign(v.tasks[1],{done:true,source:id})
+ Object.assign(v.tasks.find(t=>t.label==='Eye drops'),{done:true,source:id})
 }))
-assert.equal(row.data.tasks[1].source,row.data.reports[0].confirmation)
+assert.equal(row.data.tasks.find(t=>t.label==='Eye drops').source,row.data.reports[0].confirmation)
 assert.equal(row.data.alerts.length,0)
 assert.equal(codec.utc('America/New_York','2026-03-08','03:30'),'2026-03-08T07:30:00.000Z')
 assert.throws(()=>codec.utc('America/New_York','2026-03-08','02:30'))

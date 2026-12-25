@@ -8,6 +8,13 @@
       "when": 1798215217988,
       "tag": "0000_graceful_forgotten_one",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798216887752,
+      "tag": "0001_shared_chat",
+      "breakpoints": true
     }
   ]
 }

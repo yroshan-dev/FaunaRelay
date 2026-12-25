@@ -149,3 +149,14 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
  .inside .brand .friend{display:inline-flex;width:26px}
  .inside{flex-wrap:wrap}
 }
+
+/* Shared workspaces */
+.badge.shared{background:#d2e7fa;color:#21496a}
+.sharing{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.seat{color:var(--ink);font-weight:600}
+.speaker{margin:10px 0 0}
+.joining section{max-width:520px;margin:18px auto;text-align:center}
+.joining section h3{margin-top:18px}
+.seatPick{flex-direction:column;gap:2px}
+.seatPick small{font-weight:400}
+#inviteLink{width:100%}
