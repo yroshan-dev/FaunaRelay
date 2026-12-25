@@ -53,7 +53,9 @@ assert(taskOf(r.row,'Bella')[0].done);assert.equal(taskOf(r.row,'Bella')[0].sour
 assert.equal(r.said.by,'Kiko');assert.equal(r.said.text,'✓ Breakfast logged for Bella.')
 const sent=calls.at(-1)
 assert(sent.url.includes('gemini-3.5-flash-lite'));assert(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(sent.input),'no internal IDs leave the server')
-assert.match(sent.input,/Penicillin/);assert.equal(JSON.parse(sent.input).newest_message.from,'Sarah Mitchell')
+assert.match(sent.input,/Penicillin/);
+const rules=sent.body.systemInstruction.parts[0].text;for(const a of r.row.data.animals)assert(!new RegExp('\\b'+a.name+'\\b').test(rules),'no demo animal in the rules: '+a.name)
+assert.equal(JSON.parse(sent.input).newest_message.from,'Sarah Mitchell')
 await sarah({op:'kiko',id,message:r.message});assert.equal((await sarah({op:'read',id})).revision,r.row.revision)
 // 2. The same meal again adds nothing and says who logged it.
 r=await tell(james,id,'Gave Bella her breakfast',c=>({done:[{animal:c.animal('Bella'),task:'',what:'breakfast'}]}))
