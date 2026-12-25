@@ -815,7 +815,7 @@ function earlierAsks(){
 function sendAsk(i){
  const entry=s.asks[i];if(!entry?.chat)return
  let sent;update(()=>{record(s.members[chatRole],entry.question);sent=s.messages.at(-1)})
- const show=()=>{if(remote.defer(show))return;entry.chat=false;nav(3);remote.read(sent)}
+ const show=()=>{if(remote.defer(show))return;entry.chat=false;entry.answer='<p>✓ Sent to Chat.</p>';nav(3);remote.read(sent)}
  if(sent)show()
 }
 async function askKiko(q){
