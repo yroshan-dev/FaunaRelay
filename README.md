@@ -26,7 +26,9 @@ Use **Settings → Reset demo** to replay the scenario. For a fresh family works
 - A chat import preview masks common phone and email formats and keeps multiline messages together.
 - Manual entry, text PDFs and written descriptions feed one editable animal profile.
 - Caregivers can inspect sources, undo recent changes, archive profiles and copy a handover.
-- Kiko and the illustrated animals respond to interaction. On desktop, select **Play animations** and hover over a character. **Settings → Character animation** controls motion. The welcome illustration and uploaded photographs are static.
+- Kiko and the illustrated animals respond to interaction. On desktop, select **Play animations** and hover over a character. **Settings → Character animation** controls motion. Click Cooper, Kiko or Bella in the welcome scene to see a greeting. Profile photos stay still alongside an animated character.
+- Open **Medical history → Add record** on a profile to log a dated visit, vaccination, allergy, condition, procedure or test result. Include a source and any follow-up date supplied by a veterinarian. Use fictional data only.
+- Open **Kiko’s care guide** during intake or on a profile for general health and hygiene guidance. The guide uses local rules, flags unresolved medication reports and displays recorded follow-ups. It cannot diagnose or prescribe.
 
 ## Run locally
 
