@@ -14,6 +14,9 @@
 - When every meal is done, Kiko warns about a repeat instead of adding a meal.
 - Kiko never acts on an earlier message again. "Remind James…" always goes to James, and care for tomorrow or yesterday is never added to today.
 - A meal is logged even when the same message also talks about medicine. Uncertain medicine in Hindi waits for a person.
+- Questions about medicine, commands such as "mark all medicine as given" and "nobody gave it" no longer raise a medicine alert.
+- A denied meal opens again even in a mixed message, and "I fed Bella" never fills a dinner that is still hours away.
+- When it is unclear which animal is ill, Kiko asks, and naming the animal then raises the alert.
 - Typed chat text stays when you visit another screen, and removing a photo keeps the sample documents.
 - After an invite link is turned off, a new one is made only when you ask for it.
 - The invite window shows people as soon as they join.

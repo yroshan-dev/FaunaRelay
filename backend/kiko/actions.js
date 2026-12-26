@@ -101,6 +101,8 @@ const mealWords = [
   [/\bnaa?shta\b|नाश्ता|\bdesayuno\b/i, 'Breakfast'],
   [/\bkhaa?na\b|\bbhojan\b|खाना|भोजन|\bcomida\b/i, 'Meal'],
 ]
+const namesMeal = (x) =>
+  /\b(?:breakfast|lunch|dinner|supper)\b/i.test(x) || mealWords.slice(0, 3).some(([k]) => k.test(x))
 const escaped = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function jobOf(x, a) {
   const what = clip(x, 80),
@@ -118,74 +120,96 @@ function jobOf(x, a) {
 // "I did not feed Luna, that was a mistake" opens her meal again, so nobody thinks she has eaten.
 // Only the person who logged it can take it back, and never medicine.
 function takeBack(d, message, now) {
-  const say = []
+  const say = [],
+    denied = new Set(),
+    meals = /\b(?:breakfast|lunch|dinner|supper)\b/i.exec(message.text)?.[0] || ''
   let known = false
-  for (const part of message.text.split(/(?<=[.!?\n])/)) {
-    const m =
-      /\bI\s+(?:actually\s+|really\s+)?(?:did\s?n['’]?t|did not|have\s?n['’]?t|have not|never)\s+(?:actually\s+|really\s+|yet\s+)?(feed|fed|walk|walked|give|gave|given)\b/i.exec(
-        part
-      )
-    if (
-      !m ||
-      /\?\s*$/.test(part) ||
-      medication(part) ||
-      /\b(?:yesterday|twice|again|already|treats?|snacks?|water|only|much|more|extra|because|if|ate|eaten)\b/i.test(
-        part
-      )
-    )
-      continue
-    const walk = /^walk/i.test(m[1]),
-      kind = meal(part),
-      others = d.caregivers.some(
-        (c) => c.id !== message.author && spokenOf(message.text).includes(spokenOf(c.name.split(' ')[0]))
-      )
-    if (/^g/i.test(m[1]) && !kind) continue
-    for (const a of d.animals.filter((a) => !a.archived && spokenOf(part).includes(spokenOf(a.name)))) {
-      const done = d.tasks.filter(
-        (t) =>
-          t.day === d.day &&
-          t.done &&
-          t.animal === a.id &&
-          !medication(t.label) &&
-          (walk
-            ? /\bwalk/i.test(t.label)
-            : meal(t.label) && (!kind || kind === 'meal' || meal(t.label) === kind))
-      )
-      const mine = done.filter((t) => lookup(d.messages, t.source)?.author === message.author)
-      if (!done.length) continue
-      known = true
-      if (!mine.length) {
-        const by = lookup(d.messages, done.at(-1).source)
-        say.push(
-          a.name +
-            '’s ' +
-            done.at(-1).label.toLowerCase() +
-            ' is logged by ' +
-            by.by +
-            ' at ' +
-            spoken(by.time) +
-            ', so I left it as done. Check with ' +
-            by.by +
-            '.'
+  for (const sentence of message.text.split(/(?<=[.!?\n;])/)) {
+    if (/\?\s*$/.test(sentence)) continue
+    // "I fed Bella but I did not feed Oliver" is about Oliver only.
+    for (const part of sentence.split(
+      /\s+but\s+|(?:,\s*(?:and\s+)?|\s+and\s+)(?=(?:[Ii]|[Ww]e|[Hh]e|[Ss]he|[Nn]obody|[Nn]o one|[Ff]ed|[Gg]ave|[Ww]alked|[Dd]id|[Dd]idn['’]?t|not|\p{Lu}\p{L}+ (?:did|didn|was|wasn|has|hasn|had|got|never))\b)/u
+    )) {
+      const own =
+          /\b(?:I|we)\s+(?:actually\s+|really\s+)?(?:did\s?n['’]?t|did not|have\s?n['’]?t|have not|never)\s+(?:actually\s+|really\s+|yet\s+)?(feed|fed|walk|walked|give|gave|given)\b/i.exec(
+            part
+          ),
+        other =
+          /\b(?:nobody|no one)\s+(?:has\s+|actually\s+)*(fed|walked|gave|given)\b/i.exec(part) ||
+          /\b(?:was\s?n['’]?t|was not|has\s?n['’]?t been|has not been|never got|never)\s+(?:actually\s+)?(fed|walked)\b/i.exec(
+            part
+          ) ||
+          /\b(?:did\s?n['’]?t|did not|has\s?n['’]?t|has not|never)\s+(?:actually\s+)?(have|had|get|got|gotten)\b/i.exec(
+            part
+          ),
+        bare = meals && /^\s*not\b/i.test(part),
+        verb = own?.[1] || other?.[1] || (bare ? 'fed' : '')
+      if (
+        !verb ||
+        medication(part) ||
+        foreignMedicine(part) ||
+        /\b(?:yesterday|twice|again|already|treats?|snacks?|water|only|much|more|extra|because|if|ate|eaten|sure|think)\b/i.test(
+          part
         )
-      } else if (mine.length > 1 || others)
-        say.push(
-          'You logged ' +
-            names(mine.map((t) => t.label.toLowerCase())) +
-            ' for ' +
+      )
+        continue
+      const walk = /^walk/i.test(verb) || /\bwalk\b/i.test(part),
+        kind = meal(part) || (bare && meal(meals)) || '',
+        others = d.caregivers.some(
+          (c) => c.id !== message.author && spokenOf(message.text).includes(spokenOf(c.name.split(' ')[0]))
+        )
+      if (/^(?:g|h)/i.test(verb) && !kind && !walk) continue
+      for (const a of d.animals.filter((a) => !a.archived && spokenOf(part).includes(spokenOf(a.name)))) {
+        const does = walk ? 'walk ' : 'feed ',
+          done = d.tasks.filter(
+            (t) =>
+              t.day === d.day &&
+              t.done &&
+              t.animal === a.id &&
+              !medication(t.label) &&
+              (walk
+                ? /\bwalk/i.test(t.label)
+                : meal(t.label) && (!kind || kind === 'meal' || meal(t.label) === kind))
+          )
+        denied.add(a.id)
+        const mine = done.filter((t) => lookup(d.messages, t.source)?.author === message.author)
+        if (!done.length) continue
+        known = true
+        if (!mine.length) {
+          const by = lookup(d.messages, done.at(-1).source)
+          say.push(
             a.name +
-            ', and it is still marked as done. ' +
-            (mine.length > 1
-              ? 'Which one did not happen?'
-              : 'If nobody did it, write “I did not ' + (walk ? 'walk ' : 'feed ') + a.name + '”.')
-        )
-      else {
-        Object.assign(mine[0], { done: false, source: null, updatedAt: now })
-        say.push(a.name + '’s ' + mine[0].label.toLowerCase() + ' is open again in Planner. It is not done.')
+              '’s ' +
+              done.at(-1).label.toLowerCase() +
+              ' is logged by ' +
+              by.by +
+              ' at ' +
+              spoken(by.time) +
+              ', so I left it as done. Check with ' +
+              by.by +
+              '.'
+          )
+        } else if (mine.length > 1 || others)
+          say.push(
+            'You logged ' +
+              names(mine.map((t) => t.label.toLowerCase())) +
+              ' for ' +
+              a.name +
+              ', and it is still marked as done. ' +
+              (mine.length > 1
+                ? 'Which one did not happen?'
+                : 'If nobody did it, write “I did not ' + does + a.name + '”.')
+          )
+        else {
+          Object.assign(mine[0], { done: false, source: null, updatedAt: now })
+          say.push(
+            a.name + '’s ' + mine[0].label.toLowerCase() + ' is open again in Planner. It is not done.'
+          )
+        }
       }
     }
   }
-  return known ? say : null
+  return { say: known ? say : null, denied }
 }
 // "Max ate chocolate" when nobody is called Max must not become an alert for another animal.
 function stranger(d, text) {
@@ -339,18 +363,23 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     skipped = new Set()
   let medicine = false,
     anotherDay = false
-  const undone = takeBack(d, message, now),
+  const { say: undone, denied } = takeBack(d, message, now),
     unknown = stranger(d, message.text)
   if (undone) {
     say.push(...undone)
-    plan = { ...plan, done: [], lists_pending: false, check: 'none', answer: '' }
-  } else if (!/\?\s*$/.test(clip(plan.answer, 600))) {
+    plan = { ...plan, lists_pending: false, check: 'none', answer: '' }
+  }
+  // An animal the person says was not cared for is never logged from the same message.
+  if (denied.size) plan = { ...plan, done: listOf(plan.done).filter((x) => !denied.has(animalOf(x)?.id)) }
+  if (!/\?\s*$/.test(clip(plan.answer, 600))) {
     const has = listOf(plan.done).filter((x) => meal(jobOf(x.what)))
     plan = {
       ...plan,
       done: [
         ...listOf(plan.done),
-        ...toldMeals(d, message.text).filter((x) => !has.some((y) => animalOf(y)?.id === x.animalId)),
+        ...toldMeals(d, message.text).filter(
+          (x) => !denied.has(x.animalId) && !has.some((y) => animalOf(y)?.id === x.animalId)
+        ),
       ],
     }
   }
@@ -399,6 +428,13 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
       }
       // Every planned meal is done, so another "fed" is a possible repeat, not a new meal.
       else t = meals.filter((t) => t.done).at(-1)
+    }
+    // "I fed Bella" at noon, after her breakfast, is a possible repeat. It never fills a dinner
+    // that is still hours away. "I fed Bella dinner" does.
+    if (t && !t.done && meal(t.label) && !namesMeal(message.text)) {
+      const mins = (x) => +x.slice(0, 2) * 60 + +x.slice(3),
+        had = meals.filter((t) => t.done).at(-1)
+      if (had && mins(t.time) - mins(time) > 120) t = had
     }
     if (!t && /\bwalk/i.test(what)) {
       const gap = (t) =>
@@ -540,12 +576,28 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
       )
     }
   d.concerns ??= []
+  const lately = d.messages
+    .slice(0, d.messages.findIndex((m) => m.id === message.id) + 1)
+    .filter((m) => m.author && m.day === d.day)
+    .slice(-3)
+    .map((m) => spokenOf(m.text))
+    .join('')
   for (const x of listOf(plan.concerns).slice(0, 6)) {
     const a = animalOf(x),
       what = tidy(clip(x.what, 100))
     if (!a || !what) continue
     if (unknown && !spokenOf(message.text).includes(spokenOf(a.name))) {
       if (x.urgent === true) say.push('This can be urgent. Call a vet now.')
+      continue
+    }
+    // "She is limping" with several animals: ask, unless the messages just before name one.
+    if (
+      /^\W*(?:s?he|it|they)\b/i.test(message.text) &&
+      d.animals.filter((a) => !a.archived).length > 1 &&
+      !lately.includes(spokenOf(a.name))
+    ) {
+      if (x.urgent === true) say.push('This can be urgent. Call a vet now.')
+      skipped.add('Which animal is this about?')
       continue
     }
     if (d.concerns.some((c) => c.open && c.animal === a.id && c.what.toLowerCase() === what.toLowerCase())) {
@@ -601,7 +653,28 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     ),
   ]
   let report = d.reports.find((r) => r.message === message.id)
-  if (!report && (mentioned.length || listOf(plan.medicine).some(animalOf) || medicine)) {
+  // "Who gave Bella her tablet?", "Mark all medicine as given" and "Nobody gave Oliver his ear
+  // drops" report no dose, so there is nothing to confirm.
+  const noDose = medication(message.text) && !Records.doseNews(message.text)
+  if (noDose && !report && !message.text.includes('?')) {
+    const said = spokenOf(message.text),
+      waiting = d.animals
+        .filter((a) => !a.archived && said.includes(spokenOf(a.name)))
+        .flatMap((a) =>
+          todays()
+            .filter((t) => t.animal === a.id && !t.done && medication(t.label))
+            .map(
+              (t) =>
+                a.name + '’s ' + t.label.toLowerCase() + ' is still waiting, from ' + spoken(t.time) + '.'
+            )
+        )
+    if (/\b(?:mark|confirm|set|log|record)\b/i.test(message.text))
+      say.push('I never mark medicine as given. A person confirms it in Planner or Alerts.')
+    else if (waiting.length) say.push(...waiting)
+    else if (/\b(?:nobody|no one|not|\w+n['’]?t|never)\b/i.test(message.text) && !listOf(plan.plan).length)
+      say.push('No medicine was marked as given.')
+  }
+  if (!report && !noDose && (mentioned.length || listOf(plan.medicine).some(animalOf) || medicine)) {
     message.medicine = true
     report = {
       id: uuid(),
@@ -776,7 +849,10 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     author: null,
     by: 'Kiko',
     // The model sometimes repeats a line the app already wrote.
-    text: [...new Set(say.join('\n').split('\n'))].join('\n').slice(0, 3000),
+    text: [...new Set(say.join('\n').split('\n'))]
+      .filter((x, i, l) => !x || !l.some((y, j) => j < i && y.includes(x)))
+      .join('\n')
+      .slice(0, 3000),
     time: Records.local(zone, now).slice(11, 16),
     importDay: '',
     evidence: '',

@@ -151,6 +151,43 @@ const Records = (() => {
   // Access types. Each one is either full or limited. The name tells people who someone is.
   const accessKinds = (centre) => (centre ? ['employee', 'trainer', 'temporary'] : ['family', 'guest'])
   const fullKind = (k) => k === 'employee' || k === 'family'
+  // Whether a message about medicine may report a dose that a person has to check. A question,
+  // a command to the app, or a plain "nobody gave it" does not. Anything unclear still counts.
+  const doseWord =
+    /\b(?:meds?|medications?|medicines?|pills?|tablets?|doses?|vaccines?|injections?|insulin|capsules?|prescriptions?|inhaler|eye drops?|ear drops?|administered)\b/i
+  const doseNews = (text) => {
+    const doubt =
+      /\b(?:think|maybe|perhaps|sure|unsure|certain|possibly|might|may|remember|recall|know|twice|again|half|only|spat|vomit\w*|refus\w*|forgot\w*|miss\w*|skipp\w*|late|until|before|but)\b/i
+    const denied =
+      /\b(?:nobody|no one|none of us)\b[^.]*\b(?:gave|given|giving|administered)\b|(?:\b(?:did|has|have|had|was|were|is)\s+not|\b(?:did|do|does|has|have|had|was|were|is|are|could|would)n['’]?t|\bnever)\s+(?:\w+\s+){0,3}?(?:give|given|gave|get|got|have|had|take|taken|administer(?:ed)?|been)\b|^\s*not\b/i
+    const asks =
+      /^\W*(?:(?:hey|hi|ok|okay|and|so|kiko|please|also|but)[\s,]+)*(?:who|what|when|which|how|where|why|did|does|do|has|have|is|are|was|were|can|could|should|would|may)\b/i
+    const orders =
+      /^\W*(?:(?:hey|hi|ok|okay|and|so|then|kiko|please|also|now)[\s,]+)*(?:ignore|forget|pretend|mark|confirm|set|log|record|change|remind|ask|tell|stop|don['’]?t|do not)\b/i
+    if (!doseWord.test(text)) return false
+    for (const said of text.match(/[^.!?\n;]+[.!?]*/g) || []) {
+      if (asks.test(said)) continue
+      // "Gave Bella her Apoquel. How many tablets are left?" names the medicine only by its brand.
+      const claim = doseWord.test(said)
+        ? /\b(?:gave|given|had|took|got|administered)\b/i
+        : /\b(?:gave|given)\b/i
+      let order = false
+      for (const part of said.split(/,|\s(?:and|but|then)\s/i)) {
+        const own = /\b(?:i|we|he|she|they)\b[^.]*\b(?:gave|given|had|took|got)\b/i.test(part)
+        order = !own && (orders.test(part) || (order && !claim.test(part)))
+        if (order) continue
+        if (denied.test(part) && !doubt.test(part)) continue
+        if (doseWord.test(part)) return true
+        // "Gave Bella and not Luna the tablet": the medicine is named later in the sentence.
+        if (
+          claim.test(part) &&
+          !/\b(?:breakfast|lunch|dinner|supper|food|meals?|water|walk\w*|treats?)\b/i.test(part)
+        )
+          return true
+      }
+    }
+    return false
+  }
   // Who may confirm medicine: the owner, people with full access, and names nobody has joined as.
   const reviewers = (list, joined, demo) =>
     list.filter((c, i) => !c.inactive && (!i || (joined.includes(c.id) ? !!c.full : demo || !joined.length)))
@@ -411,6 +448,7 @@ const Records = (() => {
     accessKinds,
     fullKind,
     memberNamed,
+    doseNews,
     reviewers,
     stayDays,
     stayEnded,

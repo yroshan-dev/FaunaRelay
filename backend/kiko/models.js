@@ -214,7 +214,15 @@ function onlyNow(plan, text, earlier) {
     (x) => care(x) && (clip(x.time, 9) || planning.test(text) || !/\b(?:fed|gave|ate|had)\b/i.test(text))
   )
   out.concerns = listOf(plan.concerns).filter((x) => follows || !stale(x.what))
-  if (!asking.test(text)) Object.assign(out, { check: 'none', lists_pending: false })
+  if (!asking.test(text))
+    Object.assign(out, {
+      check: 'none',
+      lists_pending: false,
+      answer: clip(plan.answer, 900)
+        .split(/(?<=[.!?])\s+/)
+        .filter((x) => /\?$/.test(x) || follows || !stale(x))
+        .join(' '),
+    })
   // "What is left today?" only asks. It never logs or plans anything.
   const parts = text.match(/[^.!?\n]+[.!?]*/g) || []
   if (

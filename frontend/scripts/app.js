@@ -2653,7 +2653,7 @@ function mentions(text, name) {
 function record(by, text, time, importDay) {
   let id = msg(by, text, time)
   if (importDay) s.messages[id].importDay = importDay
-  if (medication(text)) {
+  if (importDay ? medication(text) : Records.doseNews(text)) {
     let matches = s.pets.flatMap((p, i) => (mentions(text, p.name) ? [i] : []))
     s.med.push({ id, author: Records.memberNamed(s, by), pet: matches.length === 1 ? matches[0] : null })
   }
