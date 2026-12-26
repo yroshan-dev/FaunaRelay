@@ -1,3 +1,4 @@
+const version='1.1.1'
 let env='',tour=null,restore=null,profileDraft
 const namesByMode={demo:'Demo',guest:'Guest',personal:'Personal preview'}
 function badge(){return env?`<span class="badge ${env}">${namesByMode[env]}</span>`:''}
@@ -121,7 +122,7 @@ function settings(){
  box('Settings',`<h3>Appearance</h3>${btn(document.body.classList.contains('dark')?'Use light mode':'Use dark mode','theme();settings()','full')}
  ${motionSettings()}
  ${inside?'<h3>Workspace</h3>'+btn('Take a tour','startTour()','soft full')+btn(handover(),'brief()','full')+(prev?btn('Undo last change','undo()','full'):'')+(guestHere()?btn('Leave workspace','leaveBox()','full'):btn(s.demo?'Reset demo':'Clear workspace','resetAsk()','full')):''}
- ${btn('Back to profile','userMenu()','plain full')}`)
+ ${btn('Back to profile','userMenu()','plain full')}<small class="version center">FaunaRelay v${version}</small>`)
 }
 
 

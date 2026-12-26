@@ -4,6 +4,8 @@ let app={},modal={close(){},showModal(){}}
 const document={body:{classList:{toggle(){},contains(){return false}}},getElementById:k=>k==='modal'?modal:k==='app'?app:k==='toast'?{}:null},history={replaceState(){},pushState(){}},window={scrollTo(){}},location={},setTimeout=()=>{},setInterval=()=>{},addEventListener=()=>{},requestAnimationFrame=()=>{},sessionStorage={setItem(){}},localStorage={},Crew={art:(i)=>'<avatar>'+i+'</avatar>'}
 eval(['records','intake','experience','cards','table','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
 assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
+// The number in Settings is the released version.
+const oldMedia=globalThis.matchMedia;globalThis.matchMedia=()=>({matches:false});settings();globalThis.matchMedia=oldMedia;assert(modal.innerHTML.includes('FaunaRelay v'+require('../package.json').version))
 go('modes');assert.match(app.innerHTML,/Explore demo.*Start from scratch/s)
 enterMode('demo')
 for(let key of ['family0','family1','family2','dogs','wild','shelter']){
