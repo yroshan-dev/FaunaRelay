@@ -101,6 +101,12 @@ There are only two permission levels. The type is the readable name for one of t
 
 Last active times are kept in the `presence` table, are written at most once a minute per person while a shared workspace is open, and are sent only to people in that workspace. They are deleted with the workspace.
 
+## Handing over, and who did what
+
+**Shift handover** and **Sitter brief** show today's situation. Inside them, **Finish my shift**, **Finish my visit** or **Hand over** lets a person post what they did, what is still open and what needs checking. They see the note before it is posted. It covers everything logged under their name since their last handover that day. It records the time of the handover, not hours worked.
+
+Ask Kiko, or the chat, answers questions such as "What did Priya do yesterday?" The app writes these answers from saved records in `shift.mjs`. The model may only point to a person and a date, so it cannot invent finished work, and medicine keeps its real status. `tests/shift.mjs` covers this.
+
 ## Run locally
 
 Use Node.js 24. The local server runs the Worker code against a separate SQLite database under `.local/`. The local HTTP cookie is restricted to loopback development.

@@ -104,7 +104,7 @@ function kikoContext(d,zone,now,skip=''){
  const about={
   now:local.slice(0,16).replace('T',' '),weekday:new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long'}).format(new Date(now)),
   workspace:d.info.name,
-  caregivers:people.map(x=>({id:c.get(x.id),name:x.name,role:x.role||undefined})),
+  caregivers:people.map(x=>({id:c.get(x.id),name:x.name,role:x.role||undefined,access:x.kind==='guest'?'sitter or guest':x.kind||undefined,finished_today:lastHandover(d,x.id)?.time})),
   animals:live.map(x=>({id:a.get(x.id),name:x.name,has_no_name:x.unnamed||undefined,tag:x.tag||undefined,species:x.type,breed:x.breed&&x.breed!=='Unknown'?x.breed:undefined,age:x.age||undefined,sex:x.sex==='Unknown'?undefined:x.sex,notes:clip(x.notes,300)||undefined,
    health:d.medical.filter(r=>r.animal===x.id&&(full||['Allergy','Condition'].includes(r.category))).slice(-20).map(r=>r.category+': '+r.title+(r.details?' ('+clip(r.details,150)+')':'')+', '+r.date+(r.follow?', '+(r.category==='Vaccination'?'next date':'follow-up')+' '+r.follow:'')),
    cards:cardsFor(d,x),missing_details:missingFor(d,x),
@@ -153,8 +153,10 @@ const careFields={
  cleaning:{type:'object',description:'How often the litter, tank, cage or enclosure is cleaned.',properties:{job:{type:'string',description:'Such as Clean fish tank, or empty'},every_days:{type:'string',description:'Whole number of days between cleanings, 1 for daily, or empty'},last:{type:'string',description:day}},required:['job','every_days','last']}}
 const newAnimals=list({name:{type:'string',description:'The animal\'s own name, or empty if none was given'},species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,notes:str,allergies:str,...careFields},'Animals the message adds or describes that are not in the records. An unclear mention of an animal already in care is not a new one.')
 const pendingFields={
- check:{type:'string',enum:['none','meals','medicine','walks','cleaning','vaccines'],description:'meals: asks whether one, some or all animals have eaten or been fed today, or who fed them. medicine: asks whether they took, were given, missed, still need or are due medicine today. walks: asks whether one, some or all animals were walked today. cleaning: asks what needs cleaning, is due or overdue, or when something was last cleaned. vaccines: asks which vaccines an animal has had, when, or when the next one is due. none: anything else, including how to clean, which medicine or how much to give, and other days.'},
+ check:{type:'string',enum:['none','meals','medicine','walks','cleaning','vaccines','person'],description:'person: asks what one or more people did, logged or worked on, or when they finished or handed over, today or on another day. meals: asks whether one, some or all animals have eaten or been fed today, or who fed them. medicine: asks whether they took, were given, missed, still need or are due medicine today. walks: asks whether one, some or all animals were walked today. cleaning: asks what needs cleaning, is due or overdue, or when something was last cleaned. vaccines: asks which vaccines an animal has had, when, or when the next one is due. none: anything else, including how to clean, which medicine or how much to give, and other days.'},
  check_animals:{type:'array',items:str,description:'For check, ids of the animals asked about, such as A3. Empty for all animals or a whole group.'},
+ check_people:{type:'array',items:str,description:'For check person, caregiver ids such as C2. The person asking is question.from. Empty for everyone.'},
+ check_date:{type:'string',description:'For check person, the day asked about as YYYY-MM-DD, or empty for today.'},
  medicine_tasks:{type:'array',items:str,description:'Ids of every task in tasks_today that is a medicine, vaccine or treatment, including brand names. Empty if there are none.'},
  lists_pending:{type:'boolean',description:'true if the person asks which animals or tasks are still waiting, left, due, overdue or not done yet, or whether a group such as the birds has been cared for'},
  pending_what:{type:'string',description:'The activity asked about, such as breakfast, or an empty string for everything'},
@@ -169,7 +171,7 @@ const chatSchema={type:'object',properties:{
  new_animals:newAnimals,
  ...pendingFields,
  answer:{type:'string',description:'See the rules. Often empty.'}
-},required:['done','plan','concerns','medicine','records','new_animals','check','check_animals','medicine_tasks','lists_pending','pending_what','pending_species','answer']}
+},required:['done','plan','concerns','medicine','records','new_animals','check','check_animals','check_people','check_date','medicine_tasks','lists_pending','pending_what','pending_species','answer']}
 const chatRules=kikoRules+`
 Read "newest_message". Earlier messages are only for context, so never act on them again.
 Fill the lists only with what the newest message clearly states.
@@ -202,7 +204,8 @@ function appGuide(d,who){
   'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',
   'Undo: tap "Undo last change" in Chat. It works only for your own change, and only while it is the latest one.',
   visiting?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link or let them scan the QR code. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only. People who join start with limited access: they can view, chat, log meals, walks and cleaning, and download care cards. To change it, open '+people+' and tap "Access" beside their name, then choose '+(centre?'"Employee" (full access), "Trainer" or "Temporary" (both limited)':'"Family" (full access) or "Sitter or guest" (limited)')+'. Full access lets them edit pets, cards and records and confirm medicine.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
-  brief+': tap "'+brief+'" on Home for a summary to copy, or to download every care card as one PDF.',
+  brief+': tap "'+brief+'" on Home for a summary to copy, or to download every care card as one PDF. To hand over, open it and tap "'+finishLabel(d,who,who.me)+'". It posts what this person did, what is still open and what needs checking in Chat, with the time. It does not count hours worked.',
+  'Who did what: ask in Chat or Ask Kiko what someone did, today or on an earlier day.',
   'Care card PDF: open an animal and tap "Download care card". It has the whole card: meals, medicine, vaccines, cleaning, walks, allergies, medical history and today\'s tasks.',
   'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
   'Workspaces are kept for 7 days after their owner last opened FaunaRelay. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login.',
@@ -219,7 +222,7 @@ const askSchema={type:'object',properties:{...pendingFields,
  new_animals:newAnimals,
  message_text:{type:'string',description:'For send_message, the message as the person would post it, in their own words and language, without "tell everyone". Start with the name if it is for one person. Add nothing. Otherwise empty.'},
  answer:{type:'string',description:'At most three short sentences of plain text'}
-},required:['check','check_animals','medicine_tasks','lists_pending','pending_what','pending_species','request','new_animals','message_text','answer']}
+},required:['check','check_animals','check_people','check_date','medicine_tasks','lists_pending','pending_what','pending_species','request','new_animals','message_text','answer']}
 const askRules=kikoRules+`
 Answer "question". For care questions, use the records. Name the person and time when the records show them. Give a date only if that same fact has one.
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
@@ -426,7 +429,9 @@ function askedAbout(d,x,q,ids){
  }
  return {list:list.filter(a=>!named.includes(a)),noun}
 }
-function careCheck(d,x,text,ids,zone,now){
+function careCheck(d,x,text,ids,zone,now,who){
+ const person=whoDid(d,x,text,ids,zone,who)
+ if(person)return person
  // One question can ask about several things. Each part gets its own answer.
  const parts=[]
  if((vaccineStatus(text)||vaccineWord.test(text)&&isAsk(text)||x?.check==='vaccines')&&!asksDose(text))parts.push(checkVaccines(d,x,text,ids))
@@ -703,9 +708,9 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  const chatty=plan.backup&&!message.text.includes('?')&&!isAsk(message.text)&&!/\?\s*$/.test(clip(plan.answer,600))&&!asksDose(message.text)
  const answer=chatty?'':safeAnswer(clip(plan.answer,600),message.text,records)
   .split(/(?<=[.!?])\s+/).filter((x,i,l)=>!plan.backup||l.length<2||!plan.lists_pending||/\b(vet|medicine)\b/i.test(x)).join(' ')
- const checked=careCheck(d,plan,message.text,ids,zone,now),waiting=checked||pendingList(d,plan)
+ const checked=careCheck(d,plan,message.text,ids,zone,now,who),waiting=checked||pendingList(d,plan)
  if(waiting)say.push(waiting)
- if(answer&&(!checked||/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)
+ if(answer&&(!checked||!(asksWork(message.text)||plan.check==='person')&&/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)
  if(!say.length)return false
  const reply={id:uuid(),author:null,by:'Kiko',text:say.join('\n').slice(0,3000),time:Records.local(zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
  stamp('messages',reply,zone,d.day,now);d.messages.push(reply)

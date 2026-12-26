@@ -136,6 +136,7 @@ function view(row,now){
  const day=Records.local(row.zone,now).slice(0,10)
  const data=refreshAlerts(roll(openBody(row.body),day),now)
  data.tasks=data.tasks.filter(x=>x.day===day)
+ data.handovers=(data.handovers||[]).filter(x=>x.day===day)
  const who=actor(row,data)
  return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:mayUndo(data,who)&&row.undo||'',
   owner:who.owner,me:who.me,full:who.full,people:row.people||'',invited:!!row.invited,seen:ages(row,Date.parse(now))}
@@ -478,7 +479,7 @@ async function api(request,db,now,env){
  const raw=request.headers.get('cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
  const ip=request.headers.get('CF-Connecting-IP')||'local'
  const b=await payload(request)
- fields(b,'op id slot zone input revision day changes label token caregiver name people message question before text kind item note')
+ fields(b,'op id slot zone input revision day changes label token caregiver name people message question before text kind item note person preview')
  const live=b.op==='sync'
  if(!live&&await limit(db,'address:'+ip,now,240)===1)await purge(db,now)
  const headers={'Cache-Control':'no-store','Content-Type':'application/json'}
@@ -644,10 +645,10 @@ async function api(request,db,now,env){
    const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
    const said=await think(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?safeAnswer('',asked,''):''
-   const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now)
+   const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now,who)
    // Answering "What is the name?" still belongs to the request before it.
    const words=/^What (?:is the name|kind of animal)\b/.test(earlier.at(-1)?.answer||'')?last+'\n'+b.question:b.question
-   const act=asksDose(asked)||answer===askVet||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question,words)
+   const act=asksDose(asked)||answer===askVet||checked&&asksWork(b.question)||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question,words)
    if(act?.drafts?.length===1){
     const f=act.drafts[0]=await readAgain(env,act.drafts[0],words,d.day)
     if(f.unnamed)f.name=nameless(d,f)||f.name
@@ -656,7 +657,7 @@ async function api(request,db,now,env){
    const status=checked||pendingList(d,said)
    // Something they told Kiko here but never sent is not in the records yet.
    const unsent=status?(b.before||[]).filter(x=>x.unsent&&bearsOn(x.question,b.question,said)&&!d.messages.some(m=>m.day===d.day&&m.text===x.question)).slice(-2):[]
-   const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under that message.'),checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
+   const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under that message.'),checked&&(asksWork(b.question)||said?.check==='person')?'':checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
    return send(full?{answer:full,...(act?.chat?{chat:true}:{}),...(act?.post?{post:act.post}:{}),...(act?.drafts?.length?{drafts:act.drafts}:{})}:{busy:true})
   }
   let plan=await think(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
@@ -671,6 +672,17 @@ async function api(request,db,now,env){
    return m&&!m.kiko&&m.day===latest.day&&applyKiko(latest,plan||{},ids,m,me,r.zone,iso,records)
   })
   return send(saved?{row:saved}:{quiet:true})
+ }
+ // Handing over. The preview and the saved message come from the same records.
+ if(b.op==='finish'){
+  fields(b,'op id person preview');check(validId(b.person)&&(b.preview===undefined||b.preview===true))
+  const may=(d,who)=>{const c=lookup(d.caregivers,b.person);check(c&&!c.inactive);check(who.speaks(b.person),403)}
+  if(b.preview){
+   const d=roll(openBody(row.body),Records.local(row.zone,iso).slice(0,10)),who=actor(row,d)
+   may(d,who);return send(handoverNote(d,who,b.person,row.zone,iso))
+  }
+  const saved=await mutate('handover',(d,who,r)=>{may(d,who);return addHandover(d,who,b.person,r.zone,iso)})
+  return send({row:saved||view(await find(b.id),iso),nothing:!saved})
  }
  if(b.op==='settle'){
   fields(b,'op id kind item note');check(validId(b.item)&&['concern','proposal'].includes(b.kind))

@@ -1,0 +1,149 @@
+// Who did what, and handing over. Everything here is read from saved records, never from the model.
+const oneLine=(x,n)=>clip(x,n).replace(/\s+/g,' ')
+const isVisitor=(d,who,id)=>!!d.info.sitter||!d.info.centre&&id!==d.caregivers[0].id&&who.joined.includes(id)&&!lookup(d.caregivers,id)?.full
+const finishLabel=(d,who,id)=>d.info.centre?'Finish my shift':isVisitor(d,who,id)?'Finish my visit':'Hand over'
+const finishWords=(d,who,id)=>d.info.centre?'finished the shift':isVisitor(d,who,id)?'finished the visit':'handed over'
+// Everything one person logged on one day. "since" leaves out what an earlier handover already covered.
+function workOf(d,id,day,zone,since='',only=null){
+ const person=lookup(d.caregivers,id),messages=new Map(d.messages.map(m=>[m.id,m])),said=x=>messages.get(x)
+ const about=x=>!only||only.has(x),pet=x=>lookup(d.animals,x)?.name||'An animal'
+ const mine=m=>m?.author===id&&m.day===day,fresh=x=>(x||'')>since
+ const done=d.tasks.filter(t=>t.done&&t.day===day&&about(t.animal)&&mine(said(t.source))&&fresh(t.updatedAt||said(t.source).createdAt))
+  .map(t=>({label:t.label+(medication(t.label)?', confirmed':''),pet:pet(t.animal),time:hour(said(t.source).time)}))
+ // "Mark as done" on a card that was not due leaves only the card's last date.
+ for(const r of d.routines)if(r.kind==='cleaning'&&r.last===day&&r.by===person.name&&about(r.animal)&&fresh(r.updatedAt)
+  &&!d.tasks.some(t=>t.routine===r.id&&t.day===day&&t.done))done.push({label:r.label,pet:pet(r.animal),time:''})
+ const also=[]
+ for(const r of d.reports){
+  const m=said(r.message),c=said(r.confirmation)
+  if(r.outcome==='Linked to existing record'||!about(r.animal))continue
+  if(mine(m)&&fresh(m.createdAt))also.push('Medicine reported: “'+oneLine(m.text,140)+'” · '+(r.outcome==='Given'?'confirmed by '+c.by:r.outcome?'not given, checked by '+c.by:'not confirmed yet'))
+  if(r.outcome&&mine(c)&&fresh(c.createdAt)&&!d.tasks.some(t=>t.source===c.id))also.push('Checked '+pet(r.animal)+'’s medicine: '+r.outcome.toLowerCase())
+ }
+ for(const c of d.concerns||[]){
+  const m=said(c.message),end=said(c.closedBy)
+  if(!about(c.animal))continue
+  if(mine(m)&&fresh(c.createdAt||m.createdAt))also.push('Health concern raised: '+pet(c.animal)+', '+c.what)
+  if(mine(end)&&fresh(end.createdAt))also.push('Health concern checked: '+pet(c.animal)+', '+c.what)
+ }
+ for(const r of d.medical)if(r.author===id&&about(r.animal)&&fresh(r.createdAt)&&Records.local(zone,r.createdAt).slice(0,10)===day)also.push('Added to '+pet(r.animal)+'’s history: '+r.title+' ('+r.category.toLowerCase()+')')
+ return {done,also,count:done.length+also.length}
+}
+function doneLines(done){
+ const groups=new Map()
+ for(const x of done.sort((a,b)=>a.time.localeCompare(b.time)))groups.set(x.label.toLowerCase(),[...(groups.get(x.label.toLowerCase())||[]),x])
+ return [...groups.values()].map(list=>{
+  const times=[...new Set(list.map(x=>x.time).filter(Boolean))],pets=[...new Set(list.map(x=>x.pet))]
+  const at=!times.length?'':times.length===1?' · '+spoken(times[0]):' · '+spoken(times[0])+' to '+spoken(times.at(-1))
+  return '• '+list[0].label+': '+(times.length>1&&list.length<4?names(list.map(x=>x.pet+(x.time?' at '+spoken(x.time):''))):names(pets)+at)
+ })
+}
+function toCheck(d){
+ const pet=x=>lookup(d.animals,x)?.name||'an animal'
+ const list=[...d.reports.filter(r=>!r.outcome).map(r=>'Medicine not confirmed: “'+oneLine(lookup(d.messages,r.message)?.text,140)+'”'),
+  ...d.reports.filter(r=>r.outcome==='Not given'&&!r.followUp).map(r=>'Missed medicine: '+pet(r.animal)),
+  ...(d.concerns||[]).filter(c=>c.open).map(c=>(c.urgent?'Urgent: ':'Health concern: ')+pet(c.animal)+', '+c.what),
+  ...lateCleaning(d).map(r=>'Cleaning overdue: '+r.label+' for '+pet(r.animal)),
+  ...(d.proposals||[]).filter(p=>p.open).map(p=>'Waiting for approval: '+(p.kind==='animal'?'profile for '+p.fields.name:p.fields.title+' for '+pet(p.animal)))]
+ return [...list.slice(0,6).map(x=>'• '+x),...(list.length>6?['• '+(list.length-6)+' more in Alerts and Chat']:[])]
+}
+// Short enough for a phone: the earliest care first, the rest is in Planner.
+function openLines(d,open){
+ const groups=new Map()
+ for(const t of open.sort((a,b)=>a.time.localeCompare(b.time)))groups.set(t.label.toLowerCase(),[...(groups.get(t.label.toLowerCase())||[]),t])
+ const list=[...groups.values()],rest=list.slice(5).flat().length
+ return [...list.slice(0,5).map(g=>'• '+g[0].label+': '+(g.length>6?g.length+' animals':names([...new Set(g.map(t=>lookup(d.animals,t.animal).name))]))+' · '+(g.length>1?'from ':'')+spoken(g[0].time)),...(rest?['• '+rest+' more in Planner']:[])]
+}
+const lastHandover=(d,id,day=d.day)=>(d.handovers||[]).filter(h=>h.person===id&&h.day===day).at(-1)
+// The message a person posts when they finish. The preview uses the same words.
+function handoverNote(d,who,id,zone,now){
+ const person=lookup(d.caregivers,id),last=lastHandover(d,id),time=Records.local(zone,now).slice(11,16),work=workOf(d,id,d.day,zone,last?.at)
+ const open=d.tasks.filter(t=>t.day===d.day&&!t.done&&!t.cancelled&&present(d,t.animal)),check=toCheck(d)
+ const text=[[person.name+' '+finishWords(d,who,id)+' · '+spoken(time)],
+  [(last?'Done since '+spoken(last.time):'Done')+(work.done.length?' ('+work.done.length+')':''),...(work.done.length?doneLines(work.done):['• No care logged']),...work.also.map(x=>'• '+x)],
+  check.length?['Needs checking',...check]:[],
+  open.length?['Still open ('+open.length+')',...openLines(d,open)]:['Nothing is left for today.']].filter(x=>x.length).map(x=>x.join('\n')).join('\n\n')
+ return {text:text.length>5000?text.slice(0,4980)+'\n…':text,time,last:last?.time||'',nothing:!!last&&!work.count}
+}
+function addHandover(d,who,id,zone,now){
+ const note=handoverNote(d,who,id,zone,now)
+ if(note.nothing)return false
+ const m={id:uuid(),author:null,by:'Kiko',text:note.text,time:note.time,importDay:'',evidence:'',distinction:''}
+ stamp('messages',m,zone,d.day,now);d.messages.push(m)
+ d.handovers=[...(d.handovers||[]),{id:uuid(),person:id,day:d.day,time:note.time,at:now,words:finishWords(d,who,id),message:m.id}].slice(-300)
+ return true
+}
+
+// "What did Priya do yesterday?" The app writes this answer itself, so nothing is invented or left out.
+const plainWords=x=>' '+x.toLowerCase().replace(/[’']s\b/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' '
+const notPast=/\b(should|shall|can|could|will|would|must|needs?|going to|tomorrow)\b/i
+const asksWork=t=>t.split(/(?<=[.!?\n])/).some(q=>!notPast.test(q)&&(
+ /\bwhat\b[^.?!\n]*\b(?:did|has|have|had|was|were)\b[^.?!\n]*\b(?:do|done|doing|log|logged|complete|completed|finish|finished|handle|handled|work|worked|up to)\b/i.test(q)||
+ /\b(?:what|everything|anything)\b[^.?!\n]*\b(?:did|logged|completed)\b(?=\s*(?:today|yesterday|on|this|last|during|so far|for|while|[.?!]|$))/i.test(q)||
+ /\bwho did what\b/i.test(q)||
+ /\b(?:how (?:was|did)|show|give|tell|summar\w+|what (?:happened|about))\b[^.?!\n]*\b(?:shift|visit|handover|work|activity|activities)\b/i.test(q)||
+ /\b(?:when|what time|has|did)\b[^.?!\n]*\b(?:(?:finish|end|start|complet)\w*\b[^.?!\n]*\b(?:shift|visit)|hand(?:ed)? over)\b/i.test(q)||
+ /\b(?:when|what time) did\b[^.?!\n]*\b(?:finish|leave)\b\s*(?:today|yesterday)?\s*[?.!]*\s*$/i.test(q)))
+function peopleAsked(d,q,x,ids,who){
+ const t=plainWords(q),live=d.caregivers,has=w=>t.includes(plainWords(w)),out=new Set()
+ for(const c of live)if(has(c.name))out.add(c.id)
+ for(const c of live){
+  const first=c.name.trim().split(/\s+/)[0]
+  if(![...out].some(id=>lookup(live,id).name.split(/\s+/)[0]===first)&&first.length>1&&!/^you$/i.test(first)&&has(first))for(const y of live)if(y.name.trim().split(/\s+/)[0].toLowerCase()===first.toLowerCase())out.add(y.id)
+ }
+ if(out.size)return {people:[...out]}
+ if(/\b(?:did|have|had) i\b|\bi (?:did|logged|finished)\b|\bmy (?:shift|visit|work)\b/i.test(q))return {people:[who.me]}
+ if(/\b(?:last|previous) (?:shift|person|caregiver)\b/i.test(q)&&(d.handovers||[]).length){const h=d.handovers.at(-1);return {people:[h.person],day:h.day}}
+ for(const c of live)if(c.role&&!/^(caregiver|family member|member)$/i.test(c.role.trim())&&has(c.role))out.add(c.id)
+ if(out.size)return {people:[...out]}
+ const joined=live.filter(c=>c.id!==live[0].id&&who.joined.includes(c.id)),limited=joined.filter(c=>!c.full)
+ for(const [word,name,list] of [[/\b(?:pet )?(?:sitters?|guests?)\b/i,'a sitter or guest',d.info.sitter?[live[0]]:limited],[/\btrainers?\b/i,'a trainer',limited.filter(c=>c.kind==='trainer')],
+  [/\b(?:temporary|temp|volunteers?)\b/i,'temporary help',limited.filter(c=>c.kind!=='trainer')],[/\b(?:employees?|staff|workers?|shift (?:person|people))\b/i,'an employee',joined.filter(c=>c.full)]])if(word.test(q)){
+  if(list.length)return {people:list.map(c=>c.id)}
+  // In a demo nobody has joined yet, so the named team is the staff.
+  if(name==='an employee')return {people:live.map(c=>c.id),all:true}
+  return {none:'Nobody has joined as '+name+' yet.'}
+ }
+ const chosen=(Array.isArray(x?.check_people)?x.check_people:[]).map(c=>ids.get(c)).filter(c=>lookup(live,c))
+ if(x?.check==='person'&&chosen.length)return {people:chosen}
+ if(x?.check==='person'||/\b(?:every(?:one|body)|each|who did what|the (?:team|family|others)|all (?:the )?(?:caregivers|members))\b/i.test(q))return {people:live.map(c=>c.id),all:true}
+ return {}
+}
+const monthNames=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],weekNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
+function daysAsked(q,today,x){
+ const t=q.toLowerCase(),back=n=>[Records.offsetDay(today,-n)],past=v=>date(v)&&v<=today
+ const iso=/\b\d{4}-\d\d-\d\d\b/.exec(t)?.[0];if(past(iso))return [iso]
+ if(/\bday before yesterday\b/.test(t))return back(2)
+ if(/\byesterday\b|\blast night\b/.test(t))return /\btoday\b/.test(t)?[...back(1),today]:back(1)
+ const ago=/\b(\d{1,2}) days? ago\b/.exec(t);if(ago)return back(+ago[1])
+ const range=/\b(?:last|past) (\d{1,2}) days\b/.exec(t),n=range?Math.min(+range[1],7):/\b(?:this|last|past) week\b/.test(t)?7:0
+ if(n)return Array.from({length:n},(_,i)=>Records.offsetDay(today,i-n+1))
+ const m=/\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/.exec(t),w=/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?\b/.exec(t)
+ if(m||w){
+  const tail='-'+String(monthNames.indexOf(m?m[2]:w[1])+1).padStart(2,'0')+'-'+(m?m[1]:w[2]).padStart(2,'0'),year=+today.slice(0,4)
+  for(const y of [year,year-1])if(past(y+tail))return [y+tail]
+ }
+ const day=weekNames.findIndex(k=>new RegExp('\\b'+k+'\\b').test(t))
+ if(day>=0)for(let i=/\blast\b/.test(t)?1:0;i<8;i++)if(new Date(Records.offsetDay(today,-i)+'T00:00:00Z').getUTCDay()===day)return back(i)
+ return !/\btoday\b/.test(t)&&x?.check==='person'&&past(x.check_date)?[x.check_date]:[today]
+}
+function whoDid(d,x,q,ids,zone,who){
+ if(!asksWork(q)&&x?.check!=='person')return ''
+ const found=peopleAsked(d,q,x,ids,who)
+ if(found.none)return found.none
+ if(!found.people)return ''
+ const today=d.day,days=found.day?[found.day]:daysAsked(q,today,x),t=plainWords(q)
+ const pets=d.animals.filter(a=>t.includes(plainWords(a.name))&&!found.people.some(id=>plainWords(lookup(d.caregivers,id).name).includes(plainWords(a.name)))),only=pets.length?new Set(pets.map(a=>a.id)):null
+ const say=v=>v===today?'today':v===Records.offsetDay(today,-1)?'yesterday':'on '+new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'}).format(new Date(v+'T00:00:00Z'))
+ const out=[]
+ for(const id of found.people)for(const day of days){
+  const name=lookup(d.caregivers,id).name,work=workOf(d,id,day,zone,'',only),ends=(d.handovers||[]).filter(h=>h.person===id&&h.day===day)
+  if(!work.count&&!ends.length)continue
+  out.push([name+' · '+tidy(say(day).replace(/^on /,'')),...(work.done.length?doneLines(work.done):['• No finished care logged'+(only?' for '+names(pets.map(a=>a.name)):'')]),...work.also.map(v=>'• '+v),
+   ...(ends.length?[tidy((ends.at(-1).words||'handed over')+' at '+spoken(ends.at(-1).time)+'.')]:[])].join('\n'))
+ }
+ if(out.length)return out.slice(0,10).join('\n\n')
+ const period=days.length>1?'in the last '+days.length+' days':say(days[0])
+ const subject=names(found.people.map(id=>lookup(d.caregivers,id).name))+(found.people.length>1?' have no':' has no')
+ return (found.all?'Nobody has':subject)+' care logged'+(only?' for '+names(pets.map(a=>a.name)):'')+' '+period+'.'
+}

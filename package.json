@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "node local.mjs",
         "build": "node build.mjs",
-        "test": "node tests/frontend.cjs && node tests/chat-import.cjs && node tests/motion.cjs && node tests/backend.mjs && node tests/shared.mjs && node tests/kiko.mjs && node tests/cards.mjs && node tests/keep.mjs && node tests/access.mjs && node tests/backup.mjs && node tests/members.mjs",
+        "test": "node tests/frontend.cjs && node tests/chat-import.cjs && node tests/motion.cjs && node tests/backend.mjs && node tests/shared.mjs && node tests/kiko.mjs && node tests/cards.mjs && node tests/keep.mjs && node tests/access.mjs && node tests/backup.mjs && node tests/members.mjs && node tests/shift.mjs",
         "db:generate": "drizzle-kit generate"
     },
     "devDependencies": {

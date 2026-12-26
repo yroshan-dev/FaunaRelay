@@ -332,6 +332,15 @@ const Relay=(()=>{
    waiting=null;s=install(data.row,s);resume();closeBox();render();done()
   })
  }
+ // Shows what a handover will say, then posts it.
+ async function handover(i){
+  try{return await api({op:'finish',id:snapshots.get(scope).id,person:s.memberIds[i],preview:true})}catch{return null}
+ }
+ function finish(i,done){
+  run(()=>api({op:'finish',id:snapshots.get(scope).id,person:s.memberIds[i]}),data=>{
+   waiting=null;s=install(data.row,s);resume();closeBox();render();done(data.nothing)
+  })
+ }
  // Inviting and joining
  function joinToken(){return (/^#join=([0-9a-f]{32})$/.exec(location.hash||'')||[])[1]}
  function peek(){
@@ -386,5 +395,5 @@ const Relay=(()=>{
  }
  function today(){return Records.local(s?.zone||zone()).slice(0,10)}
  function time(){return Records.local(s?.zone||zone()).slice(11,16)}
- return {init,open,change,end,previewProfile,defer,undoOrReset,tick,today,time,peek,join,share,manage,joinToken,invite:()=>invite,active:()=>{quiet=0},read,ask,intake,settle,settleDraft,ai:()=>ai,reading:()=>reading===scope&&!!scope,speaks:i=>!s||speaksIn(s,i),busy:()=>pending}
+ return {init,open,change,end,previewProfile,defer,undoOrReset,tick,today,time,peek,join,share,manage,joinToken,invite:()=>invite,active:()=>{quiet=0},read,ask,intake,settle,settleDraft,handover,finish,ai:()=>ai,reading:()=>reading===scope&&!!scope,speaks:i=>!s||speaksIn(s,i),busy:()=>pending}
 })()

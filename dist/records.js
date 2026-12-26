@@ -114,7 +114,7 @@ const Records=(()=>{
   const extra=k=>(data[k]||[]).filter(x=>x.open).map(x=>({...x,pet:x.animal?pet(x.animal):-1,msg:msg(x.message)}))
   const row=r=>({uid:r.id,pet:pet(r.animal),owner:person(r.owner),time:r.time,label:r.label,done:r.done,cancelled:r.cancelled,source:msg(r.source),exception:r.exception,day:r.day,blockA:r.blockA,routine:r.routine||''})
   return {...data.info,zone,day,checkedReviews:true,asks:previous?.asks||[],block:data.block??undefined,
-   concerns:extra('concerns'),proposals:extra('proposals'),
+   concerns:extra('concerns'),proposals:extra('proposals'),handovers:data.handovers||[],
    triedMeal:data.triedMeal,triedMed:data.triedMed,memberIds:c.map(x=>x.id),members:c.map(x=>x.name),
    speaker:Math.max(0,person(previous?.memberIds[previous.speaker])),roles:c.map(x=>x.role),responsibilities:c.map(x=>x.duty),inactive:c.map(x=>x.inactive),kinds:c.map(x=>x.kind||(x.full?accessKinds(data.info.centre)[0]:'')),
    pets:a.map(({id,createdAt,updatedAt,...p})=>{

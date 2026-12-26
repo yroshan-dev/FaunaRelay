@@ -729,9 +729,25 @@ function healthToKnow(){
  dates.sort((a,b)=>a.date.localeCompare(b.date))
  return [...allergies,...conditions,...dates.map(d=>d.text)]
 }
+// Handing over: the server lists what this person did, and they check it before it is posted.
+const finishAs=()=>s.team?.shared?s.team.me:chatRole
+function finishLabel(i=finishAs()){return s.centre?'Finish my shift':s.sitter||i&&joinedHere(i)&&accessOf(i)==='guest'?'Finish my visit':'Hand over'}
+async function finishBox(i=finishAs()){
+ if(remote?.defer(()=>finishBox(i)))return
+ const title=finishLabel(i),can=s.members.map((_,j)=>j).filter(j=>!s.inactive[j]&&remote.speaks(j))
+ box(title,'<div id=finishing><p>Checking what was logged…</p></div>')
+ const note=await remote.handover(i),view=$('finishing')
+ if(!view)return
+ if(!note){view.innerHTML='<p>Couldn’t load this. Check your connection and try again.</p>'+btn('Try again','finishBox('+i+')','soft');return}
+ view.innerHTML=(can.length>1?'<label>Who is handing over?<select onchange="finishBox(+this.value)">'+can.map(j=>'<option value='+j+(j===i?' selected':'')+'>'+esc(s.members[j])+'</option>').join('')+'</select></label>':'')
+  +(note.nothing?'<p>Nothing new was logged since the handover at '+esc(pretty(note.last))+'.</p>'+btn('Close','closeBox()')
+  :'<p>This is posted in the chat for everyone. If something is missing, log it first.</p><div class="bubble fromKiko handoverNote"><div>'+esc(note.text)+'</div></div>'+'<div class=row>'+btn('Not yet','brief()')+btn(title,'finishNow('+i+')','primary')+'</div>')
+}
+function finishNow(i){remote.finish(i,nothing=>{nav(3);toast(nothing?'Nothing new to hand over.':'Handover posted in the chat')})}
 function brief(){
 let list=filtered('home'),done=list.filter(t=>t.done),open=list.filter(t=>!t.done)
 let lines=[s.name,alerts()?alerts()+' unresolved · Review before handover':'No outstanding alerts',open.length+' scheduled task'+(open.length===1?'':'s')+' pending']
+if(s.handovers?.length)lines.push('Handed over today: '+s.handovers.map(h=>s.members[s.memberIds.indexOf(h.person)]+' '+pretty(h.time)).join(', '))
 if(s.block!=null)lines.push('Block A · '+blockTasks().filter(t=>t.done).length+'/12 dogs fed',s.block===3?'Review 11 possible repeat meals':s.block===2?'Only Max confirmed':'Check breakfast with Sarah')
 for(let c of s.concerns||[])lines.push((c.urgent?'Urgent · ':'Health concern · ')+s.pets[c.pet].name+' · '+c.what+' · Reported by '+s.messages[c.msg].by)
 for(let r of s.repeats||[])if(!r.closed)lines.push(s.messages[r.id].text)
@@ -747,7 +763,7 @@ lines.push('\nStill open',...summaryRows(open),'\nCompleted care',...summaryRows
 const cards=s.pets.flatMap((p,i)=>p.archived?[]:cardRows(i).map(r=>[p.name,r.label,r.kind==='cleaning'?Records.cleaningText(r,localDay(),healthDate):'every day at '+pretty(r.time),r.type,r.detail].filter(Boolean).join(' · ')))
 if(cards.length)lines.push('\nCare cards',...cards)
 lines.push('\nCare notes',...s.pets.filter(p=>p.notes).map(p=>p.name+' · '+p.notes))
-box(s.centre?'Shift handover':'Sitter brief','<div class=tools>'+btn('Copy brief','copyBrief()','soft')+(typeof Sheet!=='undefined'&&currentPets().length?btn(pdfIcon+(currentPets().length===1?'Download care card':'Download all '+currentPets().length+' care cards')+' · PDF','downloadCards(s.pets.flatMap((p,i)=>p.archived?[]:[i]),this)','soft','Download care cards as a PDF'):'')+'</div><div id=summary style="white-space:pre-wrap">'+esc(lines.join('\n'))+'</div>'+warnings()+'<details><summary>View original messages</summary>'+ordered().map(bubble).join('')+'</details>')
+box(s.centre?'Shift handover':'Sitter brief','<div class=tools>'+(remote?btn(finishLabel(),'finishBox()','primary'):'')+btn('Copy brief','copyBrief()','soft')+(typeof Sheet!=='undefined'&&currentPets().length?btn(pdfIcon+(currentPets().length===1?'Download care card':'Download all '+currentPets().length+' care cards')+' · PDF','downloadCards(s.pets.flatMap((p,i)=>p.archived?[]:[i]),this)','soft','Download care cards as a PDF'):'')+'</div><div id=summary style="white-space:pre-wrap">'+esc(lines.join('\n'))+'</div>'+warnings()+'<details><summary>View original messages</summary>'+ordered().map(bubble).join('')+'</details>')
 }
 async function copyBrief(){try{await navigator.clipboard.writeText($('summary').textContent);toast('Brief copied')}catch{let r=document.createRange();r.selectNodeContents($('summary'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Selected for copying')}}
 

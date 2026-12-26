@@ -212,3 +212,4 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .membersLink{padding:6px 8px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .entry.chosen{border:2px solid var(--deep);background:var(--tint)}
 @media(max-width:650px){.memberActions{width:100%;padding-left:46px}}
+.handoverNote{max-width:none;margin:12px 0}
