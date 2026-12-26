@@ -13,6 +13,8 @@ const doseFollowUp = (before, q) =>
     /\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.
 function safeAnswer(answer, question, records) {
+  // The short codes the model works with mean nothing to a person.
+  answer = answer.replace(/\s*\([ACT]\d+\)/g, '')
   if (tookTooMuch(question)) return askUrgent
   const flat = (x) => x.toLowerCase().replace(/[\s,]/g, '')
   const amounts =

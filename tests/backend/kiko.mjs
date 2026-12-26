@@ -1152,6 +1152,13 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
     'Oliver’s dinner is open again in Planner. It is not done.\n✓ Dinner logged for Luna.'
   )
   assert(!taskOf(r.row, 'Oliver').some((t) => t.done && /dinner/i.test(t.label)))
+  // The same holds when the model leaves out the finished part.
+  await say('Fed Bella dinner', () => ({}))
+  r = await say('I fed Oliver dinner, but Bella did not have dinner after all', () => ({}))
+  assert.equal(
+    r.said.text,
+    'Bella’s dinner is open again in Planner. It is not done.\n✓ Dinner logged for Oliver.'
+  )
   // Questions, commands and plain denials about medicine report no dose.
   let open = r.row.data.reports.length
   for (const text of [
@@ -1162,8 +1169,10 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   ]) {
     r = await say(text, (c) => ({
       medicine: ['Bella', 'Oliver'].map((n) => ({ animal: c.animal(n) })),
+      answer: 'Ear drops for Oliver (A2) are overdue.',
     }))
     assert.equal(r.row.data.reports.length, open, text)
+    if (/^Nobody/.test(text)) assert.equal(r.said.text, 'Ear drops for Oliver: still waiting, from 12:00 PM.')
   }
   for (const text of [
     'I think Bella had her tablet',

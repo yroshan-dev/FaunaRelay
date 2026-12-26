@@ -261,7 +261,7 @@ function toldMeals(d, text) {
   for (const s of text.match(/[^.!?;\n]+[.!?]*/g) || []) {
     if (s.includes('?') || before.test(s) || later.test(s)) continue
     for (const m of s.matchAll(
-      /(?:^|,|\band|\bthen)\s*(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:(?:just|already|also|then)\s+)*(?:fed|gave)\s+([^,]*(?:,[^,]*?)*?)\s+(?:(?:her|his|their|its|a|the)\s+)?(breakfast|lunch|dinner|supper)\b/gi
+      /(?:^|,|\band|\bthen)\s*(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:(?:just|already|also|then)\s+)*(?:fed|gave)\s+((?:(?!\b(?:breakfast|lunch|dinner|supper)\b).)*?)\s+(?:(?:her|his|their|its|a|the)\s+)?(breakfast|lunch|dinner|supper)\b/gi
     )) {
       let rest = spokenOf(m[1])
       const who = []
@@ -655,7 +655,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   let report = d.reports.find((r) => r.message === message.id)
   // "Who gave Bella her tablet?", "Mark all medicine as given" and "Nobody gave Oliver his ear
   // drops" report no dose, so there is nothing to confirm.
-  const noDose = medication(message.text) && !Records.doseNews(message.text)
+  const noDose = medication(message.text) && !Records.doseNews(message.text),
+    lines = say.length
   if (noDose && !report && !message.text.includes('?')) {
     const said = spokenOf(message.text),
       waiting = d.animals
@@ -663,16 +664,14 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         .flatMap((a) =>
           todays()
             .filter((t) => t.animal === a.id && !t.done && medication(t.label))
-            .map(
-              (t) =>
-                a.name + '’s ' + t.label.toLowerCase() + ' is still waiting, from ' + spoken(t.time) + '.'
-            )
+            .map((t) => t.label + ' for ' + a.name + ': still waiting, from ' + spoken(t.time) + '.')
         )
     if (/\b(?:mark|confirm|set|log|record)\b/i.test(message.text))
       say.push('I never mark medicine as given. A person confirms it in Planner or Alerts.')
     else if (waiting.length) say.push(...waiting)
     else if (/\b(?:nobody|no one|not|\w+n['’]?t|never)\b/i.test(message.text) && !listOf(plan.plan).length)
       say.push('No medicine was marked as given.')
+    if (say.length > lines) plan = { ...plan, answer: '' }
   }
   if (!report && !noDose && (mentioned.length || listOf(plan.medicine).some(animalOf) || medicine)) {
     message.medicine = true
