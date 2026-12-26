@@ -26,6 +26,38 @@ async function gemini(env,system,input,schema){
  }
  return null
 }
+// The backup when Gemini is busy or over its limit. It runs inside Cloudflare with no
+// key of its own, and its answers go through exactly the same checks.
+const backupModels=['@cf/google/gemma-4-26b-a4b-it','@cf/meta/llama-3.3-70b-instruct-fp8-fast']
+let restUntil=0
+const jsonIn=x=>{
+ if(x&&typeof x==='object')return x
+ const t=String(x??'').replace(/<think>[\s\S]*?<\/think>/g,''),from=t.indexOf('{'),to=t.lastIndexOf('}')
+ return from<0||to<from?null:JSON.parse(t.slice(from,to+1))
+}
+async function backup(env,system,input,schema){
+ if(!env.AI||Date.now()<restUntil)return null
+ const messages=[{role:'system',content:system+'\nReply with one JSON object only, without any other text. It must fit this JSON schema:\n'+JSON.stringify(schema)},{role:'user',content:input}]
+ for(const model of backupModels){
+  const gemma=model===backupModels[0]
+  let timer
+  try{
+   const reply=await Promise.race([
+    env.AI.run(model,{messages,temperature:0.1,...(gemma?{max_completion_tokens:3000,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}}:{max_tokens:3000,response_format:{type:'json_schema',json_schema:schema}})}),
+    new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('slow')),14000)})])
+   const value=jsonIn(reply?.response??reply?.choices?.[0]?.message?.content)
+   if(value&&typeof value==='object'&&!Array.isArray(value))return value
+   console.error('backup',model,'no answer')
+  }catch(e){
+   const why=String(e?.message||e).slice(0,200)
+   console.error('backup',model,why)
+   // The free allowance is used up. It starts again at midnight UTC.
+   if(/4006|daily free allocation|neurons/i.test(why)){restUntil=(Math.floor(Date.now()/86400000)+1)*86400000;return null}
+  }finally{clearTimeout(timer)}
+ }
+ return null
+}
+const think=async(env,...ask)=>await gemini(env,...ask)??await backup(env,...ask)
 const clip=(x,n)=>typeof x==='string'?x.replace(/[\x00-\x09\x0b-\x1f]/g,' ').trim().slice(0,n):''
 const listOf=x=>Array.isArray(x)?x.filter(v=>v&&typeof v==='object'):[]
 const tidy=x=>x?x[0].toUpperCase()+x.slice(1):''
@@ -245,7 +277,7 @@ function ground(f,text){
 }
 // Reads the person's own words again without any other animal in view, then fills the gaps.
 async function readAgain(env,f,text,today){
- const {read,...known}={records:[],...f},more=await gemini(env,intakeRules,'<text>\n'+text+'\n</text>',intakeSchema)
+ const {read,...known}={records:[],...f},more=await think(env,intakeRules,'<text>\n'+text+'\n</text>',intakeSchema)
  if(!more)return known
  const x=cleanIntake(more,today),out={...known}
  for(const k of ['breed','age','color','notes','reason','arrived','care'])if(x[k])out[k]=x[k]

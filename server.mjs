@@ -520,7 +520,7 @@ async function api(request,db,now,env){
   const rows=(await db.prepare(query).bind(now,visitor).all()).results
   const list=[]
   for(const r of rows)if(await allowed(r))list.push(view(await today(r),iso))
-  return send({until:guest.expires,list,ai:!!env.GEMINI_API_KEY})
+  return send({until:guest.expires,list,ai:!!(env.GEMINI_API_KEY||env.AI)})
  }
  if(b.op==='create'){
   fields(b,'op slot zone input')
@@ -614,10 +614,10 @@ async function api(request,db,now,env){
    check(b.before===undefined||Array.isArray(b.before)&&b.before.length<=4)
    for(const x of b.before||[]){fields(x,'question answer unsent');text(x.question,400);text(x.answer,1000);check(x.unsent===undefined||flag(x.unsent))}}
   else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter&&who.full,403)}
-  if(!env.GEMINI_API_KEY)return send({busy:true})
+  if(!env.GEMINI_API_KEY&&!env.AI)return send({busy:true})
   await limitDay(db,'ai:'+visitor,now,60);await limitDay(db,'ai-address:'+ip,now,200)
   if(b.op==='intake'){
-   const found=await gemini(env,intakeRules,'<text>\n'+b.text+'\n</text>',intakeSchema)
+   const found=await think(env,intakeRules,'<text>\n'+b.text+'\n</text>',intakeSchema)
    return send(found?{fields:cleanIntake(found,d.day)}:{busy:true})
   }
   d.limited=b.op==='ask'&&!who.full
@@ -625,7 +625,7 @@ async function api(request,db,now,env){
   if(b.op==='ask'){
    const earlier=(b.before||[]).map(x=>({question:x.question,answer:x.answer})),last=earlier.at(-1)?.question||''
    const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
-   const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
+   const said=await think(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?safeAnswer('',asked,''):''
    const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now)
    // Answering "What is the name?" still belongs to the request before it.
@@ -642,7 +642,7 @@ async function api(request,db,now,env){
    const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under that message.'),checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
    return send(full?{answer:full,...(act?.chat?{chat:true}:{}),...(act?.post?{post:act.post}:{}),...(act?.drafts?.length?{drafts:act.drafts}:{})}:{busy:true})
   }
-  const plan=await gemini(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
+  const plan=await think(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})
   const fresh=listOf(plan?.new_animals)
   if(fresh.length===1&&!d.info.sitter)plan.readNew=await readAgain(env,draftFields(fresh[0],'',d.day,message.text),message.text,d.day)
@@ -740,7 +740,7 @@ async function api(request,db,now,env){
 }
 // Reports whether the database answers. It never returns guest data.
 async function health(url,env){
- const out={ok:false,scheme:url.protocol,setup:env.SELF_SETUP==='1',ai:!!env.GEMINI_API_KEY,tables:0}
+ const out={ok:false,scheme:url.protocol,setup:env.SELF_SETUP==='1',ai:!!env.GEMINI_API_KEY,backup:!!env.AI,tables:0}
  try{
   const count=async()=>(await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('visitors','workspaces','undo_history','request_limits','members','invites')").first()).n
   out.tables=await count()

@@ -6,6 +6,8 @@
   "build": { "command": "node build.mjs" },
   "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/api", "/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "faunarelay", "database_id": "ad03b771-7c81-4161-8d6e-83e96a22c2bd", "migrations_dir": "drizzle" }],
+  // Kiko's backup when Gemini is busy. It needs no key.
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true },
   // Creates missing tables on first use.
   "vars": { "SELF_SETUP": "1" },

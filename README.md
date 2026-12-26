@@ -57,7 +57,7 @@ Each person acts only as themselves, and the server enforces it. A medication re
 
 ## Server and database
 
-The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication or file storage. Kiko uses Google Gemini when a `GEMINI_API_KEY` secret is set, and simple built-in rules when it is not. Choose fictional data. People sharing one browser profile share its guest cookie.
+The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication or file storage. Kiko uses Google Gemini when a `GEMINI_API_KEY` secret is set. If Gemini is busy or over its limit, Kiko switches to Cloudflare Workers AI through the `AI` binding, which needs no key. If neither answers, simple built-in rules and the **Log** buttons still work. Every model's reply goes through the same checks. Choose fictional data. People sharing one browser profile share its guest cookie.
 
 | Table | What it stores |
 | --- | --- |
