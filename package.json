@@ -1,6 +1,6 @@
 {
   "name": "faunarelay",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Shared pet care for families and shelters: a group chat whose AI turns messages into care records.",
   "private": true,
   "type": "module",

@@ -223,6 +223,29 @@ assert.equal(
 )
 assert.equal(await ask(emily, 'What did Ravi do yesterday?'), 'Ravi has no care logged yesterday.')
 assert.equal(await ask(emily, 'What did Emily do today?'), 'Emily Stone has no care logged today.')
+// News in the same message does not change who, which animal or which day is asked about.
+for (const q of [
+  'I just fed Cooper. What did Priya do today?',
+  'Ravi walked Cooper. What did Priya do today?',
+  'Ravi was here yesterday. What did Priya do today?',
+  'I just fed Cooper, what did Priya do today?',
+  'I just fed Cooper and what did Priya do today?',
+  'What did Priya do today? I just fed Cooper.',
+  'Priya was here. What did she do today?',
+])
+  assert.equal(await ask(emily, q), all, q)
+assert.equal(
+  await ask(emily, 'Ravi ne Cooper ko walk karaya. Priya ne aaj kya kiya?', { check: 'person' }),
+  all
+)
+assert.equal(
+  await ask(emily, 'What did Priya do today? And Emily?'),
+  all + '\n\nEmily Stone has no care logged today.'
+)
+for (const q of ['Cooper looks tired. What did Priya do for him?', 'For Cooper, what did Priya do today?'])
+  assert.match(await ask(emily, q), /^Priya · Today\n• Breakfast: Cooper · 8:05 AM\n• Medicine reported/, q)
+for (const q of ['Priya was here yesterday. What did she do?', 'Yesterday, what did Priya do?'])
+  assert.equal(await ask(emily, q), 'Priya has no care logged yesterday.', q)
 assert.match(
   await ask(emily, 'What did Priya do for Cooper?'),
   /^Priya · Today\n• Breakfast: Cooper · 8:05 AM\n• Medicine reported/

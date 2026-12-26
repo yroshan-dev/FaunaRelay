@@ -278,6 +278,28 @@ const asksWork = (t) =>
             q
           ))
     )
+// "Ravi walked Cooper. What did Priya do today?" asks only about Priya, so names and
+// dates are read from the question and not from the news around it.
+const news =
+  /\b(?:just|fed|gave|given|walked|cleaned|washed|brushed|bathed|took|did|done|had|ate|came|left|is|are|was|were|has|have)\b/i
+const alsoAsks =
+  /^\W*(?:and|or|what about|how about)\b(?![^?]*\b(?:did|does|do|has|have|is|are|was|were)\b)[^?]*\?/i
+function questionOnly(text) {
+  const parts = text
+    // A dot inside a date such as 24.12 does not end a sentence.
+    .split(/(?<=[!?\n])|(?<=\.)(?!\d)/)
+    .flatMap((part) => {
+      const at = part.search(/(?:[,;:–—]|\s(?:and|but|so))\s*(?:what (?:did|has|have|was|were)|who did)\b/i)
+      return at > 0 && news.test(part.slice(0, at)) ? [part.slice(0, at), part.slice(at)] : [part]
+    })
+  const asks = parts.map(asksWork)
+  const picked = parts.filter(
+    (part, i) => asks[i] || (asks.slice(0, i).includes(true) && alsoAsks.test(part))
+  )
+  // In another language or wording, the question mark shows which part is the question.
+  const marked = picked.length ? picked : parts.filter((part) => /[?？]\s*$/.test(part))
+  return marked.join(' ').trim() || text
+}
 function peopleAsked(d, q, x, ids, who) {
   const t = plainWords(q),
     live = d.caregivers,
@@ -378,14 +400,21 @@ function daysAsked(q, today, x) {
       if (new Date(Records.offsetDay(today, -i) + 'T00:00:00Z').getUTCDay() === day) return back(i)
   return !/\btoday\b/.test(t) && x?.check === 'person' && past(x.check_date) ? [x.check_date] : [today]
 }
-function whoDid(d, x, q, ids, zone, who) {
-  if (!asksWork(q) && x?.check !== 'person') return ''
-  const found = peopleAsked(d, q, x, ids, who)
+function whoDid(d, x, text, ids, zone, who) {
+  if (!asksWork(text) && x?.check !== 'person') return ''
+  let q = questionOnly(text),
+    found = peopleAsked(d, q, x, ids, who)
+  // "Priya was here yesterday. What did she do?" needs the sentence before it.
+  if (q !== text && !found.none && (!found.people || (found.all && /\b(?:he|she|they)\b/i.test(q)))) {
+    q = text
+    found = peopleAsked(d, q, x, ids, who)
+  }
   if (found.none) return found.none
   if (!found.people) return ''
   const today = d.day,
     days = found.day ? [found.day] : daysAsked(q, today, x),
-    t = plainWords(q)
+    // "Cooper looks tired. What did Priya do for him?" is still about Cooper.
+    t = plainWords(/\b(?:him|her|it|them)\b/i.test(q) ? text : q)
   if (!days.length) return 'I could not read that date. Try “on 24 Dec” or “yesterday”.'
   const pets = d.animals.filter(
       (a) =>

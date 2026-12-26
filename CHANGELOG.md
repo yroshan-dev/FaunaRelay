@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 – 26 December 2026
 
+- When one message gives news and asks what someone did, Kiko now answers only the question, for the right person, animals and day.
 - Organised the code into frontend, backend, shared, database, tests and tools. Nothing changes for people using the app.
 
 ## 1.1.1 – 26 December 2026
