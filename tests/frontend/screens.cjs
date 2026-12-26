@@ -181,3 +181,12 @@ linkDose(1,1,null,s.tasks[1].source);callback({})
 assert.equal(doseSources(1).length,1);assert.equal(alerts(),0)
 console.log('Workspace, intake, medication matching, duplicate warnings and identity checks passed')`
 )
+
+// Inside a form, a button's own id hides a function of the same name, so the two must differ.
+{
+  const all = ['records', 'intake', 'experience', 'cards', 'table', 'app']
+    .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
+    .join('\n')
+  const called = new Set([...all.matchAll(/onclick="(\w+)\(/g)].map((m) => m[1]))
+  for (const [, id] of all.matchAll(/\b(?:id|name)="?(\w+)/g)) assert(!called.has(id), 'name clash: ' + id)
+}

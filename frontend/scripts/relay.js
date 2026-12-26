@@ -28,9 +28,26 @@ const Relay = (() => {
     queue.push(action)
     return true
   }
+  // Sends a chat message without taking the keyboard away. "done" hears if it was saved.
+  let typing = null
+  function chatting(send, done) {
+    typing = done
+    send()
+    if (!pending && typing === done) typing = null
+  }
+  function settled(saved) {
+    const done = typing
+    typing = null
+    done?.(saved)
+  }
   function lock(value) {
     pending = value
-    $('app').inert = value || !!tour
+    // While a chat message is saved, only the chat box can be used.
+    const box = value && typing && !tour && document.querySelector('#app input[name=note]')?.form
+    $('app').inert = (value && !box) || !!tour
+    for (const x of document.querySelectorAll('#app [inert]')) x.inert = false
+    for (let x = box; x && x !== $('app'); x = x.parentElement)
+      for (const y of x.parentElement.children) if (y !== x) y.inert = true
     $('modal').inert = value
   }
   async function run(request, success, rollback = () => {}, explain = () => false) {
@@ -45,14 +62,25 @@ const Relay = (() => {
       rollback()
       if (e.status === 401) loaded = false
       if (e.status === 404 && scope && snapshots.has(scope)) {
+        typing = null
         closed()
         return
       }
-      if (!explain(e)) toast('Not saved. Try again.')
+      if (!explain(e))
+        toast(
+          e.status === 413
+            ? 'Not saved. This workspace is full. Create a new one to continue.'
+            : e.status === 429
+              ? 'Too many changes at once. Wait a minute and try again.'
+              : 'Not saved. Try again.',
+          e.status === 413 || e.status === 429 ? 7000 : undefined
+        )
+      settled(false)
       return
     }
     lock(false)
     success(data)
+    settled(true)
   }
   // Your own workspaces keep their names. Joined ones use the workspace ID, so a
   // shared Willow Creek never mixes with your own demo.
@@ -259,7 +287,10 @@ const Relay = (() => {
         s = next
         resume()
         closeBox()
-        render()
+        if (typing) {
+          refresh()
+          if ($('feed')) $('feed').scrollTop = $('feed').scrollHeight
+        } else render()
         for (const effect of deferred) effect()
       },
       rollback,
@@ -757,5 +788,6 @@ const Relay = (() => {
     reading: () => reading === scope && !!scope,
     speaks: (i) => !s || speaksIn(s, i),
     busy: () => pending,
+    chatting,
   }
 })()

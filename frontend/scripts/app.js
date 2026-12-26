@@ -842,7 +842,7 @@ function addPet(i = -1, mode = 'manual', draft = '') {
   form(
     i < 0 ? 'Add profile' : 'Edit profile',
     intakeUI(mode) +
-      `<div class=center id=preview>${picture(p, 108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=removePetPhoto type=button class=soft onclick="removePetPhoto()" ${media(p) ? '' : 'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i < 0 ? -1 : p.i)}<input type=hidden name=type value="${i < 0 ? '' : p.i}"><div id=carePreview>${i < 0 ? '' : careGuide(p)}</div>` +
+      `<div class=center id=preview>${picture(p, 108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=dropPhoto type=button class=soft onclick="removePetPhoto()" ${media(p) ? '' : 'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i < 0 ? -1 : p.i)}<input type=hidden name=type value="${i < 0 ? '' : p.i}"><div id=carePreview>${i < 0 ? '' : careGuide(p)}</div>` +
       field(
         'Name or intake ID' + (s.centre ? ' (optional)' : ''),
         'name',
@@ -2581,7 +2581,7 @@ function chat() {
           s.med.some((r) => r.pet === id && s.messages[r.id] === m)
       )
     : ordered(true)
-  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${messages.map(chatBubble).join('') || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
+  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${messages.map(chatBubble).join('') || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();postNote(this,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
 }
 function duplicate() {
   if (s.triedMeal) return
@@ -2630,6 +2630,32 @@ function record(by, text, time, importDay) {
 function readBack(m) {
   if (remote?.defer(() => readBack(m))) return
   remote?.read(m)
+}
+// The chat box stays usable while a message is saved. One sent meanwhile waits its turn.
+let outbox = []
+function postNote(form, id) {
+  const text = form.note.value
+  if (!text.trim()) return
+  form.note.value = ''
+  outbox.push({ text, id })
+  if (!remote?.busy()) nextNote()
+}
+function nextNote() {
+  const note = outbox.shift()
+  if (!note) return
+  const key = scope
+  if (!remote) return sendNote(note.text, note.id)
+  remote.chatting(
+    () => sendNote(note.text, note.id),
+    (saved) => {
+      if (saved && scope === key) return nextNote()
+      // Nothing typed is lost when a save fails.
+      const box = document.querySelector('#app input[name=note]'),
+        back = [note, ...outbox].map((x) => x.text).join(' ')
+      outbox = []
+      if (box && scope === key) box.value = (back + ' ' + box.value).trim().slice(0, 500)
+    }
+  )
 }
 function sendNote(text, id = -1, scenario = false) {
   if (!text.trim()) return

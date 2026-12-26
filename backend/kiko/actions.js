@@ -93,6 +93,117 @@ function toldAllergies(d, text, known = []) {
   }
   return out
 }
+// The model sometimes keeps a meal in the person's own language, or repeats the animal's name.
+const mealWords = [
+  [/\b(?:raat|shaam) ka khaa?na\b|(?:रात|शाम) का खाना/i, 'Dinner'],
+  [/\bdopahar ka khaa?na\b|दोपहर का खाना/i, 'Lunch'],
+  [/\bnaa?shta\b|नाश्ता|\bdesayuno\b/i, 'Breakfast'],
+  [/\bkhaa?na\b|\bbhojan\b|खाना|भोजन|\bcomida\b/i, 'Meal'],
+]
+const escaped = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function jobOf(x, a) {
+  const what = clip(x, 80),
+    word = mealWords.find(([k]) => k.test(what.trim()))
+  if (word) return word[1]
+  if (!a) return what
+  const short = what
+    .replace(new RegExp('\\s+(?:for\\s+|of\\s+)?' + escaped(a.name) + "(?:[’']s)?(?=\\s|$)", 'iu'), '')
+    .replace(new RegExp('^' + escaped(a.name) + "(?:[’']s)?\\s+", 'iu'), '')
+    .trim()
+  return short || what
+}
+// "I did not feed Luna, that was a mistake" opens her meal again, so nobody thinks she has eaten.
+// Only the person who logged it can take it back, and never medicine.
+function takeBack(d, message, now) {
+  const say = []
+  let known = false
+  for (const part of message.text.split(/(?<=[.!?\n])/)) {
+    const m =
+      /\bI\s+(?:actually\s+|really\s+)?(?:did\s?n['’]?t|did not|have\s?n['’]?t|have not|never)\s+(?:actually\s+|really\s+|yet\s+)?(feed|fed|walk|walked|give|gave|given)\b/i.exec(
+        part
+      )
+    if (
+      !m ||
+      /\?\s*$/.test(part) ||
+      medication(part) ||
+      /\b(?:yesterday|twice|again|already|treats?|snacks?|water|only|much|more|extra|because|if|ate|eaten)\b/i.test(
+        part
+      )
+    )
+      continue
+    const walk = /^walk/i.test(m[1]),
+      kind = meal(part),
+      others = d.caregivers.some(
+        (c) => c.id !== message.author && spokenOf(message.text).includes(spokenOf(c.name.split(' ')[0]))
+      )
+    if (/^g/i.test(m[1]) && !kind) continue
+    for (const a of d.animals.filter((a) => !a.archived && spokenOf(part).includes(spokenOf(a.name)))) {
+      const done = d.tasks.filter(
+        (t) =>
+          t.day === d.day &&
+          t.done &&
+          t.animal === a.id &&
+          !medication(t.label) &&
+          (walk
+            ? /\bwalk/i.test(t.label)
+            : meal(t.label) && (!kind || kind === 'meal' || meal(t.label) === kind))
+      )
+      const mine = done.filter((t) => lookup(d.messages, t.source)?.author === message.author)
+      if (!done.length) continue
+      known = true
+      if (!mine.length) {
+        const by = lookup(d.messages, done.at(-1).source)
+        say.push(
+          a.name +
+            '’s ' +
+            done.at(-1).label.toLowerCase() +
+            ' is logged by ' +
+            by.by +
+            ' at ' +
+            spoken(by.time) +
+            ', so I left it as done. Check with ' +
+            by.by +
+            '.'
+        )
+      } else if (mine.length > 1 || others)
+        say.push(
+          'You logged ' +
+            names(mine.map((t) => t.label.toLowerCase())) +
+            ' for ' +
+            a.name +
+            ', and it is still marked as done. ' +
+            (mine.length > 1
+              ? 'Which one did not happen?'
+              : 'If nobody did it, write “I did not ' + (walk ? 'walk ' : 'feed ') + a.name + '”.')
+        )
+      else {
+        Object.assign(mine[0], { done: false, source: null, updatedAt: now })
+        say.push(a.name + '’s ' + mine[0].label.toLowerCase() + ' is open again in Planner. It is not done.')
+      }
+    }
+  }
+  return known ? say : null
+}
+// "Max ate chocolate" when nobody is called Max must not become an alert for another animal.
+function stranger(d, text) {
+  const known = [...d.animals, ...d.caregivers].map((x) => spokenOf(x.name)).join('')
+  for (const m of text.matchAll(
+    /(?:^|[.!?\n]\s*|\band\s+)(\p{Lu}\p{Ll}+)\s+(?:just\s+)?(?:ate|is|was|has|had|threw|looks|seems|vomited|keeps|swallowed|drank|fell|got|won['’]?t|can['’]?t|refuse[sd])\b/gu
+  )) {
+    const word = m[1]
+    if (
+      !known.includes(spokenOf(word)) &&
+      !/^(?:he|she|it|they|this|that|there|here|someone|somebody|everyone|everybody|one|who|what|which|when|where|how|why|my|our|the|a|an|all|both|nobody|puppy|kitten|doggy|kitty|mom|dad|dinner|breakfast|lunch|food|medicine|water|kiko)$/i.test(
+        word
+      ) &&
+      !species.some((k) => k.toLowerCase() === word.toLowerCase())
+    )
+      return word
+  }
+  return ''
+}
+const sick =
+  /\b(?:limp\w*|vomit\w*|threw up|throwing up|bleed\w*|sneez\w*|cough\w*|swallowed|chocolate|seizure|collapsed?|not eating|swollen|injured|hurt|poison\w*)\b/i
 function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   const say = [],
     animalOf = (x) => {
@@ -105,10 +216,16 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     before = new Map(),
     skipped = new Set()
   let medicine = false
+  const undone = takeBack(d, message, now),
+    unknown = stranger(d, message.text)
+  if (undone) {
+    say.push(...undone)
+    plan = { ...plan, done: [], lists_pending: false, check: 'none', answer: '' }
+  }
   const note = (map, key, name) => map.set(key, [...(map.get(key) || []), name])
   for (const x of listOf(plan.done).slice(0, 60)) {
     const a = animalOf(x),
-      what = clip(x.what, 80)
+      what = jobOf(x.what, a)
     if (!a || !what) continue
     if (medication(what)) {
       medicine = true
@@ -204,7 +321,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   if (!d.info.sitter)
     for (const x of listOf(plan.plan).slice(0, 20)) {
       const a = animalOf(x),
-        what = clip(x.what, 80)
+        what = jobOf(x.what, a)
       if (!a || !what) continue
       if (medication(what)) {
         say.push(
@@ -269,6 +386,10 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     const a = animalOf(x),
       what = tidy(clip(x.what, 100))
     if (!a || !what) continue
+    if (unknown && !spokenOf(message.text).includes(spokenOf(a.name))) {
+      if (x.urgent === true) say.push('This can be urgent. Call a vet now.')
+      continue
+    }
     if (d.concerns.some((c) => c.open && c.animal === a.id && c.what.toLowerCase() === what.toLowerCase())) {
       say.push('This is already an open alert for ' + a.name + '.')
       continue
@@ -294,6 +415,28 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
           ? 'This can be urgent. Call a vet now.'
           : 'Keep watching, and call your vet if it continues or gets worse.')
     )
+  }
+  if (unknown && sick.test(message.text) && !isAsk(message.text) && !listOf(plan.new_animals).length) {
+    const alarm = 'This can be urgent. Call a vet now.'
+    if (
+      /\b(?:chocolate|poison\w*|seizure|collapsed?|swallowed|bleed\w*)\b/i.test(message.text) &&
+      !say.includes(alarm)
+    )
+      say.push(alarm)
+    skipped.add('Nobody here is called ' + unknown + '. Which animal is this about?')
+  }
+  // Chat cannot record that an animal left, so say where to do it.
+  if (
+    /\b(?:was|is|been|got|gets) (?:adopted|re-?homed)\b/i.test(message.text) &&
+    !message.text.includes('?')
+  ) {
+    const gone = d.animals.filter((a) => !a.archived && spokenOf(message.text).includes(spokenOf(a.name)))
+    if (gone.length === 1)
+      say.push(
+        d.info.centre
+          ? 'To record that ' + gone[0].name + ' left, open the profile and tap Has left.'
+          : gone[0].name + '’s profile was not changed.'
+      )
   }
   // Medicine is never marked as given here. It becomes a report for a person to check.
   const mentioned = [
@@ -402,6 +545,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
             (mentioned.includes(a) && !['Allergy', 'Condition', 'Vaccination'].includes(x.category))))
       )
         continue
+      if (/\b(?:adopt\w*|re-?homed|transferred|released|fostered)\b/i.test(title)) continue
       const same = (v) => v.category === x.category && v.title.toLowerCase() === title.toLowerCase()
       if (d.medical.some((r) => r.animal === a.id && same(r))) {
         say.push(title + ' is already in ' + a.name + '’s medical history.')
@@ -438,7 +582,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   const own = clip(plan.answer, 600)
     .replace(/\s*✓[^\n✓⚠.!?]*[.!?]?|\s*⚠️? Alert raised for[^\n✓⚠.!?]*[.!?]?/g, '')
     .trim()
-  const answer = chatty
+  const told = chatty
     ? ''
     : safeAnswer(own, message.text, records)
         .split(/(?<=[.!?])\s+/)
@@ -446,9 +590,25 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
           (x, i, l) => !plan.backup || l.length < 2 || !plan.lists_pending || /\b(vet|medicine)\b/i.test(x)
         )
         .join(' ')
-  const checked = careCheck(d, plan, message.text, ids, zone, now, who),
+  const checked = undone ? '' : careCheck(d, plan, message.text, ids, zone, now, who),
     waiting = checked || pendingList(d, plan)
   if (waiting) say.push(waiting)
+  // The app says what it saved, so the model may not claim it, repeat the list or add a second medicine notice.
+  const answer = told
+    .split(/(?<=[.!?])\s+/)
+    .filter(
+      (x) =>
+        !/\bI(?:['’]ve| have)?\s+(?:just\s+)?(?:noted|recorded|logged|saved|updated|marked|added|removed|changed|scheduled)\b/i.test(
+          x
+        ) &&
+        !(waiting && !checked && /\b(?:still|waiting|pending|left|remaining)\b/i.test(x)) &&
+        !(
+          say.length &&
+          !asksDose(message.text) &&
+          /\badvise on medicine|\bbefore giving (?:anything|him|her|it|them)\b/i.test(x)
+        )
+    )
+    .join(' ')
   if (
     answer &&
     (!checked || (!(asksWork(message.text) || plan.check === 'person') && /\bvet/i.test(answer))) &&

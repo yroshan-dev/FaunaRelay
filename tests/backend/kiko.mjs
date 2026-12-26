@@ -989,6 +989,89 @@ assert.deepEqual(
   ['', '', 'Other', '2027-01-05']
 )
 await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
+// 16. Taking back a meal, unknown names, other languages, and claims the app did not make.
+{
+  const meg = visitor()
+  await meg({ op: 'load' })
+  const home = (await meg({ op: 'create', slot: 'family1', zone: 'Asia/Kolkata' })).id,
+    say = (text, reply, med) => tell(meg, home, text, reply, med)
+  const none = () => ({})
+  r = await say('I fed Luna and Oliver breakfast', (c) => ({
+    done: ['Luna', 'Oliver'].map((n) => ({ animal: c.animal(n), task: '', what: 'Breakfast' })),
+  }))
+  assert(taskOf(r.row, 'Luna')[0].done && taskOf(r.row, 'Oliver')[0].done)
+  r = await say('Actually I did not feed Luna, that was a mistake', () => ({
+    answer: 'I have noted that Luna was not fed. Her breakfast remains marked as pending.',
+  }))
+  assert.equal(r.said.text, 'Luna’s breakfast is open again in Planner. It is not done.')
+  assert(!taskOf(r.row, 'Luna')[0].done && taskOf(r.row, 'Luna')[0].source === null)
+  assert(taskOf(r.row, 'Oliver')[0].done, 'only the named animal')
+  // Someone else's record stays, and an unclear correction changes nothing.
+  r = await say('I did not feed Bella', none)
+  assert.match(r.said.text, /^Bella’s breakfast is logged by James Miller at .* so I left it as done\./)
+  assert(taskOf(r.row, 'Bella')[0].done)
+  r = await say('I did not feed Oliver, James did', none)
+  assert.match(r.said.text, /still marked as done/)
+  assert(taskOf(r.row, 'Oliver')[0].done)
+  for (const text of [
+    'I did not feed Oliver twice',
+    'Did I say I did not feed Oliver?',
+    'I did not give Oliver any treats',
+    'I did not feed Oliver yesterday',
+    'I did not give Oliver his tablet',
+  ]) {
+    r = await say(text, none)
+    assert(taskOf(r.row, 'Oliver')[0].done, text)
+  }
+  // A meal in Hindi is the planned meal, not a new task.
+  let count = r.row.data.tasks.length
+  r = await say('Luna ko khana khila diya', (c) => ({
+    done: [{ animal: c.animal('Luna'), task: c.task('Luna'), what: 'Khana' }],
+  }))
+  assert.equal(r.said.text, '✓ Breakfast logged for Luna.')
+  r = await say('Bella ko khana khila diya', (c) => ({
+    done: [{ animal: c.animal('Bella'), task: '', what: 'Khana khila diya' }],
+  }))
+  assert.equal(r.said.text, '✓ Dinner logged for Bella.')
+  assert.equal(r.row.data.tasks.length, count)
+  r = await say('Remind James to brush Bella at 6pm', (c) => ({
+    plan: [{ animal: c.animal('Bella'), what: 'Brush Bella', time: '18:00', caregiver: '' }],
+  }))
+  assert.match(r.said.text, /^Planned: Brush for Bella at 6:00 PM/)
+  // Nobody is called Max, so no other animal gets the alert.
+  count = r.row.data.concerns.length
+  r = await say('Max ate chocolate', (c) => ({
+    concerns: [{ animal: c.animal('Luna'), what: 'Max ate chocolate', urgent: true }],
+  }))
+  assert.equal(r.row.data.concerns.length, count)
+  assert.equal(
+    r.said.text,
+    'This can be urgent. Call a vet now.\nNobody here is called Max. Which animal is this about?'
+  )
+  r = await say('Luna ate chocolate', (c) => ({
+    concerns: [{ animal: c.animal('Luna'), what: 'Ate chocolate', urgent: true }],
+    answer: 'I cannot advise on medicine. Please call a vet before giving anything.',
+  }))
+  assert.equal(r.said.text, '⚠ Alert raised for Luna: Ate chocolate. This can be urgent. Call a vet now.')
+  r = await say('She is limping since morning', (c) => ({
+    concerns: [{ animal: c.animal('Oliver'), what: 'Limping', urgent: false }],
+  }))
+  assert.equal(r.row.data.concerns.length, count + 2)
+  // Leaving is not a medical record, and Kiko never claims it saved something.
+  r = await say('Oliver was adopted today', (c) => ({
+    records: [{ animal: c.animal('Oliver'), category: 'Other', title: 'Adoption', details: '' }],
+    answer: 'I have noted that Oliver was adopted today.',
+  }))
+  assert.equal(r.said.text, 'Oliver’s profile was not changed.')
+  assert(!(r.row.data.proposals || []).some((x) => x.fields.title === 'Adoption'))
+  // The list of open care is written once.
+  r = await say('What is left today?', () => ({
+    lists_pending: true,
+    answer: 'The tasks still waiting today are dinner for Oliver and Luna.',
+  }))
+  assert.match(r.said.text, /^Still waiting \(\d+\):/)
+  assert(!/tasks still waiting/.test(r.said.text))
+}
 // 15. No key: the app keeps working. Daily limit: a clear stop.
 const plain = visitor({})
 assert.equal((await plain({ op: 'load' })).ai, false)

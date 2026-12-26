@@ -547,7 +547,7 @@ function petPreview() {
   }
   $('preview').innerHTML = picture(temp, 108)
   $('carePreview').innerHTML = v === '' ? '' : careGuide({ i: +v, type: types[v] })
-  $('removePetPhoto').hidden = !media(temp)
+  $('dropPhoto').hidden = !media(temp)
   careSpecies()
   if (s.centre) nameHint()
   for (let b of $('speciesCards').children) b.classList.toggle('active', b.textContent === types[v])
