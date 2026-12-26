@@ -1,68 +1,79 @@
 # FaunaRelay
 
-**A group chat for pet care, where the AI turns messages into care records.**
+**Shared pet care for families, sitters and shelter teams.** Tell the group chat what you did. Kiko, the AI assistant, turns your message into care records so the next caregiver can see who did what and what still needs attention.
 
-[Open the app](https://faunarelay.ryroshankumar.workers.dev) · [Architecture](docs/ARCHITECTURE.md) · [Features and rules](docs/FEATURES.md) · [Changelog](CHANGELOG.md)
+[Open the live demo](https://faunarelay.ryroshankumar.workers.dev) · [Run locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
-![Kiko with Cooper and Bella](frontend/assets/images/welcome.webp)
+![Kiko greeting Cooper and Bella in a sunny living room](frontend/assets/images/welcome.webp)
 
-One person feeds the dog. Another isn't sure, so they feed him again. FaunaRelay keeps the family, the sitter or the shelter team in one chat. Kiko, the AI assistant, reads each message and updates the planner, the animal's record and the alerts, so everyone can see what is done and what is left.
+## Try the Willow Creek demo
 
-## What Kiko does
+Eleven of the twelve dogs in Block A have had breakfast. Max is the last one. See how one chat message updates the team's feeding board.
 
-| You write                                    | Kiko does                                               |
-| -------------------------------------------- | ------------------------------------------------------- |
-| "I fed all the cats"                         | Marks each cat's breakfast done, linked to your message |
-| "Gave Bella her breakfast" a second time     | Adds nothing and says who logged it and when            |
-| "Bella is vomiting"                          | Raises an alert for the whole team                      |
-| "I think Bella had the tablet"               | Keeps it unconfirmed until someone checks it            |
-| "Luna is a 3-year-old cat, allergic to fish" | Drafts a profile for you to review and save             |
-| "What did Priya do yesterday?"               | Answers from the saved records                          |
+1. Choose **Explore as guest → Explore demo → Animal Centre → Open Willow Creek team chat**.
+2. In Chat, send **“I just fed Max his breakfast.”**
+3. Watch Block A change from **11/12 to 12/12 dogs fed**. Open **Planner → List** to check Max's completed breakfast.
+4. Ask **“What is left today?”** to see what the next shift still needs to do.
 
-The model only suggests. The server checks every suggestion against the records before anything is saved, and the AI never marks medicine as given.
+These counts are for a fresh demo. If you return to a saved workspace, Max may already have eaten.
 
-## Run it on your computer
+For a household with three cats, choose **Family & home pets → Same species**. To see a visit from the sitter's side, choose **Try the sitter demo** on the same screen.
 
-You need Node.js 22.13 or newer.
+## What changes when you chat?
+
+| Message                              | What to check                                                    |
+| ------------------------------------ | ---------------------------------------------------------------- |
+| “I fed all the cats”                 | Check each cat's meal in Planner after one group update.         |
+| “Bella is vomiting”                  | Open Alerts to review the health concern and its source message. |
+| “I think Bella had her tablet”       | The report stays unconfirmed until a person checks it.           |
+| “Remind James to brush Bella at 6pm” | Look for Bella's 6 PM task assigned to James.                    |
+| “Who did what today?”                | Compare Kiko's summary with the day's saved records.             |
+
+Kiko proposes actions and the server checks them against the workspace records. Kiko can misread a correction or a repeated meal update. Check Planner before repeating care. Only a person can confirm that medicine was given.
+
+## Sharing care
+
+- **Plan the day.** Set up care cards on each animal's profile. List shows today's tasks, including walks. Table compares meals, medicine, cleaning and vaccines across animals over seven days.
+- **Invite a caregiver.** Share a link or QR code. New people start with limited access. They can chat and log planned care. The owner controls access.
+- **Hand over a visit or shift.** Preview completed care, open tasks and unresolved alerts before posting the note. Download a care card PDF from an animal's profile.
+
+### Demo privacy and limits
+
+Use fictional details only. Anyone with an active invite link can join and view records. The app keeps guest workspaces for seven days after the owner last opens them. Guest uploads clear on refresh.
+
+The live app can send chat messages to Google Gemini or Cloudflare Workers AI. FaunaRelay does not provide veterinary diagnoses, treatment or dosing advice.
+
+## Run locally
+
+Use Node.js 22.13 or newer and npm.
 
 ```sh
+git clone https://github.com/yroshan-dev/FaunaRelay.git
+cd FaunaRelay
 npm ci
-npm test
 npm run dev
 ```
 
-Then open <http://127.0.0.1:4173>. Kiko's AI needs a key and works only on the deployed app. On your computer the simple built-in rules answer instead.
+Open <http://127.0.0.1:4173>. The local server uses SQLite in `.local/` and built-in rules for chat. No AI key is required. Use the [live demo](https://faunarelay.ryroshankumar.workers.dev) to try model-backed replies.
 
-| Command          | What it does                                      |
-| ---------------- | ------------------------------------------------- |
-| `npm run dev`    | Builds and starts the app with a local database   |
-| `npm test`       | Builds, then runs every frontend and backend test |
-| `npm run build`  | Prepares `dist/client` and `backend/generated.js` |
-| `npm run format` | Formats all code in one style                     |
+| Command                | Purpose                                               |
+| ---------------------- | ----------------------------------------------------- |
+| `npm run format:check` | Check formatting without changing files.              |
+| `npm test`             | Build the app and run the frontend and backend tests. |
+| `npm run build`        | Generate `dist/client` and `backend/generated.js`.    |
+| `npm run format`       | Apply Prettier formatting.                            |
 
 ## Project structure
 
-```text
-frontend/    What runs in the browser
-  scripts/     Screens and interactions
-  styles/      Layout, light and dark themes
-  assets/      Images, fonts and sample PDFs
-  vendor/      PDF.js and the QR code generator
-backend/     The Cloudflare Worker: requests, rules and storage
-  kiko/        The AI: models, prompts, answers and actions
-shared/      Record rules used by both sides
-database/    Table definitions and migrations
-tests/       Frontend and backend tests
-tools/       Build script and local server
-docs/        Architecture, features and rules
-```
+The browser runs plain HTML, CSS and JavaScript. A Cloudflare Worker handles requests and stores shared records in D1.
 
-## Built with
+| Directory             | Contents                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| [frontend](frontend/) | Screens, styles, images, fonts and bundled PDF and QR tools                         |
+| [backend](backend/)   | Worker routes, permissions, storage and [Kiko's prompts and actions](backend/kiko/) |
+| [shared](shared/)     | Record rules used by the browser and server                                         |
+| [database](database/) | Schema and migrations                                                               |
+| [tests](tests/)       | Frontend and backend tests                                                          |
+| [tools](tools/)       | Build scripts and local server                                                      |
 
-JavaScript, HTML and CSS, Cloudflare Workers and D1, Google Gemini, and Cloudflare Workers AI as the backup. There is no framework, and the only packages are developer tools.
-
-## Good to know
-
-This is a demo, so use fictional data only. Anyone with an active invite link can join that workspace. FaunaRelay cannot confirm that a medicine was really given, and it gives no diagnosis, treatment or dosing advice.
-
-Photo and library credits are in [docs/CREDITS.md](docs/CREDITS.md).
+[Features and access rules](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Asset and library credits](docs/CREDITS.md)
