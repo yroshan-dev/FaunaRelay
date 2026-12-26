@@ -89,4 +89,37 @@ assert.equal(run('ordered().at(-1).time'), 'Time unknown')
 assert(run("minutes('7:30:12 AM') < minutes('7:30:13 AM')"))
 run("sendNote('Test live message')")
 assert.notEqual(run('s.messages.at(-1).time'), 'Time unknown')
+// Too long: nothing is cut off, and nothing can be imported.
+const before = run('s.messages.length')
+nodes.paste.value = 'James Davis: Hi\n'.repeat(400) + 'Olivia Brooks: The last message'
+run('mask()')
+assert.equal(nodes.masked.textContent, '')
+assert.match(nodes.addNote.innerHTML, /has 6,4\d\d characters. Paste up to 5,000/)
+assert.doesNotMatch(nodes.addNote.innerHTML, /importChat/)
+assert.equal(run('s.messages.length'), before)
+// One chat has one date style, read from its clear dates.
+const order = (...dates) => {
+  context.dates = dates
+  return JSON.parse(run('JSON.stringify(importOrder(dates))'))
+}
+assert.deepEqual(order('02/03/2026, ', '02/14/2026, '), { order: 'month' })
+assert.deepEqual(order('02/03/2026, ', '14/02/2026, ', undefined), { order: 'day' })
+assert.deepEqual(order('2026-02-03, '), { order: 'day' })
+assert.deepEqual(order('03/03/2026, '), { order: 'day' })
+assert.deepEqual(order('02/03/2026, '), { order: 'day', unclear: '02/03/2026' })
+assert.deepEqual(order('02/03/2026, ', '14/02/2026, ', '02/14/2026, '), {
+  order: 'day',
+  unclear: '02/03/2026',
+})
+for (const [date, style, want] of [
+  ['02/03/2026', 'month', '2026-02-03'],
+  ['02/03/2026', 'day', '2026-03-02'],
+  ['02/14/2026', 'month', '2026-02-14'],
+  ['2026-02-03', 'month', '2026-02-03'],
+  ['31/02/2026', 'day', ''],
+  ['02/31/2026', 'month', ''],
+  ['29/02/2028', 'day', '2028-02-29'],
+  ['13/14/2026', 'day', ''],
+])
+  assert.equal(run(`importDate('${date}, ', '${style}')`), want, date)
 console.log('50 bracket layouts, multiline, masking, invalid times, sorting, undo and live messages passed.')

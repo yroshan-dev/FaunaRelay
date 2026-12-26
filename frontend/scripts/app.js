@@ -2662,6 +2662,7 @@ function loadSample() {
     )
 }
 // Consume a complete timestamp before looking for the sender's colon.
+const pasteLimit = 5000
 const chatDate = String.raw`\d{1,4}[/.-]\d{1,2}(?:[/.-]\d{1,4})?`
 const chatClock = String.raw`(?:(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)?\s*[ap]m|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)`
 const stampPattern = new RegExp(
@@ -2694,8 +2695,22 @@ function mask() {
     text
       .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, '[email hidden]')
       .replace(/\+?\d[\d ().-]{6,}\d/g, '[number hidden]')
-  const v = $('paste')
-    .value.slice(0, 5000)
+  const pasted = $('paste').value.trim()
+  $('paste').oninput = () => {
+    $('masked').textContent = $('addNote').innerHTML = ''
+  }
+  // A cut-off chat would lose messages without anyone noticing.
+  if (pasted.length > pasteLimit) {
+    $('masked').textContent = ''
+    $('addNote').innerHTML =
+      '<p class=notice>This chat has ' +
+      pasted.length.toLocaleString('en') +
+      ' characters. Paste up to ' +
+      pasteLimit.toLocaleString('en') +
+      ' at a time, so no message is lost.</p>'
+    return
+  }
+  const v = pasted
     .split(/\r?\n/)
     .map((line) => {
       const h = chatHeader(line)
@@ -2704,30 +2719,61 @@ function mask() {
     .join('\n')
     .trim()
   $('masked').textContent = v
-  $('addNote').innerHTML = v ? btn('Import messages', 'importChat()') : ''
-  $('paste').oninput = () => {
-    $('masked').textContent = $('addNote').innerHTML = ''
-  }
+  const unclear = remote && importOrder(v.split('\n').map((line) => chatHeader(line)?.prefix)).unclear
+  $('addNote').innerHTML = v
+    ? (unclear
+        ? '<label>How is ' +
+          esc(unclear) +
+          ' written?<select id=dateOrder><option value="">Choose</option><option value=day>Day first: ' +
+          shortDate(importDate(unclear, 'day')) +
+          '</option><option value=month>Month first: ' +
+          shortDate(importDate(unclear, 'month')) +
+          '</option></select></label>'
+        : '') + btn('Import messages', 'importChat()')
+    : ''
 }
-function importDate(prefix) {
-  const match = prefix?.match(new RegExp(chatDate))
-  if (!match) return ''
-  let [a, b, c] = match[0].split(/[/.\-]/).map(Number)
+const dateParts = (prefix) =>
+  prefix
+    ?.match(new RegExp(chatDate))?.[0]
+    .split(/[/.\-]/)
+    .map(Number)
+// One chat uses one date style, so a clear date such as 14/02 settles the others.
+function importOrder(prefixes) {
+  const all = prefixes.filter((x) => dateParts(x) && dateParts(x)[0] <= 31),
+    day = all.some((x) => dateParts(x)[0] > 12),
+    month = all.some((x) => dateParts(x)[1] > 12)
+  if (day !== month) return { order: day ? 'day' : 'month' }
+  const either = all.find((x) => {
+    const [a, b] = dateParts(x)
+    return a <= 12 && b <= 12 && a !== b
+  })
+  return { order: 'day', unclear: either?.match(new RegExp(chatDate))[0] }
+}
+function importDate(prefix, order = 'day') {
+  const parts = dateParts(prefix)
+  if (!parts) return ''
+  let [a, b, c] = parts
   let year = Number(localDay().slice(0, 4))
   if (a > 31) [a, c] = [c, a]
-  if (b > 12) [a, b] = [b, a]
+  else if (b > 12 || (order === 'month' && a <= 12)) [a, b] = [b, a]
   const day = [
     c === undefined ? year : c < 100 ? 2000 + c : c,
     String(b).padStart(2, '0'),
     String(a).padStart(2, '0'),
   ].join('-')
-  return day
+  // 31 February is not a date. The message is still imported.
+  const at = new Date(day + 'T00:00:00Z')
+  return !isNaN(at) && at.toISOString().slice(0, 10) === day ? day : ''
 }
 function importChat() {
+  const choice = $('dateOrder')
+  if (choice && !choice.value) return toast('Choose how the dates are written first.')
   const lines = $('masked').textContent.split(/\r?\n/)
   const headers = lines.map(chatHeader),
     stamped = headers.some(Boolean),
+    order = choice?.value || importOrder(headers.map((h) => h?.prefix)).order,
     rows = []
+  let undated = 0
   lines.forEach((line, i) => {
     const h = headers[i]
     // A timestamped export needs a new header to start a new message.
@@ -2740,8 +2786,10 @@ function importChat() {
       !/^\s/.test(line) &&
       !/^\[?\d/.test(name)
     if (h || plain) {
+      const importDay = remote ? importDate(h?.prefix, order) : ''
+      if (remote && !importDay && dateParts(h?.prefix)) undated++
       rows.push({
-        importDay: remote ? importDate(h?.prefix) : '',
+        importDay,
         by: name ? name + ' · Imported' : 'Imported',
         text: name ? sender[2] : line,
         time: h?.time || 'Time unknown',
@@ -2750,6 +2798,13 @@ function importChat() {
     else if (line.trim()) rows.push({ by: 'Imported', text: line, time: 'Time unknown' })
   })
   if (rows.length) update(() => rows.forEach((r) => record(r.by, r.text, r.time, r.importDay)))
+  if (undated)
+    toast(
+      undated === 1
+        ? 'One message had an impossible date, so it is under today.'
+        : undated + ' messages had impossible dates, so they are under today.',
+      5000
+    )
 }
 function showAnswers() {
   let el = $('response')

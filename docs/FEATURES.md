@@ -4,7 +4,7 @@
 
 1. Open a workspace and choose **Chat → Invite**. Share the link or show the QR code.
 2. The other person enters a name or picks an unused caregiver. No account is needed.
-3. Messages, tasks, profiles and alerts reach every connected device within a few seconds.
+3. Messages, tasks, profiles and alerts reach every connected device within a few seconds, or about 12 seconds when the chat has been quiet.
 
 Each person acts only as themselves, and the server enforces it. The owner can remove people, turn off the link or reset the workspace. Turning off the link also turns off its QR code.
 
@@ -32,8 +32,8 @@ Shelter animals can be saved without a name. They are called by colour, breed, s
 ## Medicine
 
 - The AI never marks medicine as given.
-- An unclear report stays unconfirmed until a different person checks it.
-- A repeated dose is refused, with who logged it and when.
+- An unclear report stays unconfirmed until a different person checks it. If nobody else can confirm medicine, the owner can check their own report and must record how.
+- A possible repeat dose is stopped, with who logged it and when. A separate dose can be recorded only with a reason and a confirmation that it was checked.
 - A missed dose stays open until someone follows up.
 
 ## Planner

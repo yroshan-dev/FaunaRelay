@@ -546,11 +546,12 @@ const Relay = (() => {
       return {}
     }
   }
+  const intakeLimit = 20000
   async function intake(text) {
     const row = snapshots.get(scope)
     if (!ai || !row) return null
     try {
-      return (await api({ op: 'intake', id: row.id, text: text.slice(0, 20000) }, 45000)).fields || null
+      return (await api({ op: 'intake', id: row.id, text: text.slice(0, intakeLimit) }, 45000)).fields || null
     } catch {
       return null
     }
@@ -747,6 +748,7 @@ const Relay = (() => {
     read,
     ask,
     intake,
+    intakeLimit,
     settle,
     settleDraft,
     handover,

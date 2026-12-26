@@ -63,6 +63,9 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   // Marking it as done changes the table at once.
   const r=s.routines.find(r=>r.pet===4&&r.kind==='cleaning'),was=r.last;r.last=localDay();assert.deepEqual(words(4,0,cleaningSlots),['done:✓ Today']);r.last=was
   assert.deepEqual([words(2,0,vaccineSlots),words(3,0,vaccineSlots)],[['none:Not known'],['none:Not added']])
+  // Every vaccine due on the chosen day is shown, however many come before it.
+  {const p=s.pets[0],real=p.health;p.health=[['A',0],['B',1],['C',2],['D',2],['E',2]].map(([title,n])=>({category:'Vaccination',title,date:'',follow:localDay(n)}))
+   assert.deepEqual(words(0,2,vaccineSlots),['due:C','due:D','due:E']);assert.equal(words(0,0,vaccineSlots)[0],'due:A today');assert.equal(words(0,0,vaccineSlots).length,2);assert(words(0,1,vaccineSlots).includes('due:B'));p.health=real}
   // Medicine that nobody confirmed is never shown as done.
   s.messages.push({by:s.members[1],text:'I gave Cooper his tablet.',time:'08:00'});s.med.push({id:s.messages.length-1,pet:0,author:1})
   assert.deepEqual(words(0,0,medicineSlots),['check:Not confirmed']);s.med.pop();s.messages.pop()

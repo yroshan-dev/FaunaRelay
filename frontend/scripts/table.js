@@ -121,8 +121,12 @@ function vaccineSlots(p, i, ahead) {
   const list = newest.filter((r) => r.follow).sort((a, b) => a.follow.localeCompare(b.follow))
   if (!all.length) return [missingSlot(p, i, 'vaccines')]
   if (!list.length) return [slot('none', 'No next date')]
+  // Everything due that day, or already late today, is shown. Others only fill the space left.
+  const now = (r) => r.follow === day || (!ahead && r.follow < day),
+    room = Math.max(0, 2 - list.filter(now).length),
+    rest = list.filter((r) => !now(r)).slice(0, room)
   return list
-    .slice(0, 2)
+    .filter((r) => now(r) || rest.includes(r))
     .map((r) =>
       r.follow === day
         ? slot('due', r.title + (ahead ? '' : ' today'))

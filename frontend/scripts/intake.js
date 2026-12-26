@@ -311,6 +311,10 @@ async function suggest(text, src) {
   if (!f.isConnected || $('editor') !== f) return
   fillAll(read ? entriesOf(read) : extract(text), src, read?.records, read?.care)
   if (remote?.ai() && !read) $('result').textContent += ' Kiko was busy, so simple rules were used.'
+  // Only the first part of a long text is sent, so the person is told to check the rest.
+  if (read && text.length > remote.intakeLimit)
+    $('result').textContent +=
+      ' This text is long, so Kiko read only the first part. Check the rest yourself.'
 }
 function fillAll(entries, src, records = [], care = null) {
   let f = $('editor'),

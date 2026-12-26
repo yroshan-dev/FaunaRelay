@@ -78,8 +78,8 @@ async function api(request, db, now, env) {
     guest = { expires: now + KEEP * DAY }
     await db.prepare('INSERT INTO visitors VALUES (?,?)').bind(visitor, guest.expires).run()
     setCookie(secret, (KEEP * DAY) / 1000)
-  } else if (guest && b.op === 'load' && guest.expires < now + (KEEP - 1) * DAY) {
-    // Opening the app starts the 7 days again. This writes at most once a day.
+  } else if (guest && b.op === 'load' && guest.expires < now + KEEP * DAY - 3600000) {
+    // Opening the app starts the 7 days again. This writes at most once an hour.
     guest.expires = now + KEEP * DAY
     await db.prepare('UPDATE visitors SET expires=? WHERE id=?').bind(guest.expires, visitor).run()
     setCookie(secret, (KEEP * DAY) / 1000)

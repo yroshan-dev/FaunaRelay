@@ -52,7 +52,7 @@ The scripts in `frontend/scripts/` are plain browser scripts that share one page
 2. The Worker sends the model the message and short codes for the animals, people and tasks. It never sends record IDs.
 3. The model replies in a fixed shape that allows a fixed set of actions.
 4. The Worker checks each action against the latest records. Repeats are refused, unclear animals become a question, and medicine stays unconfirmed.
-5. The change is saved with an undo step, and every connected device shows it within a few seconds.
+5. The change is saved with an undo step, and every connected device shows it within a few seconds. After about 2 quiet minutes, open devices check every 12 seconds. A hidden tab does not check until it is shown again.
 
 If Gemini is busy or over its limit, Workers AI answers under the same checks. If neither answers, built-in rules and the **Log** buttons still work.
 
@@ -78,10 +78,10 @@ To change a table, edit `database/schema.ts` and run `npm run db:generate`.
 
 - The Gemini key is a Cloudflare secret. It is never in the code or sent to the browser.
 - A secure, HTTP-only cookie identifies each guest. There are no real accounts, and people who share a browser profile share a session.
-- For each AI request, the message, animal records, caregiver names and today's tasks go to the AI provider. Google may use free-tier content to improve its products, so use fictional data.
+- For each AI request, the AI provider receives the message, the workspace name, caregiver names and roles, animal profiles with notes, health records and care cards, today's tasks and medicine, open alerts, and up to 15 of today's chat messages. Google may use free-tier content to improve its products, so use fictional data.
 - Uploaded files stay on the device. Only the text of a PDF is sent, to fill the profile.
 - Each guest can make 90 requests a minute and 60 AI requests a day.
-- A workspace is deleted 7 days after its creator last opened the app. Ending a session deletes it immediately.
+- A workspace is deleted 7 days after its creator last opened the app. The 7 days are renewed at most once an hour, so it can be up to an hour less. Ending a session deletes it immediately.
 
 ## Deploying
 

@@ -62,12 +62,15 @@ let row = await owner({ op: 'create', slot: 'shelter', zone })
 row = await owner(say(row, 'Hello'))
 row = await owner(say(row, 'Again'))
 assert.equal(count('undo_history'), 2)
-// Opening it again the same day changes nothing. A later day starts the 7 days again.
+// Opening it again within the hour changes nothing. Later, the 7 days start again.
 now += 3600000
 assert.equal((await owner({ op: 'load' })).until, first.until)
 assert.equal(owner.set(), '')
 await worker.scheduled({}, { DB })
 assert.equal(count('undo_history'), 2, 'undo stays while it is in use')
+// Two hours after it was opened, opening it again gives the full 7 days.
+now += 3600000
+assert.equal((await owner({ op: 'load' })).until, now + 7 * day)
 now += 2 * day
 const again = await owner({ op: 'load' })
 assert.equal(again.until, now + 7 * day)

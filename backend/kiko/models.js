@@ -7,6 +7,15 @@ import { drug, petName } from './requests.js'
 
 const kikoModels = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 let jsonStyle = 0
+// Only the kind of error is logged. A provider's message can repeat what a person wrote.
+const reason = async (res) => {
+  try {
+    const kind = (await res.json())?.error?.status
+    return /^[A-Z_]{1,40}$/.test(kind) ? kind : ''
+  } catch {
+    return ''
+  }
+}
 async function gemini(env, system, input, schema) {
   if (!env.GEMINI_API_KEY) return null
   const base = env.GEMINI_URL || 'https://generativelanguage.googleapis.com'
@@ -29,12 +38,12 @@ async function gemini(env, system, input, schema) {
           }),
         })
         if (res.status === 400 && !attempt) {
-          console.error('gemini', model, 400, (await res.text()).slice(0, 300))
+          console.error('gemini', model, 400, await reason(res))
           jsonStyle = 1 - style
           continue
         }
         if (!res.ok) {
-          console.error('gemini', model, res.status, (await res.text()).slice(0, 300))
+          console.error('gemini', model, res.status, await reason(res))
           break
         }
         const reply = await res.json()
@@ -48,7 +57,7 @@ async function gemini(env, system, input, schema) {
         if (value && typeof value === 'object' && !Array.isArray(value)) return value
         break
       } catch (e) {
-        console.error('gemini', model, e?.name, String(e?.message || '').slice(0, 200))
+        console.error('gemini', model, e?.name)
         break
       }
     }
@@ -151,10 +160,11 @@ async function backup(env, system, input, schema) {
       if (value && typeof value === 'object' && !Array.isArray(value)) return { ...value, backup: true }
       console.error('backup', model, 'no answer')
     } catch (e) {
-      const why = String(e?.message || e).slice(0, 200)
-      console.error('backup', model, why)
+      const why = String(e?.message || e),
+        spent = /4006|daily free allocation|neurons/i.test(why)
+      console.error('backup', model, spent ? 'allowance used up' : why === 'slow' ? 'slow' : e?.name)
       // The free allowance is used up. It starts again at midnight UTC.
-      if (/4006|daily free allocation|neurons/i.test(why)) {
+      if (spent) {
         restUntil = (Math.floor(Date.now() / 86400000) + 1) * 86400000
         return null
       }

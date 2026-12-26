@@ -17,7 +17,10 @@ console.error = (...x) => logs.push(x.join(' '))
 const said = (v) => ({ choices: [{ message: { content: JSON.stringify(v) } }] })
 globalThis.fetch = async (url, o) => {
   asked++
-  if (gemini !== 200) return new Response('{"error":{"status":"RESOURCE_EXHAUSTED"}}', { status: gemini })
+  if (gemini !== 200)
+    return new Response('{"error":{"status":"RESOURCE_EXHAUSTED","message":"private words"}}', {
+      status: gemini,
+    })
   return new Response(
     JSON.stringify({
       candidates: [{ content: { parts: [{ text: JSON.stringify({ ...empty, answer: 'From Gemini.' }) }] } }],
@@ -225,4 +228,8 @@ assert.equal((await me({ op: 'ask', id, question: 'Hello Kiko' })).answer, 'From
 env = { DB }
 assert.deepEqual(await me({ op: 'ask', id, question: 'Hello Kiko' }), { busy: true })
 assert(!logs.join().includes(KEY))
+assert(
+  logs.join().includes('RESOURCE_EXHAUSTED') && !logs.join().includes('private words'),
+  'only the kind of error is logged'
+)
 console.log('Kiko backup: switching, reply shapes, safety checks, used allowance and recovery passed')

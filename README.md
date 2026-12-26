@@ -15,7 +15,7 @@ One person feeds the dog. Another isn't sure, so they feed him again. FaunaRelay
 | "I fed all the cats"                         | Marks each cat's breakfast done, linked to your message |
 | "Gave Bella her breakfast" a second time     | Adds nothing and says who logged it and when            |
 | "Bella is vomiting"                          | Raises an alert for the whole team                      |
-| "I think Bella had the tablet"               | Keeps it unconfirmed until another person checks        |
+| "I think Bella had the tablet"               | Keeps it unconfirmed until someone checks it            |
 | "Luna is a 3-year-old cat, allergic to fish" | Drafts a profile for you to review and save             |
 | "What did Priya do yesterday?"               | Answers from the saved records                          |
 
