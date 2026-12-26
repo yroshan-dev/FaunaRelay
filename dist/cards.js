@@ -192,13 +192,15 @@ function fillVaccines(list){
   box.insertAdjacentHTML('beforeend',vacLine(v));box.lastElementChild.dataset.clinic=v.clinic||v.src||''
  }
 }
+// "Clean her litter" is the usual job in other words, so the usual name stays.
+const sameJob=(a,b)=>['litter','tank','cage','enclosure','kennel','hutch','stable','bedding','pool'].some(w=>a.toLowerCase().includes(w)&&b.toLowerCase().includes(w))
 function fillCare(care={}){
  const box=$('careIntake');if(!box||!care)return []
  const seen=[],set=(row,k,v)=>{const el=row.querySelector('[data-k='+k+']');if(v&&!el.value)el.value=v}
  for(const m of care.meals||[]){const row=box.querySelector('[data-meal="'+m.label+'"]');set(row,'time',m.time);set(row,'detail',m.detail);row.closest('details').open=true;if(!seen.includes('meals'))seen.push('meals')}
  for(const m of care.medicine||[])if(![...box.querySelectorAll('.medLine')].some(r=>r.querySelector('[data-k=label]').value.toLowerCase()===m.label.toLowerCase()&&r.querySelector('[data-k=time]').value===m.time)){$('medLines').insertAdjacentHTML('beforeend',medLine(m));$('medLines').closest('details').open=true;if(!seen.includes('medicine'))seen.push('medicine')}
  for(const w of care.walks||[]){const rows=[...box.querySelectorAll('.walkLine')],row=rows.find(r=>r.dataset.walk.toLowerCase()===w.label.toLowerCase())||rows[+(w.time>='12:00')];set(row,'time',w.time);$('walkStep').open=true;if(!seen.includes('walks'))seen.push('walks')}
- if(care.cleaning){const row=box.querySelector('.cleanLine'),c=care.cleaning;if(c.label&&row.querySelector('[data-k=label]').value===(box.job||''))row.querySelector('[data-k=label]').value=c.label;set(row,'every',c.every?String(c.every):'');set(row,'last',c.last);seen.push('cleaning')}
+ if(care.cleaning){const row=box.querySelector('.cleanLine'),c=care.cleaning;if(c.label&&row.querySelector('[data-k=label]').value===(box.job||'')&&!sameJob(c.label,box.job||''))row.querySelector('[data-k=label]').value=c.label;set(row,'every',c.every?String(c.every):'');set(row,'last',c.last);seen.push('cleaning')}
  return seen
 }
 // Reads the care section. Returns the first problem instead of dropping anything quietly.

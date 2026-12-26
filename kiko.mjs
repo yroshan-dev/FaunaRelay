@@ -201,14 +201,16 @@ const tells=/^(?:(?:hey|hi|kiko|please|can you|could you|will you|would you)[\s,
 // Regular care read from a description. A person checks it before it is saved.
 function cleanCare(x,today){
  const at=v=>clock(v)?v:'',when=v=>date(v)&&v<=today?v:'',c=x?.cleaning||{},every=/^\d{1,3}$/.test(String(c.every_days??'').trim())?+c.every_days:0,out={}
- const meals=listOf(x?.meals).filter((m,i,all)=>['Breakfast','Lunch','Dinner'].includes(m.meal)&&all.findIndex(y=>y.meal===m.meal)===i).map(m=>({label:m.meal,time:at(m.time),detail:clip(m.food,120)}))
+ const meals=listOf(x?.meals).filter((m,i,all)=>['Breakfast','Lunch','Dinner'].includes(m.meal)&&all.findIndex(y=>y.meal===m.meal)===i).map(m=>({label:m.meal,time:at(m.time),detail:tidy(clip(m.food,120))}))
  const medicine=listOf(x?.medicines).slice(0,8).map(m=>({label:tidy(clip(m.name,80)),type:clip(m.type,40),time:at(m.time),detail:clip(m.instructions,120)})).filter(m=>m.label)
+  // "Apoquel tablet" only repeats the name and type, so it is not an instruction.
+  .map(m=>spokenOf(m.detail).trim().split(' ').every(w=>spokenOf(m.label+' '+m.type).includes(' '+w+' '))?{...m,detail:''}:m)
  const walks=listOf(x?.walks).slice(0,4).map(w=>({label:/walk/i.test(w.name||'')?tidy(clip(w.name,60)):'Walk',time:at(w.time)})).filter(w=>w.time)
  if(meals.length)out.meals=meals
  if(medicine.length)out.medicine=medicine
  if(walks.length)out.walks=walks
  if(every>=1&&every<=365||when(c.last))out.cleaning={label:tidy(clip(c.job,80)),every:every>365?0:every,last:when(c.last)}
- const vaccines=listOf(x?.vaccines).slice(0,12).map(v=>({category:'Vaccination',title:tidy(clip(v.name,120)),date:when(v.date),clinic:'',details:'',follow:date(v.next)&&v.next>=(when(v.date)||today)?v.next:''})).filter(v=>v.title)
+ const vaccines=listOf(x?.vaccines).slice(0,12).map(v=>({category:'Vaccination',title:tidy(clip(v.name,120).replace(/\s+vaccin\w*$/i,'')),date:when(v.date),clinic:'',details:'',follow:date(v.next)&&v.next>=(when(v.date)||today)?v.next:''})).filter(v=>v.title)
  return {care:Object.keys(out).length?out:null,vaccines}
 }
 const kindOf=x=>x&&{...x,type:x.species==='Other'&&clip(x.breed,60)?clip(x.breed,60):x.species,breed:x.species==='Other'?'':clip(x.breed,60),color:clip(x.color,40)}
