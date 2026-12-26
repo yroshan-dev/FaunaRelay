@@ -5,7 +5,7 @@ const Relay=(()=>{
  const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
  async function api(payload,wait=20000){
   const response=await fetch('/api',{method:'POST',cache:'no-store',credentials:'same-origin',
-   headers:{'Content-Type':'application/json','X-Fauna':'1'},body:JSON.stringify(payload),signal:AbortSignal.timeout(wait)})
+   headers:{'Content-Type':'application/json','X-Fauna':'1',...(location.search==='?backup=1'?{'X-Kiko-Backup':'1'}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(wait)})
   if(!response.ok)throw Object.assign(new Error('save'),{status:response.status})
   return response.json()
  }
