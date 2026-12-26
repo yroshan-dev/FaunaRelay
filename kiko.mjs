@@ -30,6 +30,17 @@ async function gemini(env,system,input,schema){
 // key of its own, and its answers go through exactly the same checks.
 const backupModels=['@cf/google/gemma-4-26b-a4b-it','@cf/meta/llama-3.3-70b-instruct-fp8-fast']
 let restUntil=0
+// A smaller model needs to see one filled-in answer. These ids never exist, so a copied one is ignored.
+const backupExample=`
+EXAMPLE of how to fill the lists. If A901 is Zorro and A902 is Pixel, and the newest message is "Walked Zorro and gave Pixel her tablet. Pixel is allergic to eggs. She sneezed all night. Brush Zorro at 6pm please. A new grey cat called Fig came in, 2 years old":
+done: [{"animal":"A901","task":"","what":"Walk"}]
+plan: [{"animal":"A901","what":"Brush","time":"18:00","caregiver":""}]
+concerns: [{"animal":"A902","what":"Sneezing all night","urgent":false}]
+medicine: [{"animal":"A902"}]
+records: [{"animal":"A902","category":"Allergy","title":"Eggs","details":""}]
+new_animals: one entry named Fig, species Cat, color grey, age 2 years
+answer: ""
+Go through the message sentence by sentence and miss nothing. An allergy always goes in records. Everyday care such as a walk goes in done, never in records.`
 const jsonIn=x=>{
  if(x&&typeof x==='object')return x
  const t=String(x??'').replace(/<think>[\s\S]*?<\/think>/g,''),from=t.indexOf('{'),to=t.lastIndexOf('}')
@@ -37,7 +48,7 @@ const jsonIn=x=>{
 }
 async function backup(env,system,input,schema){
  if(!env.AI||Date.now()<restUntil)return null
- const messages=[{role:'system',content:system+'\nReply with one JSON object only, without any other text. It must fit this JSON schema:\n'+JSON.stringify(schema)},{role:'user',content:input}]
+ const messages=[{role:'system',content:system+(schema===chatSchema?backupExample:'')+'\nReply with one JSON object only, without any other text. It must fit this JSON schema:\n'+JSON.stringify(schema)},{role:'user',content:input}]
  for(const model of backupModels){
   const gemma=model===backupModels[0]
   let timer
@@ -46,7 +57,7 @@ async function backup(env,system,input,schema){
     env.AI.run(model,{messages,temperature:0.1,...(gemma?{max_completion_tokens:3000,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}}:{max_tokens:3000,response_format:{type:'json_schema',json_schema:schema}})}),
     new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('slow')),14000)})])
    const value=jsonIn(reply?.response??reply?.choices?.[0]?.message?.content)
-   if(value&&typeof value==='object'&&!Array.isArray(value))return value
+   if(value&&typeof value==='object'&&!Array.isArray(value))return {...value,backup:true}
    console.error('backup',model,'no answer')
   }catch(e){
    const why=String(e?.message||e).slice(0,200)
@@ -543,6 +554,22 @@ function whichOne(d,a,text){
  return rivals.length?'Which one do you mean: '+[a,...rivals].map(b=>b.name+(b.tag?' ('+b.tag+')':'')).sort().slice(0,5).join(' or ')+'?':''
 }
 // Applies the model's suggestions to the records. Returns what Kiko may say.
+// An allergy must never be missed, so the app also looks for one itself.
+// It becomes a draft for a person to approve, like every other health detail.
+function toldAllergies(d,text,known=[]){
+ const out=[]
+ for(const part of text.match(/[^.!?\n;]+[.!?]?/g)||[]){
+  const m=/\ballerg(?:ic|y)\s+to\s+([^.!?;\n]+)/i.exec(part)
+  if(!m||/\?$/.test(part)||/\b(not|isn['’]?t|aren['’]?t|never|no longer|if|whether)\b/i.test(part.slice(0,m.index)))continue
+  const who=d.animals.filter(a=>!a.archived&&spokenOf(part.slice(0,m.index)).includes(spokenOf(a.name)))
+  const what=m[1].split(/\s+(?:and|but|so|because|which|then)\s+(?=(?:she|he|it|they|i|we|please|don['’]?t|do|her|his|the)\b)|,\s*(?=(?:so|but|please|and)\b)/i)[0].replace(/^(?:the|any|some)\s+/i,'').trim()
+  if(who.length!==1||!what||known.includes(who[0]))continue
+  const has=t=>spokenOf(t).includes(spokenOf(what))
+  if([...d.medical.filter(r=>r.animal===who[0].id&&r.category==='Allergy').map(r=>r.title),...(d.proposals||[]).filter(p=>p.open&&p.kind==='record'&&p.animal===who[0].id).map(p=>p.fields.title)].some(has))continue
+  out.push({animalId:who[0].id,category:'Allergy',title:what.slice(0,100),details:''})
+ }
+ return out
+}
 function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  const say=[],animalOf=x=>{const a=lookup(d.animals,ids.get(x?.animal));return a&&!a.archived?a:null}
  const todays=()=>d.tasks.filter(t=>t.day===d.day&&!t.cancelled)
@@ -642,9 +669,12 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
    draft('animal',{fields:{...plan.readNew||draftFields(x,name,d.day,message.text),name}});drafted.push(name)
   }
   if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. '+(who.full?'Please review before saving.':tidy(ownerOf(d))+' can approve it.'))
-  for(const x of listOf(plan.records).slice(0,6)){
-   const a=animalOf(x),title=tidy(clip(x.title,200))
+  const facts=listOf(plan.records).slice(0,6)
+  for(const x of [...facts,...toldAllergies(d,message.text,facts.filter(x=>x.category==='Allergy').map(animalOf))]){
+   const a=x.animalId?lookup(d.animals,x.animalId):animalOf(x),title=tidy(clip(x.title,200))
    if(!a||!title||!healthKinds.includes(x.category))continue
+   // Everyday care is not a medical record. A walk or a dose has its own place.
+   if(/\b(walk\w*|breakfast|lunch|dinner|meals?|fed|feeding|clean\w*|play\w*)\b/i.test(title)||plan.backup&&(x.category==='Other'||mentioned.includes(a)&&!['Allergy','Condition','Vaccination'].includes(x.category)))continue
    const same=v=>v.category===x.category&&v.title.toLowerCase()===title.toLowerCase()
    if(d.medical.some(r=>r.animal===a.id&&same(r))){say.push(title+' is already in '+a.name+'’s medical history.');continue}
    if(d.proposals.some(p=>p.open&&p.animal===a.id&&p.kind==='record'&&same(p.fields)))continue
@@ -653,7 +683,9 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
   }
  }
  for(const q of skipped)say.push(q)
- const answer=safeAnswer(clip(plan.answer,600),message.text,records)
+ // The backup sometimes repeats a statement in its own words, and can get a name wrong.
+ const chatty=plan.backup&&!message.text.includes('?')&&!isAsk(message.text)&&!/\?\s*$/.test(clip(plan.answer,600))&&!asksDose(message.text)
+ const answer=chatty?'':safeAnswer(clip(plan.answer,600),message.text,records)
  const checked=careCheck(d,plan,message.text,ids,zone,now),waiting=checked||pendingList(d,plan)
  if(waiting)say.push(waiting)
  if(answer&&(!checked||/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)

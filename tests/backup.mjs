@@ -37,6 +37,12 @@ r=await tell('I gave Cooper his tablet',d=>said({...empty,done:[{animal:of(d,'Co
 assert.match(r.said,/^Medicine is not confirmed yet/);assert(!r.row.data.tasks.some(t=>/tablet/i.test(t.label)&&t.done))
 r=await tell('Zed ate',()=>said({...empty,done:[{animal:'A99',task:'T99',what:'Dinner'}]}));assert(!r.said||!/logged/.test(r.said))
 reply=()=>said({answer:'Give 5 mg twice a day.'});const dose=await me({op:'ask',id,question:'How much paracetamol can I give Bella?'});assert.match(dose.answer,/vet/i);assert(!/5 mg/.test(dose.answer))
+// The app finds an allergy by itself if the model misses it, once, and only from a plain statement.
+r=await tell('Bella is allergic to chicken and she ate well',()=>said({...empty,answer:'Olivia fed Bella.'}));assert.equal(r.said,'Save “Chicken” to Bella’s medical history?','missed allergy drafted, wrong summary dropped')
+r=await tell('Bella is allergic to chicken',d=>said({...empty,records:[{animal:of(d,'Bella'),category:'Allergy',title:'Chicken',details:''}]}));assert(!r.said||!/Save/.test(r.said))
+for(const t of ['Is Rio allergic to nuts?','Rio is not allergic to nuts','Ask the vet if Rio is allergic to nuts'])assert(!/Save/.test((await tell(t,()=>said(empty))).said||''),t)
+// Everyday care never becomes a medical record.
+r=await tell('Walked Cooper',d=>said({...empty,records:[{animal:of(d,'Cooper'),category:'Other',title:'Walk',details:''}]}));assert(!r.said||!/Save/.test(r.said))
 // 3. Different reply shapes and wrapped JSON are understood.
 r=await tell('Rio had breakfast',d=>({response:'Here you go:\n```json\n'+JSON.stringify({...empty,done:[{animal:of(d,'Rio'),task:'',what:'Breakfast'}]})+'\n```'}));assert.equal(r.said,'✓ Breakfast logged for Rio.')
 r=await tell('Spike had breakfast',d=>({response:{...empty,done:[{animal:of(d,'Spike'),task:'',what:'Breakfast'}]}}));assert.equal(r.said,'✓ Breakfast logged for Spike.')
