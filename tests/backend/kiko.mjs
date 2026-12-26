@@ -1146,6 +1146,13 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
     !JSON.parse(calls.at(-1).input).recent_messages.some((m) => m.from === 'Kiko'),
     'old replies are not repeated'
   )
+  // Naming the animal after Kiko asked still raises the alert.
+  await say('She vomited twice', () => ({ answer: 'Which animal vomited?' }))
+  r = await say('Luna', () => ({ answer: 'I cannot advise on medicine.' }))
+  assert.match(r.said.text, /^⚠ Alert raised for Luna: Vomited\./)
+  await say('Max ate chocolate', () => ({}))
+  r = await say('It was Oliver', () => ({}))
+  assert.equal(r.said.text, '⚠ Alert raised for Oliver: Ate chocolate. This can be urgent. Call a vet now.')
   // A plainly stated meal is logged even if the model reports only the medicine.
   r = await say('Fed Bella and Oliver lunch and did not give Luna her medicine', (c) => ({
     medicine: [{ animal: c.animal('Luna') }],

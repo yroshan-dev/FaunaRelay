@@ -352,7 +352,7 @@ const chatSchema = {
 const chatRules =
   kikoRules +
   `
-Read "newest_message". Earlier messages are only for context, so never act on them again.
+Read "newest_message". Earlier messages are only for context, so never act on them again. The one exception: if Kiko's question comes last and the newest message answers it, fill the lists from the two together.
 Fill the lists only with what the newest message clearly states.
 - done: only finished care. A plan, an offer, a question, a failed attempt or something from another day is not done. "All the cats" means every cat in the records. "Everyone except one" leaves that one out. Never put medicine here.
 - plan: "Remind Sam to brush the dog at 6pm" or "Ask Kim to walk her at 5" plans that care today for that person. Fill plan, never say it is not possible. It is a task in Planner, not a phone notification. Leave care for another day out of plan and done, and say in "answer" that one-time care can only be planned on the day itself.

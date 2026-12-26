@@ -108,8 +108,10 @@ function jobOf(x, a) {
   if (word) return word[1]
   if (!a) return what
   const short = what
+    .trim()
     .replace(new RegExp('\\s+(?:for\\s+|of\\s+)?' + escaped(a.name) + "(?:[’']s)?(?=\\s|$)", 'iu'), '')
     .replace(new RegExp('^' + escaped(a.name) + "(?:[’']s)?\\s+", 'iu'), '')
+    .replace(/\s+(?:with|for|of|to)$/i, '')
     .trim()
   return short || what
 }
@@ -303,6 +305,27 @@ function askedOf(d, text, a, what) {
 }
 const sick =
   /\b(?:limp\w*|vomit\w*|threw up|throwing up|bleed\w*|sneez\w*|cough\w*|swallowed|chocolate|seizure|collapsed?|not eating|swollen|injured|hurt|poison\w*)\b/i
+const danger = /\b(?:chocolate|poison\w*|seizure|collapsed?|swallowed|bleed\w*)\b/i
+// "She is limping" – "Which animal is this about?" – "Luna" must still raise the alert.
+function namedNow(d, message) {
+  const at = d.messages.findIndex((m) => m.id === message.id),
+    asked = d.messages[at - 1],
+    told = d.messages[at - 2]
+  if (!told?.author || told.day !== d.day || asked?.author || !/\?\s*$/.test(asked.text)) return null
+  if (!/which (?:animal|pet|one|cat|dog)|who (?:is|do)/i.test(asked.text) || isAsk(told.text)) return null
+  const pets = d.animals.filter((a) => !a.archived && spokenOf(message.text).includes(spokenOf(a.name)))
+  if (pets.length !== 1) return null
+  const rest = spokenOf(message.text)
+    .replace(spokenOf(pets[0].name), ' ')
+    .replace(/\b(?:it|s|is|was|i|mean|meant|about|the|sorry|for|cat|dog)\b/g, '')
+  const sign = sick.exec(told.text)?.[0]
+  if (/\S/.test(rest) || !sign) return null
+  return {
+    animalId: pets[0].id,
+    what: /^chocolate$/i.test(sign) ? 'Ate chocolate' : sign,
+    urgent: danger.test(told.text),
+  }
+}
 function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   const say = [],
     animalOf = (x) => {
@@ -331,6 +354,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
       ],
     }
   }
+  const about = listOf(plan.concerns).some(animalOf) ? null : namedNow(d, message)
+  if (about) plan = { ...plan, concerns: [about], answer: '' }
   if (!listOf(plan.plan).some(animalOf) && !d.info.sitter) {
     const told = toldPlans(d, message.text)
     if (told.length) plan = { ...plan, plan: told, answer: '' }
@@ -551,11 +576,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   }
   if (unknown && sick.test(message.text) && !isAsk(message.text) && !listOf(plan.new_animals).length) {
     const alarm = 'This can be urgent. Call a vet now.'
-    if (
-      /\b(?:chocolate|poison\w*|seizure|collapsed?|swallowed|bleed\w*)\b/i.test(message.text) &&
-      !say.includes(alarm)
-    )
-      say.push(alarm)
+    if (danger.test(message.text) && !say.includes(alarm)) say.push(alarm)
     skipped.add('Nobody here is called ' + unknown + '. Which animal is this about?')
   }
   // Chat cannot record that an animal left, so say where to do it.
