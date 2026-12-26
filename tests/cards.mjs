@@ -95,7 +95,7 @@ assert.equal(home.data.animals[1].stays[0].outcome,'Adopted');assert(todays(home
 // 10. Kiko reads the cards and answers from them.
 now+=120000
 const ask=async(id,question,x={})=>{model=()=>({answer:'Everything is clean and vaccinated.',...x});return (await me({op:'ask',id,question})).answer}
-let den=await make()
+let den=await make(),said
 den=await save(den,v=>{v.pets.push(pet('Cooper',0,'Dog',{health:[{category:'Vaccination',title:'Rabies',date:'2026-06-10',clinic:'Vet',details:'',follow:'2027-06-10',by:'You'}]}),pet('Nemo',6,'Fish'),pet('Luna',1,'Cat',{skip:'vaccines'}));v.routines.push(card(0,'walk','Morning walk','08:00'),card(0,'walk','Evening walk','19:00'),card(1,'cleaning','Clean fish tank','',{every:7,last:'2026-12-16',by:'You'}),card(2,'cleaning','Clean litter box','',{every:1,last:'2026-12-26',by:'You'}))})
 for(const q of ['What needs cleaning?','what should I clean today'])assert.equal(await ask(den.id,q),'Nemo, clean fish tank: last done 10 days ago by You, due every 7 days, so it’s 3 days late.',q)
 assert.equal(await ask(den.id,'When was the litter box last cleaned?'),'Luna, clean litter box: last done today by You, due every day. Next due 27 Dec.')
@@ -106,6 +106,9 @@ assert.equal(await ask(den.id,'Did Cooper get his walk?'),'No walk is planned to
 assert.equal(await ask(den.id,'Was Luna walked?'),'No walk is planned today for Luna.')
 assert.equal(await ask(den.id,'When is Cooper’s next vaccine?'),'Cooper, Rabies: given 10 Jun, next due 10 Jun 2027.'.replace(', next',". Next")+'\nOnly a vet can decide which vaccines Cooper needs.')
 assert.equal(await ask(den.id,'Did all the pets have their vaccines?'),'Cooper, Rabies: given 10 Jun. Next due 10 Jun 2027.\nNo vaccines are recorded for Nemo.\nThe vaccine history is not known for Luna.')
+now+=60000
+said=await ask(den.id,'did all the pets have their vaccines and is any medicine left?',{check:'vaccines'});assert.match(said,/Rabies: given 10 Jun[^]*No medicine is planned or recorded for any pet today/)
+said=await ask(den.id,'Was the tank cleaned and did everyone eat?');assert.match(said,/^Nemo, clean fish tank[^]*no meal record today for Cooper, Nemo and Luna/)
 for(const q of ['Which vaccine should I give Luna?','How much vaccine can I give Luna?'])assert.match(await ask(den.id,q,{check:'vaccines',answer:'Give one.'}),/Call a vet/,q)
 assert.match(await ask(den.id,'Did Cooper take his tablet?'),/^No medicine is planned for Cooper/)
 model=()=>({answer:'ok'});calls=[];await me({op:'ask',id:den.id,question:'hello'});const seen=JSON.parse(calls[0].input).animals

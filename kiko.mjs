@@ -363,12 +363,13 @@ function askedAbout(d,x,q,ids){
  return {list:list.filter(a=>!named.includes(a)),noun}
 }
 function careCheck(d,x,text,ids,zone,now){
- if(vaccineStatus(text)||x?.check==='vaccines'&&!asksDose(text))return checkVaccines(d,x,text,ids)
- if(cleanStatus(text)||x?.check==='cleaning')return checkCleaning(d,x,text,ids)
- if(asksDose(text)||otherDay.test(text))return ''
+ // One question can ask about several things. Each part gets its own answer.
+ const parts=[]
+ if((vaccineStatus(text)||vaccineWord.test(text)&&isAsk(text)||x?.check==='vaccines')&&!asksDose(text))parts.push(checkVaccines(d,x,text,ids))
+ if(cleanStatus(text)||x?.check==='cleaning')parts.push(checkCleaning(d,x,text,ids))
+ if(asksDose(text)||otherDay.test(text))return parts.join('\n')
  // "I fed Rio. Who still needs breakfast?" asks about everyone, so only the question counts.
  const q=text.split(/(?<=[.!?\n])/).filter(isAsk).join(' ')||text
- const parts=[]
  if(mealStatus(q)||x?.check==='meals')parts.push(checkMeals(d,x,q,ids,zone,now))
  if(walkStatus(q)||x?.check==='walks')parts.push(checkWalks(d,x,q,ids,zone,now))
  if(medStatus(q)||x?.check==='medicine')parts.push(checkMedicine(d,x,q,ids))
