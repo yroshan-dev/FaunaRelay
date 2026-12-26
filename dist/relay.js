@@ -39,11 +39,14 @@ const Relay=(()=>{
   const t=v.team
   return !t||i===t.me||t.owner&&!v.inactive[i]&&(!t.shared||v.demo&&!t.joined.includes(i))
  }
+ // The server sends how many seconds ago each person was here.
+ const heard=x=>Object.fromEntries(Object.entries(x||{}).map(([id,ago])=>[id,Date.now()-ago*1000]))
  function install(row,prior){
   const key=keyOf(row)
   const value=Records.view(row.data,row.zone,row.day,prior)
   const joined=(row.people||'').split(',').filter(Boolean)
   value.team={owner:row.owner,full:row.full,shared:joined.length>0,invited:row.invited,me:value.memberIds.indexOf(row.me),joined:joined.map(id=>value.memberIds.indexOf(id))}
+  value.seen=heard(row.seen)
   if(!speaksIn(value,value.speaker))value.speaker=value.team.me
   snapshots.set(key,row)
   db.list[key]=value
@@ -267,6 +270,7 @@ const Relay=(()=>{
   try{
    const news=await api({op:'sync',id:row.id,revision:row.revision,people:row.people})
    if(!news.same)quiet=0
+   else if(scope===key&&s&&news.seen){s.seen=heard(news.seen);paintSeen()}
    if(!news.same&&!pending&&scope===key&&snapshots.get(key)===row){waiting=news;if(free())apply()}
   }catch(e){
    if(!pending&&scope===key&&e.status===404)closed()

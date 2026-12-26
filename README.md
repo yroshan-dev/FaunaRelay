@@ -90,7 +90,16 @@ People who join by link or QR code start with **limited access**. They can view 
 
 What they write in Chat still reaches the records through Kiko. Finished care is logged. New animals and health details become drafts for the owner to approve. Medicine stays unconfirmed until the owner or someone with full access confirms it.
 
-The owner can choose **Give full access** or **Limit access** beside a person's name. Only the owner can invite, remove or reset. Access belongs to the person who joined, so someone who later joins under the same name starts with limited access. `tests/access.mjs` covers these rules.
+The **Household** or **Care team** page lists everyone with their access type and when they were last active. The owner taps **Access** beside a name to change the type:
+
+| Workspace | Invites and removes people | Full access | Limited access |
+|---|---|---|---|
+| Family | Owner | Family | Sitter or guest |
+| Shelter | Head | Employee | Trainer, Temporary |
+
+There are only two permission levels. The type is the readable name for one of them, and the Worker rejects a type that does not match its level. Access belongs to the person who joined, so someone who later joins under the same name starts with limited access. `tests/access.mjs` covers these rules.
+
+Last active times are kept in the `presence` table, are written at most once a minute per person while a shared workspace is open, and are sent only to people in that workspace. They are deleted with the workspace.
 
 ## Run locally
 

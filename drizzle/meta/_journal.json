@@ -15,6 +15,13 @@
       "when": 1798216887752,
       "tag": "0001_shared_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798279116359,
+      "tag": "0002_presence",
+      "breakpoints": true
     }
   ]
 }

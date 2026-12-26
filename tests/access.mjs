@@ -56,7 +56,7 @@ await no(v=>v.tasks.push({pet:0,owner:0,label:'Play',time:'20:00',done:false,sou
 await no(v=>{v.tasks.find(t=>t.label==='Dinner').time='20:00'},'move a task')
 await no(v=>{v.tasks.find(t=>t.label==='Dinner').cancelled=true},'cancel a task')
 await no(done('Apoquel medicine (tablet)',{evidence:'Pill box checked'}),'mark medicine as given')
-await no(v=>{v.fullAccess[v.members.indexOf('Ravi')]=true},'give themselves full access')
+await no(v=>{v.kinds[v.members.indexOf('Ravi')]='family'},'give themselves full access')
 await no(v=>{v.members[0]='Boss'},'rename the owner')
 await no(v=>v.messages.push({by:'Someone · Imported',text:'Old chat',time:'10:00'}),'import a chat')
 r=await see(ravi);await ravi(raw(r,'caregivers',{...r.data.caregivers.find(c=>c.id===r.me),createdAt:undefined,updatedAt:undefined,full:true}),0).then(x=>assert.notEqual(typeof x,'object'))
@@ -94,10 +94,10 @@ o=await owner(change(k.row,v=>{const x=v.med.at(-1),n=v.messages.push({by:'You',
 model=()=>({answer:'',request:'add_animal',new_animals:[{name:'Mira',species:'Cat'}]})
 const words=await ravi({op:'ask',id,question:'add my cat Mira'});assert(!words.drafts,'no form for limited access')
 // 6. Full access opens all of it, and can be taken back.
-const seat=(await see(ravi)).me,grant=async v1=>owner(change(await see(owner),v=>{v.fullAccess[v.memberIds.indexOf(seat)]=v1}))
+const seat=(await see(ravi)).me,grant=async v1=>owner(change(await see(owner),v=>{v.kinds[v.memberIds.indexOf(seat)]=v1?'family':'guest'}))
 await grant(true);r=await see(ravi);assert(r.full&&!r.owner)
 r=await ravi(change(r,v=>{v.pets[0].notes='Hides under the bed'}));r=await ravi(change(r,v=>v.routines.push(card('meal','Lunch','13:00'))))
-await ravi(change(r,v=>{v.fullAccess[v.members.indexOf('Meera')]=true}),403);await ravi({op:'invite',id},403)
+await ravi(change(r,v=>{v.kinds[v.members.indexOf('Meera')]='family'}),403);await ravi({op:'invite',id},403)
 await grant(false);r=await see(ravi);assert(!r.full);await ravi(change(r,v=>{v.pets[0].notes='x'}),403)
 // 7. Access is tied to the person, not the name. A new person under the same name starts limited.
 await grant(true);await owner({op:'remove',id,caregiver:seat});await ravi({op:'read',id},404)

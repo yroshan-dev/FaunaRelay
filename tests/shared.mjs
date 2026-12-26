@@ -46,7 +46,7 @@ await james({op:'join',token,caregiver:byName('Sarah').id},409)
 let mine=await james({op:'join',token,caregiver:byName('James').id})
 assert(!mine.owner&&mine.me===byName('James').id&&!mine.undo)
 // James gets full access here. tests/access.mjs covers people who do not have it.
-assert(!mine.full);own=await read(sarah,own);own=await sarah(change(own,v=>{v.fullAccess[v.memberIds.indexOf(mine.me)]=true}));assert((await read(james,own)).full)
+assert(!mine.full);own=await read(sarah,own);own=await sarah(change(own,v=>{v.kinds[v.memberIds.indexOf(mine.me)]='employee'}));assert((await read(james,own)).full)
 await mia({op:'join',token,caregiver:byName('James').id},409)
 await mia({op:'join',token,name:'Sarah Mitchell'},409)
 await mia({op:'join',token,name:'Kiko'},400)
@@ -60,7 +60,7 @@ assert.notEqual(jamesOwn.id,own.id);assert.equal((await james({op:'load'})).list
 // Light checks: tiny when nothing changed, no database writes.
 own=await read(sarah,own)
 const writes=()=>DB.sql.prepare('SELECT total_changes() n').get().n,before=writes()
-assert.deepEqual(await sarah({op:'sync',id:own.id,revision:own.revision,people:own.people}),{same:true})
+const calm=await sarah({op:'sync',id:own.id,revision:own.revision,people:own.people});assert.equal(calm.same,true);assert(!('data' in calm))
 assert.equal(writes(),before)
 await stranger({op:'sync',id:own.id,revision:1,people:''},404)
 // Messages reach everyone. Authors cannot be faked.

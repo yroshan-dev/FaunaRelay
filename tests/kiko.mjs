@@ -47,7 +47,7 @@ assert.equal((await sarah({op:'load'})).ai,true);await james({op:'load'})
 const id=(await sarah({op:'create',slot:'shelter',zone:'Asia/Kolkata'})).id
 const {token}=await sarah({op:'invite',id})
 const seat=await james({op:'join',token,name:'Roshan'})
-await sarah(change(await sarah({op:'read',id}),v=>{v.fullAccess[v.memberIds.indexOf(seat.me)]=true}))
+await sarah(change(await sarah({op:'read',id}),v=>{v.kinds[v.memberIds.indexOf(seat.me)]='employee'}))
 // 1. A finished meal is logged, once, as the person who said it.
 let r=await tell(sarah,id,'I fed Bella breakfast',c=>({done:[{animal:c.animal('Bella'),task:c.task('Bella'),what:'Breakfast'}]}))
 assert(taskOf(r.row,'Bella')[0].done);assert.equal(taskOf(r.row,'Bella')[0].source,r.message)

@@ -197,4 +197,18 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .qr svg{display:block;width:100%;border-radius:18px;border:1px solid var(--line);background:#fff}
 .qr figcaption{font-size:14px;color:var(--sub);margin-top:8px;overflow-wrap:anywhere}
 .pdfBtn{margin:6px 0 16px}
-.accessBtn{margin:6px 0;min-height:44px}
+.limitedBadge{background:#ffe8c7;color:#793e12}
+.memberRow{align-items:flex-start;flex-wrap:wrap}
+.memberRow .pill{flex:none}
+.memberRow .grow{min-width:0;flex:1 1 170px}
+.memberRow .grow b{display:block;overflow-wrap:anywhere}
+.memberRow .badge{margin:4px 0}
+.memberActions{display:flex;gap:6px;flex-wrap:wrap}
+.you{font-size:12px;font-weight:600;color:var(--sub);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-left:4px}
+.seen{display:flex;align-items:center;gap:7px}
+.seen::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--sub);flex:none}
+.seen.on{color:var(--ink);font-weight:600}
+.seen.on::before{background:#2f9e5b;border-color:#2f9e5b}
+.membersLink{padding:6px 8px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.entry.chosen{border:2px solid var(--deep);background:var(--tint)}
+@media(max-width:650px){.memberActions{width:100%;padding-left:46px}}

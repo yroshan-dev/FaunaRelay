@@ -22,6 +22,11 @@ export const members=sqliteTable('members',{
   visitor:text().notNull().references(()=>visitors.id,{onDelete:'cascade'}),
   caregiver:text().notNull(),joined:integer().notNull()
 },t=>[primaryKey({columns:[t.workspace,t.visitor]}),uniqueIndex('one_seat').on(t.workspace,t.caregiver),index('member_visitor').on(t.visitor)])
+// When each person in a shared workspace last had it open. Written at most once a minute.
+export const presence=sqliteTable('presence',{
+  workspace:text().notNull().references(()=>workspaces.id,{onDelete:'cascade'}),
+  caregiver:text().notNull(),seen:integer().notNull()
+},t=>[primaryKey({columns:[t.workspace,t.caregiver]})])
 // Only a hash of the invite token is stored. One live link per workspace.
 export const invites=sqliteTable('invites',{
   token:text().primaryKey(),

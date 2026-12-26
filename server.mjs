@@ -138,7 +138,11 @@ function view(row,now){
  data.tasks=data.tasks.filter(x=>x.day===day)
  const who=actor(row,data)
  return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:mayUndo(data,who)&&row.undo||'',
-  owner:who.owner,me:who.me,full:who.full,people:row.people||'',invited:!!row.invited}
+  owner:who.owner,me:who.me,full:who.full,people:row.people||'',invited:!!row.invited,seen:ages(row,Date.parse(now))}
+}
+// Seconds since each person last had the workspace open, so clocks need not agree.
+function ages(row,now){
+ return Object.fromEntries((row.seen||'').split(',').filter(Boolean).map(x=>x.split(':')).map(([id,at])=>[id,Math.max(0,Math.round((now-at)/1000))]))
 }
 // The creator always holds the first caregiver. Everyone else holds the
 // caregiver stored with their membership. The browser never chooses this.
@@ -164,9 +168,10 @@ function newDay(d,day,zone,now){
  d.editor=null
  return refreshAlerts(d,now)
 }
-function setCaregiver(r,old){
- fields(r,'id name role duty inactive full')
- check(r.full===undefined||r.full===true)
+function setCaregiver(r,old,d){
+ fields(r,'id name role duty inactive full kind')
+ check(r.kind===undefined||!!d&&Records.accessKinds(!!d.info.centre).includes(r.kind))
+ check(r.full===(Records.fullKind(r.kind)?true:undefined))
  text(r.name,120);text(r.role,120,true);text(r.duty,1500,true)
  check(flag(r.inactive)&&!old?.inactive&&!/^kiko$/i.test(r.name.trim())&&!r.name.includes(' · '))
 }
@@ -404,7 +409,7 @@ function keepSeats(before,next,row){
  }
  next=JSON.parse(body)
  next.caregivers.push(...missing)
- for(const id of seats)if(lookup(before.caregivers,id)?.full&&lookup(next.caregivers,id))lookup(next.caregivers,id).full=true
+ for(const id of seats){const was=lookup(before.caregivers,id),is=lookup(next.caregivers,id);if(was&&is)for(const k of ['kind','full'])if(was[k])is[k]=was[k]}
  return next
 }
 const encoder=new TextEncoder()
@@ -448,7 +453,8 @@ async function payload(request){
 // creator's session is still live.
 const extras=`(SELECT label FROM undo_history WHERE workspace=w.id ORDER BY revision DESC LIMIT 1) AS undo,
  (SELECT group_concat(caregiver) FROM (SELECT caregiver FROM members JOIN visitors v ON v.id=members.visitor AND v.expires>?1 WHERE workspace=w.id ORDER BY joined,caregiver)) AS people,
- (SELECT count(*) FROM invites WHERE workspace=w.id) AS invited`
+ (SELECT count(*) FROM invites WHERE workspace=w.id) AS invited,
+ (SELECT group_concat(caregiver||':'||seen) FROM presence WHERE workspace=w.id) AS seen`
 const query=`SELECT w.*,m.caregiver AS claim,${extras} FROM workspaces w
  JOIN visitors o ON o.id=w.visitor AND o.expires>?1
  LEFT JOIN members m ON m.workspace=w.id AND m.visitor=?2
@@ -511,6 +517,16 @@ async function api(request,db,now,env){
   if(saved.meta.changes===1)return {...row,revision:row.revision+1,body}
   return {...row,...await db.prepare('SELECT revision,body FROM workspaces WHERE id=?').bind(row.id).first()}
  }
+ // Notes that this person has a shared workspace open, at most once a minute.
+ async function touch(row){
+  if(!row.people&&!row.claim)return
+  const me=row.claim||JSON.parse(row.body).caregivers[0].id,rest=(row.seen||'').split(',').filter(x=>x&&!x.startsWith(me+':'))
+  const last=(row.seen||'').split(',').find(x=>x.startsWith(me+':'))
+  if(last&&now-last.split(':')[1]<60000)return
+  // A status that cannot be saved must never stop the real request.
+  try{await db.prepare('INSERT INTO presence(workspace,caregiver,seen) SELECT id,?,? FROM workspaces WHERE id=? ON CONFLICT(workspace,caregiver) DO UPDATE SET seen=excluded.seen').bind(me,now,row.id).run()}catch{return}
+  row.seen=[...rest,me+':'+now].join(',')
+ }
  if(b.op==='load'||b.op==='end'){
   fields(b,'op')
   if(b.op==='end'){
@@ -554,10 +570,10 @@ async function api(request,db,now,env){
     c=lookup(d.caregivers,b.caregiver)
     check(c&&!c.inactive&&!taken.includes(c.id),409)
     // Access given to someone who had this name before does not carry over.
-    delete c.full
+    delete c.full;delete c.kind
    }else{
     text(b.name,60)
-    c={id:uuid(),name:b.name.trim(),role:d.info.centre?'Caregiver':'Family member',duty:'',inactive:false}
+    c={id:uuid(),name:b.name.trim(),role:'',duty:'',inactive:false}
     setCaregiver(c)
     check(!d.caregivers.some(x=>!x.inactive&&x.name.trim().toLowerCase()===c.name.toLowerCase()),409)
     stamp('caregivers',c,target.zone,d.day,iso);d.caregivers.push(c)
@@ -572,7 +588,7 @@ async function api(request,db,now,env){
     db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM invites WHERE token=? AND workspace=workspaces.id)').bind(body,target.id,target.revision,token),
     db.prepare('INSERT INTO members(workspace,visitor,caregiver,joined) SELECT id,?,?,? FROM workspaces WHERE id=? AND revision=? AND body=?').bind(visitor,c.id,now,target.id,target.revision+1,body)
    ])
-   if(saved[0].meta.changes===1)return send(view(await find(target.id),iso))
+   if(saved[0].meta.changes===1){const fresh=await find(target.id);await touch(fresh);return send(view(fresh,iso))}
   }
   check(false,409)
  }
@@ -580,9 +596,10 @@ async function api(request,db,now,env){
  let row=await find(b.id)
  check(row,404)
  row=await today(row)
+ await touch(row)
  if(live){
   fields(b,'op id revision people')
-  return send(b.revision===row.revision&&b.people===(row.people||'')?{same:true}:view(row,iso))
+  return send(b.revision===row.revision&&b.people===(row.people||'')?{same:true,seen:ages(row,now)}:view(row,iso))
  }
  if(b.op==='read'){fields(b,'op id');return send(view(row,iso))}
  // Saves one server-made change on the latest version, with undo.
@@ -675,7 +692,7 @@ async function api(request,db,now,env){
  }
  if(b.op==='leave'){
   fields(b,'op id');check(row.claim,403)
-  await db.prepare('DELETE FROM members WHERE workspace=? AND visitor=?').bind(row.id,visitor).run()
+  await db.batch([db.prepare('DELETE FROM members WHERE workspace=? AND visitor=?').bind(row.id,visitor),db.prepare('DELETE FROM presence WHERE workspace=? AND caregiver=?').bind(row.id,row.claim)])
   return send({deleted:true})
  }
  const makeToken=async nonce=>(await digest('invite:'+row.id+':'+nonce+':'+secret)).slice(0,32)
@@ -693,6 +710,7 @@ async function api(request,db,now,env){
   if(b.op==='remove'){
    check(validId(b.caregiver))
    work.push(db.prepare('DELETE FROM members WHERE workspace=? AND caregiver=?').bind(row.id,b.caregiver))
+   work.push(db.prepare('DELETE FROM presence WHERE workspace=? AND caregiver=?').bind(row.id,b.caregiver))
   }
   await db.batch(work)
   return send({row:view(await find(row.id),iso)})
@@ -743,11 +761,11 @@ async function api(request,db,now,env){
 async function health(url,env){
  const out={ok:false,scheme:url.protocol,setup:env.SELF_SETUP==='1',ai:!!env.GEMINI_API_KEY,backup:!!env.AI,tables:0}
  try{
-  const count=async()=>(await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('visitors','workspaces','undo_history','request_limits','members','invites')").first()).n
+  const count=async()=>(await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('visitors','workspaces','undo_history','request_limits','members','invites','presence')").first()).n
   out.tables=await count()
-  if(out.setup&&out.tables<6){await env.DB.batch(setup.map(q=>env.DB.prepare(q)));out.tables=await count()}
+  if(out.setup&&out.tables<7){await env.DB.batch(setup.map(q=>env.DB.prepare(q)));out.tables=await count()}
   await env.DB.prepare(query).bind(Date.now(),'health').all()
-  out.ok=out.tables===6
+  out.ok=out.tables===7
  }catch(e){out.error=String(e?.message||e).slice(0,200)}
  return new Response(JSON.stringify(out),{status:out.ok?200:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})
 }

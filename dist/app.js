@@ -209,7 +209,7 @@ function describeChange(old){
  let t=s.tasks.find((a,i)=>JSON.stringify(a)!==JSON.stringify(old.tasks[i]))
  if(t)return t.label+' for '+s.pets[t.pet].name
  if(old.messages.length!==s.messages.length)return 'chat update'
- if(JSON.stringify(old.fullAccess)!==JSON.stringify(s.fullAccess))return 'access change'
+ if(JSON.stringify(old.kinds)!==JSON.stringify(s.kinds))return 'access change'
  return 'caregiver update'
 }
 function update(fn){
@@ -574,22 +574,55 @@ function reportDose(i){
  box('Did you give this medicine?','<p>'+esc(bossName())+' confirms medicine. Send this to the chat so they can check it.</p><div class="bubble mine"><div>'+esc(doseWords(i))+'</div></div>'+btn('Not yet','closeBox()')+btn('Send to chat','sendDose('+i+')','primary'))
 }
 function sendDose(i){sendNote(doseWords(i));toast('Sent. '+bossName()+' can confirm it.',5000)}
-function accessRow(i){
- if(!s.team?.joined.includes(i))return ''
- const full=!!s.fullAccess?.[i]
- return '<small class=seat>'+(full?'Full access':'Limited access')+'</small>'+(s.team.owner?btn(full?'Limit access':'Give full access','accessBox('+i+')','soft accessBtn',(full?'Limit access for ':'Give full access to ')+esc(s.members[i])):'')
+// The name says who someone is. Behind it there are only two levels: full and limited.
+const accessTypes={
+ owner:['Owner','Everything, and the only one who can invite or remove people.'],head:['Head','Everything, and the only one who can invite or remove people.'],
+ family:['Family','Adds and edits pets, cards, records and tasks, and confirms medicine.'],guest:['Sitter or guest','Views everything, chats, and logs meals, walks and cleaning.'],
+ employee:['Employee','Adds and edits animals, cards, records and tasks, and confirms medicine.'],trainer:['Trainer','Views everything, chats, and logs meals, walks and cleaning.'],temporary:['Temporary','For volunteers and short stays. Views everything, chats and logs care.']}
+const joinedHere=i=>!!s.team?.shared&&(i===0||s.team.joined.includes(i))
+function accessOf(i){return i===0?s.centre?'head':'owner':s.kinds?.[i]||Records.accessKinds(s.centre).at(-1)}
+function accessChip(i){
+ if(s.sitter||!joinedHere(i))return ''
+ const k=accessOf(i),full=!i||Records.fullKind(k)
+ return '<span class="badge '+(full?'':'limitedBadge')+'">'+accessTypes[k][0]+(i?full?' · Full access':' · Limited access':'')+'</span>'
+}
+// Shown as words as well as a dot, so it never depends on colour.
+function statusOf(i){
+ if(s.sitter||!s.team)return ''
+ if(!joinedHere(i))return s.demo&&!s.team.shared||i===0?'':'Not joined yet'
+ if(i===s.team.me)return 'Active now'
+ const at=s.seen?.[s.memberIds[i]],age=at?Math.max(0,Date.now()-at)/1000:Infinity
+ if(age<120)return 'Active now'
+ if(age===Infinity)return 'Not active yet'
+ if(age<3600)return 'Active '+Math.round(age/60)+' min ago'
+ const when=Records.local(s.zone,at),day=when.slice(0,10)
+ return 'Last active '+(day===localDay()?pretty(when.slice(11,16)):day===localDay(-1)?'yesterday, '+pretty(when.slice(11,16)):healthDate(day))
+}
+const activeCount=()=>s.members.filter((_,i)=>!s.inactive[i]&&statusOf(i)==='Active now').length
+const statusHtml=i=>{const t=statusOf(i);return t?'<small class="seen'+(t==='Active now'?' on':'')+'" data-seen='+i+'>'+esc(t)+'</small>':''}
+const sharedWords=()=>(s.team.joined.length+1)+' joined · '+activeCount()+' active now'
+function paintSeen(){
+ for(const el of document.querySelectorAll('#app [data-seen]')){const t=statusOf(+el.dataset.seen);if(el.textContent!==t){el.textContent=t;el.classList.toggle('on',t==='Active now')}}
+ for(const el of document.querySelectorAll('#app [data-shared]')){const t=sharedWords();if(el.textContent!==t)el.textContent=t}
 }
 function accessBox(i){
- const full=!!s.fullAccess?.[i],name=esc(s.members[i])
- box(full?'Limit '+name+'’s access?':'Give '+name+' full access?','<p>'+(full?'They can still view everything, chat, and log meals, walks and cleaning. Kiko drafts anything else for you to approve.':'They can add and edit pets, care cards, medical records and tasks, and confirm medicine. Only you can invite or remove people.')+'</p>'+btn('Cancel','closeBox()')+btn(full?'Limit access':'Give full access','setAccess('+i+','+!full+')','primary'))
+ const now=accessOf(i),name=esc(s.members[i])
+ box('Access for '+name,'<p>Choose what '+name+' can do. You can change it at any time.</p>'+Records.accessKinds(s.centre).map(k=>'<button type=button class="entry'+(k===now?' chosen':'')+'" '+(k===now?'aria-pressed=true ':'')+'onclick="setAccess('+i+",'"+k+'\')"><b>'+accessTypes[k][0]+(k===now?' · Now':'')+'</b><span class="badge '+(Records.fullKind(k)?'':'limitedBadge')+'">'+(Records.fullKind(k)?'Full access':'Limited access')+'</span><small>'+accessTypes[k][1]+'</small></button>').join('')+btn('Remove from this workspace','dropBox('+i+')','plain full'))
 }
-function setAccess(i,full){const name=s.members[i];update(()=>{(s.fullAccess??=[])[i]=full});toast(full?name+' has full access':name+' has limited access')}
+function setAccess(i,k){
+ const name=s.members[i]
+ if(accessOf(i)===k&&s.kinds?.[i])return closeBox()
+ update(()=>{(s.kinds??=[])[i]=k});toast(name+' · '+accessTypes[k][0]+(Records.fullKind(k)?' · Full access':' · Limited access'))
+}
 function canInvite(){return !!s.team?.owner&&!s.sitter}
-function sharedNote(){return s.team?.shared?'<p class=sharing><span class="badge shared">Shared</span> <small>'+(s.team.joined.length+1)+' people connected to this workspace</small></p>':''}
-function seat(i){return !s.team?.shared?'':i===s.team.me?'<small class=seat>You'+(s.team.owner?' · Owner':'')+'</small>':s.team.joined.includes(i)?'<small class=seat>Joined</small>':!s.team.owner&&i===0?'<small class=seat>Owner</small>':''}
+function sharedNote(link=false){
+ if(!s.team?.shared)return ''
+ const words='<span data-shared>'+sharedWords()+'</span>'
+ return '<p class=sharing><span class="badge shared">Shared</span> '+(link?btn(words,'nav(4)','plain membersLink','See who is here'):'<small>'+words+'</small>')+'</p>'
+}
 function inviteBox(){remote.share(link=>{
  const joined=s.team.joined.filter(i=>i>=0)
- box('Invite your '+(s.centre?'team':'family'),`<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Only you can give full access. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link','copyInvite()','primary full')}${navigator.share?btn('Share','shareInvite()','soft full'):''}<h3>Joined</h3>${joined.map(i=>'<div class=item><b class=grow>'+esc(s.members[i])+'</b>'+btn('Remove access','dropBox('+i+')','plain')+'</div>').join('')||'<p>Nobody has joined yet.</p>'}${btn('Turn off link',"Relay.manage('uninvite',{},()=>toast('Invite link turned off.'))",'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`)
+ box('Invite your '+(s.centre?'team':'family'),`<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre?'Team':'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link','copyInvite()','primary full')}${navigator.share?btn('Share','shareInvite()','soft full'):''}<h3>Joined</h3>${joined.map(i=>'<div class=item><b class=grow>'+esc(s.members[i])+'</b>'+btn('Remove access','dropBox('+i+')','plain')+'</div>').join('')||'<p>Nobody has joined yet.</p>'}${btn('Turn off link',"Relay.manage('uninvite',{},()=>toast('Invite link turned off.'))",'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`)
 })}
 async function copyInvite(){
  const el=$('inviteLink')
@@ -614,7 +647,7 @@ function joinAs(form){
  remote.join({name})
 }
 function leaveInvite(){history.replaceState(state(),'',location.pathname);go('modes')}
-function members(){return `<div class=spread><h1>${s.centre?'Care team':'Household'}</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${s.sitter||guestHere()?'':btn('+ Caregiver','member()','primary')}${guestHere()?btn('Leave workspace','leaveBox()'):''}</div></div>${sharedNote()}<div class=columns><section>${s.members.map((n,i)=>s.inactive[i]?'':`<div class=item><span class=pill>${esc(n[0])}</span><div class=grow><b>${esc(n)}</b>${seat(i)}${accessRow(i)}<small>${esc([s.roles[i],s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter(t=>t.owner===i&&!t.done).length} open task${activeTasks().filter(t=>t.owner===i&&!t.done).length===1?'':'s'}</small></div>${(s.team?.shared&&i===chatRole?'':btn('Message',`mention(${i})`))+(!s.sitter&&!guestHere()?btn('Edit',`member(${i})`,'plain'):'')}</div>`).join('')}</section><section><h2>${s.centre?'Shift handover':'Sitter brief'}</h2><p>Check what’s done and what the next caregiver needs to know.</p>${btn('Prepare brief','brief()','soft')}</section></div>`}
+function members(){return `<div class=spread><h1>${s.centre?'Care team':'Household'}</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${s.sitter||guestHere()?'':btn('+ Caregiver','member()','primary')}${guestHere()?btn('Leave workspace','leaveBox()'):''}</div></div>${sharedNote()}<div class=columns><section>${s.members.map((n,i)=>[joinedHere(i)||!s.team?.shared?0:1,s.inactive[i]?'':`<div class="item memberRow"><span class=pill>${esc(n[0])}</span><div class=grow><b>${esc(n)}${s.team?.shared&&i===s.team.me?' <span class=you>You</span>':''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i)&&/^(owner|shift lead)$/i.test(s.roles[i])&&!i&&!s.centre?'':s.roles[i],s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter(t=>t.owner===i&&!t.done).length} open task${activeTasks().filter(t=>t.owner===i&&!t.done).length===1?'':'s'}</small></div><div class=memberActions>${(s.team?.shared&&i===s.team.me?'':btn('Message',`mention(${i})`))+(!s.sitter&&s.team?.owner&&s.team.joined.includes(i)?btn('Access',`accessBox(${i})`,'soft','Change access for '+esc(n)):'')+(!s.sitter&&!guestHere()?btn('Edit',`member(${i})`,'plain'):'')}</div></div>`]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')}</section><section><h2>${s.centre?'Shift handover':'Sitter brief'}</h2><p>Check what’s done and what the next caregiver needs to know.</p>${btn('Prepare brief','brief()','soft')}</section></div>`}
 function member(i=-1){
  form(i<0?'Add caregiver':'Edit caregiver',field('Full name','name',s.members[i])+field('Role or relationship','role',s.roles[i])+field('Responsibilities','duty',s.responsibilities[i],false)+'<small>'+(s.team?.joined.includes(i)?'This person joined by invite. Removing them also ends their access.':canInvite()?'This adds a name only. Use Invite to share the workspace.':'No invitation will be sent.')+'</small>'+(i>0?btn('Remove caregiver','removeMember('+i+')','plain'):''),d=>{
  update(()=>{
@@ -746,7 +779,7 @@ function verified(i,given,distinction=''){
  update(()=>r.pet=+d.pet);verified(i,given)
  },'Link animal and review')
  if(given&&!distinction&&checkRepeat(locked,i,null,reason=>verified(i,true,reason)))return
- let solo=!Records.reviewers(s.members.map((_,j)=>({id:j,inactive:s.inactive[j],full:s.fullAccess?.[j]})),s.team?.joined||[],!!s.demo).some(c=>c.id!==r.author),author=original.by.replace(/ · Imported$/,'').toLowerCase()
+ let solo=!Records.reviewers(s.members.map((_,j)=>({id:j,inactive:s.inactive[j],full:Records.fullKind(s.kinds?.[j])})),s.team?.joined||[],!!s.demo).some(c=>c.id!==r.author),author=original.by.replace(/ · Imported$/,'').toLowerCase()
  let allowed=s.members.map((name,j)=>({name,j})).filter(a=>!s.inactive[a.j]&&speaks(a.j)&&(solo||a.name.toLowerCase()!==author&&a.j!==r.author))
  let reviewer=allowed.find(a=>a.j===chatRole)
  if(!allowed.length)return toast('Another caregiver must verify this record.',6000)
@@ -783,7 +816,7 @@ function careChat(i){nav(3);filter='pet:'+i;render()}
 function chat(){
  let id=filter?.startsWith('pet:')?+filter.slice(4):-1,p=s.pets[id]
  let messages=p?ordered(true).filter(m=>mentions(m.text,p.name)||s.tasks.some(t=>t.pet===id&&s.messages[t.source]===m)||s.med.some(r=>r.pet===id&&s.messages[r.id]===m)):ordered(true)
- return `<div class=spread><h1>${s.centre?'Team':'Family'} chat</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${limited()?'':btn('Paste chat','pasteChat()')}</div></div>${sharedNote()}<div class=columns><section>${p?'<h3>'+esc(p.name)+'</h3>'+btn('All messages','nav(3)','soft'):''}<div id=feed class=feed>${messages.map(chatBubble).join('')||(remote?.ai()&&!s.pets.length?'<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>':'<p>Write your first update.</p>')}${remote?.reading()?'<div class="bubble fromKiko thinking"><small>Kiko</small><div>Kiko is reading…</div></div>':''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre?'team':'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai()?' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.':''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo&&!guestLimited()&&(!s.triedMed||!s.centre&&!s.sitter&&!s.triedMeal)?'Try a scenario':'Care records'}</h2>${s.demo&&!guestLimited()&&currentPets().length&&!s.triedMed?btn('Check medication','tryMed()','soft full'):''}${s.demo&&!limited()&&!s.centre&&!s.triedMeal?btn('Another breakfast?','duplicate()','soft full'):''}${btn(handover(),'brief()','full')+btn('View source','sources()','full')+(prev?btn('Undo last change','undo()','full'):'')}<p class=foot>Log completed care in the planner.</p></section></div></div>`}
+ return `<div class=spread><h1>${s.centre?'Team':'Family'} chat</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${limited()?'':btn('Paste chat','pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p?'<h3>'+esc(p.name)+'</h3>'+btn('All messages','nav(3)','soft'):''}<div id=feed class=feed>${messages.map(chatBubble).join('')||(remote?.ai()&&!s.pets.length?'<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>':'<p>Write your first update.</p>')}${remote?.reading()?'<div class="bubble fromKiko thinking"><small>Kiko</small><div>Kiko is reading…</div></div>':''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre?'team':'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai()?' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.':''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo&&!guestLimited()&&(!s.triedMed||!s.centre&&!s.sitter&&!s.triedMeal)?'Try a scenario':'Care records'}</h2>${s.demo&&!guestLimited()&&currentPets().length&&!s.triedMed?btn('Check medication','tryMed()','soft full'):''}${s.demo&&!limited()&&!s.centre&&!s.triedMeal?btn('Another breakfast?','duplicate()','soft full'):''}${btn(handover(),'brief()','full')+btn('View source','sources()','full')+(prev?btn('Undo last change','undo()','full'):'')}<p class=foot>Log completed care in the planner.</p></section></div></div>`}
 function duplicate(){if(s.triedMeal)return;let t=s.tasks.find(a=>isToday(a)&&meal(a)==='breakfast');if(!t||t.cancelled||s.pets[t.pet].archived)return toast('This breakfast is no longer active.');repeat({...t,time:clock()},t,-1,true);if(!remote){s.triedMeal=true;save();render()}}
 function tryMed(){if(s.triedMed)return;sendNote('I think '+(currentPets().find(p=>p.name==='Bella')||currentPets()[0]).name+' had the tablet.',-1,true);if(!remote){s.triedMed=true;save();render()}}
 function mentions(text,name){
