@@ -267,6 +267,14 @@ function careCheck(d,x,text,ids,zone,now){
  if(medStatus(q)||x?.check==='medicine')parts.push(checkMedicine(d,x,q,ids))
  return parts.join('\n')
 }
+// A reminder about something unsent belongs only under a question it could change.
+function bearsOn(told,q,x){
+ const med=medication(told)||drug.test(told),asksMed=medStatus(q)||x?.check==='medicine',asksMeal=mealStatus(q)||x?.check==='meals'
+ if(!asksMed&&!asksMeal)return true
+ if(med&&asksMed)return true
+ const a=mealIn(told),b=mealIn(q)||mealIn(clip(x?.pending_what,80))
+ return !!asksMeal&&(!!a||/\b(fed|feed|ate|eaten|meal|food)\b/i.test(told))&&(!a||!b||a===b)
+}
 const yesNo=q=>!/\b(who|any\w*)\b/i.test(asWho(q))&&/\b(did|has|have|is|are|was|were)\b/i.test(q)
 const asksMissing=q=>/\b(still|left|needs?|waiting|pending|missed|due|not)\b|n['’]t\b/i.test(q)
 const when=m=>hour(m?.time)?' at '+spoken(m.time):''

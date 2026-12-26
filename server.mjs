@@ -508,7 +508,7 @@ async function api(request,db,now,env){
    }
    const status=checked||pendingList(d,said)
    // Something they told Kiko here but never sent is not in the records yet.
-   const unsent=status?(b.before||[]).filter(x=>x.unsent&&!d.messages.some(m=>m.day===d.day&&m.text===x.question)).slice(-2):[]
+   const unsent=status?(b.before||[]).filter(x=>x.unsent&&bearsOn(x.question,b.question,said)&&!d.messages.some(m=>m.day===d.day&&m.text===x.question)).slice(-2):[]
    const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under that message.'),checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
    return send(full?{answer:full,...(act?.chat?{chat:true}:{}),...(act?.post?{post:act.post}:{}),...(act?.drafts?.length?{drafts:act.drafts}:{})}:{busy:true})
   }

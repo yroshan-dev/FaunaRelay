@@ -189,6 +189,10 @@ now+=60000
 const told=[{question:'I fed Bruno',answer:'Tap Send to Chat.',unsent:true}]
 said=await ask(q1,{},told);assert.match(said,/You told me “I fed Bruno”, but it isn’t saved yet\. Tap “Send to Chat” under that message\.$/)
 den=await fam(change(den,v=>v.messages.push({by:'You',text:'I fed Bruno',time:hm(localNow())})));assert(!/You told me/.test(await ask(q1,{},told)))
+const dinner=[{question:'I gave Bruno his dinner',answer:'Tap Send to Chat.',unsent:true}],tablet=[{question:'Luna had her tablet',answer:'Tap Send to Chat.',unsent:true}]
+assert(!/You told me/.test(await ask(q1,{},dinner)));assert(/You told me/.test(await ask('Did everyone have dinner?',{},dinner)));assert(!/You told me/.test(await ask('Did everyone take their medicine?',{},dinner)))
+assert(/You told me/.test(await ask('Did everyone take their medicine?',{},tablet)));assert(!/You told me/.test(await ask(q1,{},tablet)))
+now+=60000
 await fam({op:'ask',id:den.id,question:'Hi',before:[{...told[0],unsent:'yes'}]},400)
 // Medicine: brand names count, unplanned is never "does not need it", nothing is assumed given.
 said=await ask('Did all the pets take their medicine?',{check:'medicine',medicine_tasks:['T3','T99',{}]});assert.equal(said,'Not yet. Luna’s Thyronorm is still waiting, assigned to You for 9:00 AM.\nNo medicine is planned for Cooper and Bruno today.')
