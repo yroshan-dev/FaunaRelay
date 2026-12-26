@@ -20,6 +20,7 @@ const context = vm.createContext({
         },
       },
     },
+    querySelector: () => null,
     getElementById: (k) => nodes[k],
   },
   history: { replaceState() {}, pushState() {} },

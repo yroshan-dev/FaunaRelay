@@ -651,7 +651,10 @@ const Relay = (() => {
           clearLink()
           return run(
             () => api({ op: 'read', id: data.id }),
-            (row) => arrive(row)
+            (row) => {
+              arrive(row)
+              toast('You are already in this workspace.')
+            }
           )
         }
         invite = { token, ...data }

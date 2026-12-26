@@ -220,7 +220,7 @@ const photos = {
 }
 const uploads = new Map()
 function media(p) {
-  return uploads.get(p?.photo) || (p?.sample ? p.sample + '.png' : '')
+  return uploads.get(p?.photo) || (p?.sample && !p.nophoto ? p.sample + '.png' : '')
 }
 function picture(p, w) {
   let url = media(p)
@@ -513,9 +513,17 @@ function screens() {
 
   return workspace()
 }
+const drafts = new Map()
+let noteScope = ''
 function render() {
   if (remote?.defer(render)) return
+  // A message that is typed but not sent stays when you visit another screen.
+  const typed = noteScope && document.querySelector('#app input[name=note]')
+  if (typed) drafts.set(noteScope, typed.value)
   $('app').innerHTML = screens()
+  const next = page === 'space' && document.querySelector('#app input[name=note]')
+  noteScope = next ? scope : ''
+  if (noteScope) next.value = drafts.get(scope) || ''
   let f = $('feed')
   if (f) f.scrollTop = f.scrollHeight
 }
@@ -902,7 +910,8 @@ function addPet(i = -1, mode = 'manual', draft = '') {
         a.notes = d.notes
         a.color = d.color
         a.photo = draftPhoto || (!f.noPhoto ? p.photo : '')
-        a.sample = !f.noPhoto && p.i === v ? p.sample : ''
+        a.sample = p.i === v ? p.sample : ''
+        a.nophoto = f.noPhoto || p.nophoto || undefined
         a.tint = p.tint
         a.health = [...(p.health || []), ...found, ...care.vaccines]
         a.docs = [...(p.docs || []), ...f.pdfs]
@@ -1010,7 +1019,7 @@ function addHealth(i, draft = '') {
     'Add medical record',
     '<p>' +
       esc(p.name) +
-      ' · Use fictional records for this demo.</p>' +
+      ' · Use fictional details.</p>' +
       select('Record type', 'category', healthTypes) +
       field('Date recorded', 'recorded', localDay(), true, 'date') +
       field('Record title', 'entry') +
@@ -1243,7 +1252,7 @@ function profile(i) {
   let p = s.pets[i]
   box(
     esc(p.name),
-    `<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p) + (p.color ? ' / ' + p.color : ''))}</p>${p.sample && !uploads.has(p.photo) ? '<a class=record target=_blank rel=noopener href="' + photos[p.sample] + '">Photo on Unsplash</a>' : ''}${typeof Sheet === 'undefined' ? '' : btn(pdfIcon + 'Download care card · PDF', 'downloadCards([' + i + '],this)', 'soft pdfBtn', 'Download care card as a PDF')}</div><div class=eyebrow>FR-${String(i + 1).padStart(4, '0')}</div>${s.centre ? `<p>${esc(stayLine(p))}</p>` : ''}${p.tag ? `<p><b>Tag · ${esc(p.tag)}</b></p>` : ''}${profileAllergies(p)}${kikoAsks(i)}${careCards(i)}<p>${p.fields ? p.fields.map((x) => esc(x) + ' · No entry yet').join('<br>') : esc(p.notes || 'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${concernWarnings(i)}${repeatWarnings(i)}${documents(i)}<h3>Today’s tasks</h3>${tasks(i)}<div class=tools>${p.stays?.length ? `<small>Earlier stays · ${esc(p.stays.map((x) => healthDate(x.arrived) + ' to ' + healthDate(x.left) + ', ' + x.outcome).join('; '))}</small>` : ''}${p.archived ? (limited() ? '' : btn(p.left ? 'Bring back' : 'Restore profile', p.left ? `bringBack(${i})` : `archivePet(${i})`)) : (!limited() ? btn('Add task', `newTask(${i})`, 'primary') + btn('Edit profile', `addPet(${i})`) : '') + btn('Care chat', `careChat(${i})`, limited() ? 'primary' : '') + (!limited() ? (s.centre ? btn('Leaving the shelter', `leaveShelter(${i})`, 'plain') : btn('Archive', `archivePet(${i})`, 'plain')) : '')}</div>`
+    `<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p) + (p.color ? ' / ' + p.color : ''))}</p>${p.sample && !p.nophoto && !uploads.has(p.photo) ? '<a class=record target=_blank rel=noopener href="' + photos[p.sample] + '">Photo on Unsplash</a>' : ''}${typeof Sheet === 'undefined' ? '' : btn(pdfIcon + 'Download care card · PDF', 'downloadCards([' + i + '],this)', 'soft pdfBtn', 'Download care card as a PDF')}</div><div class=eyebrow>FR-${String(i + 1).padStart(4, '0')}</div>${s.centre ? `<p>${esc(stayLine(p))}</p>` : ''}${p.tag ? `<p><b>Tag · ${esc(p.tag)}</b></p>` : ''}${profileAllergies(p)}${kikoAsks(i)}${careCards(i)}<p>${p.fields ? p.fields.map((x) => esc(x) + ' · No entry yet').join('<br>') : esc(p.notes || 'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${concernWarnings(i)}${repeatWarnings(i)}${documents(i)}<h3>Today’s tasks</h3>${tasks(i)}<div class=tools>${p.stays?.length ? `<small>Earlier stays · ${esc(p.stays.map((x) => healthDate(x.arrived) + ' to ' + healthDate(x.left) + ', ' + x.outcome).join('; '))}</small>` : ''}${p.archived ? (limited() ? '' : btn(p.left ? 'Bring back' : 'Restore profile', p.left ? `bringBack(${i})` : `archivePet(${i})`)) : (!limited() ? btn('Add task', `newTask(${i})`, 'primary') + btn('Edit profile', `addPet(${i})`) : '') + btn('Care chat', `careChat(${i})`, limited() ? 'primary' : '') + (!limited() ? (s.centre ? btn('Leaving the shelter', `leaveShelter(${i})`, 'plain') : btn('Archive', `archivePet(${i})`, 'plain')) : '')}</div>`
   )
 }
 function planner() {
@@ -1280,7 +1289,7 @@ function tasks(view) {
     list
       .map(
         (t) =>
-          `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? s.messages[t.source]?.by : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain') : '')}</div>`
+          `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? s.messages[t.source]?.by : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain', 'Edit ' + esc(t.label) + ' for ' + esc(s.pets[t.pet].name)) : '')}</div>`
       )
       .join('') || '<p>No tasks here yet.</p>'
   )
@@ -1533,7 +1542,7 @@ function ordered(all = false) {
 function mention(i) {
   nav(3)
   let el = document.querySelector('input[name=note]')
-  el.value = '@' + s.members[i] + ' '
+  el.value = ('@' + s.members[i] + ' ' + el.value).slice(0, 500)
   el.focus()
 }
 function switchRole(i) {
@@ -1904,11 +1913,19 @@ function joinedList() {
       .join('') || '<p>Nobody has joined yet.</p>'
   )
 }
-function inviteBox() {
+// After "Turn off link", only a person can make a new one. Opening this window does not.
+let linkOff = ''
+function inviteBox(create = false) {
+  if (linkOff && linkOff === scope && !create)
+    return box(
+      'Invite your ' + (s.centre ? 'team' : 'family'),
+      `<p>The invite link is off. People who already joined keep their access.</p>${btn('Create new link', 'inviteBox(true)', 'primary full')}<h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>`
+    )
   remote.share((link) => {
+    linkOff = ''
     box(
       'Invite your ' + (s.centre ? 'team' : 'family'),
-      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}<h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>${btn('Turn off link', "Relay.manage('uninvite',{},()=>toast('Invite link turned off.'))", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
+      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}<h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>${btn('Turn off link', "Relay.manage('uninvite',{},()=>{linkOff=scope;toast('Invite link turned off.')})", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
     )
   })
 }
@@ -2021,7 +2038,7 @@ function members() {
       joinedHere(i) || !s.team?.shared ? 0 : 1,
       s.inactive[i]
         ? ''
-        : `<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared && i === s.team.me ? ' <span class=you>You</span>' : ''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i) && /^(owner|shift lead)$/i.test(s.roles[i]) && !i && !s.centre ? '' : s.roles[i], s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter((t) => t.owner === i && !t.done).length} open task${activeTasks().filter((t) => t.owner === i && !t.done).length === 1 ? '' : 's'}</small></div><div class=memberActions>${(s.team?.shared && i === s.team.me ? '' : btn('Message', `mention(${i})`)) + (!s.sitter && s.team?.owner && s.team.joined.includes(i) ? btn('Access', `accessBox(${i})`, 'soft', 'Change access for ' + esc(n)) : '') + (!s.sitter && !guestHere() ? btn('Edit', `member(${i})`, 'plain') : '')}</div></div>`,
+        : `<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared && i === s.team.me ? ' <span class=you>You</span>' : ''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i) && /^(owner|shift lead)$/i.test(s.roles[i]) && !i && !s.centre ? '' : s.roles[i], s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter((t) => t.owner === i && !t.done).length} open task${activeTasks().filter((t) => t.owner === i && !t.done).length === 1 ? '' : 's'}</small></div><div class=memberActions>${(s.team?.shared && i === s.team.me ? '' : btn('Message', `mention(${i})`)) + (!s.sitter && s.team?.owner && s.team.joined.includes(i) ? btn('Access', `accessBox(${i})`, 'soft', 'Change access for ' + esc(n)) : '') + (!s.sitter && !guestHere() ? btn('Edit', `member(${i})`, 'plain', 'Edit ' + esc(n)) : '')}</div></div>`,
     ])
     .sort((a, b) => a[0] - b[0])
     .map((x) => x[1])
@@ -2668,6 +2685,7 @@ function nextNote() {
         back = [note, ...outbox].map((x) => x.text).join(' ')
       outbox = []
       if (box && scope === key) box.value = (back + ' ' + box.value).trim().slice(0, 500)
+      else drafts.set(key, (back + ' ' + (drafts.get(key) || '')).trim().slice(0, 500))
     }
   )
 }
@@ -2730,6 +2748,10 @@ function mask() {
       .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, '[email hidden]')
       .replace(/\+?\d[\d ().-]{6,}\d/g, '[number hidden]')
   const pasted = $('paste').value.trim()
+  if (!pasted) {
+    $('masked').textContent = 'Paste some messages first.'
+    return $('paste').focus()
+  }
   $('paste').oninput = () => {
     $('masked').textContent = $('addNote').innerHTML = ''
   }

@@ -12,6 +12,7 @@ const document = {
         },
       },
     },
+    querySelector: () => null,
     getElementById: (k) => (k === 'modal' ? modal : k === 'app' ? app : k === 'toast' ? {} : null),
   },
   history = { replaceState() {}, pushState() {} },

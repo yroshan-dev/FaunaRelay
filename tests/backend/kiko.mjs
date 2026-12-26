@@ -1082,6 +1082,83 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   assert.match(r.said.text, /^Still waiting \(\d+\):/)
   assert(!/tasks still waiting/.test(r.said.text))
 }
+// 17. Earlier messages are never acted on again, and a named person or day is respected.
+{
+  const ann = visitor()
+  await ann({ op: 'load' })
+  const home = (await ann({ op: 'create', slot: 'family1', zone: 'Asia/Kolkata' })).id,
+    say = (text, reply) => tell(ann, home, text, reply)
+  const nameOf = (row, id) => row.data.caregivers.find((c) => c.id === id).name
+  await say('Max ate chocolate', () => ({}))
+  r = await say('Remind James to brush Bella at 6pm', (c) => ({
+    plan: [{ animal: c.animal('Bella'), what: 'Brush', time: '18:00', caregiver: '' }],
+    concerns: [{ animal: c.animal('Bella'), what: 'Ate chocolate', urgent: true }],
+  }))
+  assert.equal(r.said.text, 'Planned: Brush for Bella at 6:00 PM, James Miller.')
+  assert(!(r.row.data.concerns || []).length, 'an older danger is not moved to another animal')
+  assert.equal(nameOf(r.row, r.row.data.tasks.at(-1).owner), 'James Miller')
+  // A meal, an alert and an answer from earlier are not repeated.
+  await say('Oliver is limping', (c) => ({
+    concerns: [{ animal: c.animal('Oliver'), what: 'Limping', urgent: false }],
+  }))
+  await say('I fed Bella', () => ({}))
+  r = await say('How much paracetamol can I give my cat?', (c) => ({
+    done: [{ animal: c.animal('Bella'), task: '', what: 'Breakfast' }],
+    concerns: [{ animal: c.animal('Oliver'), what: 'Limping', urgent: false }],
+    answer: 'I cannot advise on medicine. Please call a vet before giving anything.',
+  }))
+  assert.equal(r.said.text, 'I cannot advise on medicine. Please call a vet before giving anything.')
+  // The same sign reported again, in other words or in another language, still counts.
+  r = await say('Bella is limping as well', (c) => ({
+    concerns: [{ animal: c.animal('Bella'), what: 'Limping', urgent: false }],
+  }))
+  assert.match(r.said.text, /^⚠ Alert raised for Bella: Limping\./)
+  r = await say('Luna langda rahi hai', (c) => ({
+    concerns: [{ animal: c.animal('Luna'), what: 'Limping', urgent: false }],
+  }))
+  assert.match(r.said.text, /^⚠ Alert raised for Luna: Limping\./)
+  // Asking for the list plans nothing.
+  let count = r.row.data.tasks.length
+  r = await say('What is left today?', (c) => ({
+    lists_pending: true,
+    plan: [{ animal: c.animal('Oliver'), what: 'Ear drops', time: '12:00', caregiver: '' }],
+  }))
+  assert.match(r.said.text, /^Still waiting/)
+  // Another day never lands on today.
+  r = await say(
+    'Tomorrow morning remind Olivia to weigh Luna at 8am, and yesterday I already cleaned the litter box.',
+    (c) => ({
+      plan: [{ animal: c.animal('Luna'), what: 'Weigh', time: '08:00', caregiver: '' }],
+      done: [{ animal: c.animal('Bella'), task: '', what: 'Clean litter box' }],
+    })
+  )
+  assert.equal(
+    r.said.text,
+    'That was before today, so clean litter box for Bella is not logged today.\n' +
+      'I can only plan one-time care for today, so weigh for Luna is not planned. Please add it on that day.'
+  )
+  assert.equal(r.row.data.tasks.length, count)
+  assert(!r.row.data.tasks.some((t) => t.label === 'Clean litter box' && t.done))
+  // A plainly stated meal is logged even if the model reports only the medicine.
+  r = await say('Fed Bella and Oliver lunch and did not give Luna her medicine', (c) => ({
+    medicine: [{ animal: c.animal('Luna') }],
+  }))
+  assert.match(r.said.text, /^✓ Lunch logged for Bella and Oliver\./)
+  count = r.row.data.tasks.filter((t) => t.done).length
+  for (const text of [
+    'If I fed Luna lunch she would be sick',
+    'James fed Luna lunch maybe',
+    'I gave Luna medicine with lunch',
+    'Fed Luna lunch yesterday',
+    'Fed Luna lunch?',
+  ]) {
+    r = await say(text, () => ({}))
+    assert.equal(r.row.data.tasks.filter((t) => t.done).length, count, text)
+  }
+  // Uncertain medicine in Hindi waits for a person.
+  r = await say('शायद ओलिवर को दवा दे दी थी, पक्का नहीं पता', () => ({}))
+  assert.match(r.said.text, /^Medicine is not confirmed yet\./)
+}
 // 15. No key: the app keeps working. Daily limit: a clear stop.
 const plain = visitor({})
 assert.equal((await plain({ op: 'load' })).ai, false)

@@ -210,7 +210,11 @@ function handoverNote(d, who, id, zone, now) {
     [
       (last ? 'Done since ' + spoken(last.time) : 'Done') +
         (work.done.length ? ' (' + work.done.length + ')' : ''),
-      ...(work.done.length ? doneLines(work.done) : ['• No care logged']),
+      ...(work.done.length
+        ? doneLines(work.done)
+        : work.also.length
+          ? []
+          : ['• No care logged by ' + person.name]),
       ...work.also.map((x) => '• ' + x),
     ],
     check.length ? ['Needs checking', ...check] : [],

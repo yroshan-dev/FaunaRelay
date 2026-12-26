@@ -1,6 +1,6 @@
 // Kiko's language model step. The model only suggests. Everything it returns is
 // checked against the saved records before a single change is made.
-import { listOf, medication } from '../helpers.js'
+import { clip, foreignMedicine, listOf, meal, medication } from '../helpers.js'
 import { places, spokenOf } from './answers.js'
 import { chatSchema } from './prompts.js'
 import { drug, petName } from './requests.js'
@@ -114,7 +114,10 @@ function onlyNewest(d, plan, ids, text) {
     !(text.match(/[^.!?\n]+[.!?]?/g) || []).some(
       (x) =>
         !/\?$/.test(x) &&
-        (medication(x) || drug.test(x) || /\b(gave|given|took|taken|missed|skipped|forgot)\b/i.test(x))
+        (medication(x) ||
+          foreignMedicine(x) ||
+          drug.test(x) ||
+          /\b(gave|given|took|taken|missed|skipped|forgot)\b/i.test(x))
     )
   )
     out.medicine = []
@@ -176,4 +179,50 @@ async function backup(env, system, input, schema) {
 }
 const think = async (env, ...ask) => (await gemini(env, ...ask)) ?? (await backup(env, ...ask))
 
-export { onlyNewest, think }
+// A model can also act again on an earlier message about the same animal. Something that only
+// the earlier messages mention is dropped. Other languages are left alone, since the words
+// there cannot be compared.
+const english =
+  /\b(?:i|he|she|her|his|my|and|the|was|were|has|had|have|did|with|for|how|what|who|when|which|remind|please|ate|fed|gave)\b/i
+const eating =
+  /\b(?:fe+d|feed\w*|ate|eat\w*|meals?|food|kibble|breakfast|lunch|dinner|supper|bowls?|treats?|khaa?na|khila\w*|nashta|comida)\b/i
+const asking =
+  /\?|\b(?:what|who|whose|when|which|where|how|did|does|is|are|has|have|tell|show|list|check|anyone|anything)\b/i
+const planning = /\b(?:remind\w*|plan\w*|schedul\w*|please|set|book|add|need\w*|ask|tell|assign)\b/i
+const stems = (x) =>
+  spokenOf(x)
+    .split(' ')
+    .filter((w) => w.length > 3)
+    .map((w) => w.slice(0, 4))
+function onlyNow(plan, text, earlier) {
+  if (/[^\p{Script=Latin}\P{L}]/u.test(text) || !english.test(text) || text.trim().split(/\s+/).length < 3)
+    return plan
+  const now = new Set(stems(text)),
+    old = new Set(stems(earlier)),
+    follows = /\b(?:too|also|as well|same|again|done|it|that|still|worse)\b/i.test(text)
+  const stale = (what) => {
+    const w = stems(clip(what, 100))
+    return !w.some((x) => now.has(x)) && w.some((x) => old.has(x))
+  }
+  const care = (x) => {
+    if (follows) return true
+    return meal(clip(x.what, 80)) ? eating.test(text) || !eating.test(earlier) : !stale(x.what)
+  }
+  const out = { ...plan }
+  out.done = listOf(plan.done).filter(care)
+  out.plan = listOf(plan.plan).filter(
+    (x) => care(x) && (clip(x.time, 9) || planning.test(text) || !/\b(?:fed|gave|ate|had)\b/i.test(text))
+  )
+  out.concerns = listOf(plan.concerns).filter((x) => follows || !stale(x.what))
+  if (!asking.test(text)) Object.assign(out, { check: 'none', lists_pending: false })
+  // "What is left today?" only asks. It never logs or plans anything.
+  const parts = text.match(/[^.!?\n]+[.!?]*/g) || []
+  if (
+    (plan.lists_pending === true || (plan.check && plan.check !== 'none')) &&
+    parts.every((x) => /\?/.test(x)) &&
+    !planning.test(text)
+  )
+    Object.assign(out, { done: [], plan: [] })
+  return out
+}
+export { onlyNewest, onlyNow, think }

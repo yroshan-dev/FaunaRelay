@@ -543,7 +543,8 @@ function petPreview() {
   let temp = {
     i: v === '' ? 9 : +v,
     photo: draftPhoto || (!f.noPhoto && f.original.photo),
-    sample: !f.noPhoto && f.original.sample,
+    sample: f.original.sample,
+    nophoto: f.noPhoto || f.original.nophoto,
   }
   $('preview').innerHTML = picture(temp, 108)
   $('carePreview').innerHTML = v === '' ? '' : careGuide({ i: +v, type: types[v] })

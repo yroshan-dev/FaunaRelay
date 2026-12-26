@@ -320,7 +320,7 @@ function addVaccine(i) {
     'Add vaccine',
     '<p>' +
       esc(p.name) +
-      ' · Use fictional records for this demo.</p>' +
+      ' · Use fictional details.</p>' +
       field('Vaccine type', 'entry') +
       field('Date given', 'recorded', localDay(), true, 'date') +
       field('Next date, from the vet’s record', 'follow', '', false, 'date') +

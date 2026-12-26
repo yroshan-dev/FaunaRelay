@@ -5,7 +5,7 @@ import { addHandover, asksWork, handoverNote } from './handover.js'
 import { DAY, KEEP, check, clip, fields, flag, listOf, lookup, text, uuid, validId } from './helpers.js'
 import { applyKiko, cleanIntake } from './kiko/actions.js'
 import { bearsOn, careCheck, doseFollowUp, isAsk, pendingList, safeAnswer } from './kiko/answers.js'
-import { onlyNewest, think } from './kiko/models.js'
+import { onlyNewest, onlyNow, think } from './kiko/models.js'
 import {
   appGuide,
   askRules,
@@ -425,6 +425,7 @@ async function api(request, db, now, env) {
     )
     if (!plan && !asksDose(message.text)) return send({ busy: true })
     if (plan?.backup) plan = onlyNewest(d, plan, ids, message.text)
+    if (plan) plan = onlyNow(plan, message.text, about.recent_messages.map((m) => m.text).join('\n'))
     const fresh = listOf(plan?.new_animals)
     if (fresh.length === 1 && !d.info.sitter)
       plan.readNew = await readAgain(env, draftFields(fresh[0], '', d.day, message.text), message.text, d.day)

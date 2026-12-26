@@ -4,6 +4,7 @@ import {
   clip,
   clock,
   date,
+  foreignMedicine,
   healthKinds,
   hour,
   listOf,
@@ -202,26 +203,112 @@ function stranger(d, text) {
   }
   return ''
 }
+// The model sometimes reports only the medicine in "Fed Bella lunch and did not give Luna her
+// medicine". A meal stated this plainly is always logged.
+function toldMeals(d, text) {
+  const out = [],
+    live = d.animals.filter((a) => !a.archived)
+  for (const s of text.match(/[^.!?;\n]+[.!?]*/g) || []) {
+    if (s.includes('?') || before.test(s) || later.test(s)) continue
+    for (const m of s.matchAll(
+      /(?:^|,|\band|\bthen)\s*(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:(?:just|already|also|then)\s+)*(?:fed|gave)\s+([^,]*(?:,[^,]*?)*?)\s+(?:(?:her|his|their|its|a|the)\s+)?(breakfast|lunch|dinner|supper)\b/gi
+    )) {
+      let rest = spokenOf(m[1])
+      const who = []
+      for (const a of [...live].sort((x, y) => y.name.length - x.name.length)) {
+        const name = spokenOf(a.name)
+        if (!rest.includes(name)) continue
+        rest = rest.replace(name, ' ')
+        who.push(a)
+      }
+      // Only names may stand there. Anything else is left to the model.
+      if (!who.length || /\S/.test(rest.replace(/\b(?:and|both)\b/g, ''))) continue
+      const what = /supper/i.test(m[2]) ? 'Dinner' : tidy(m[2].toLowerCase())
+      const at = (a) => spokenOf(m[1]).indexOf(spokenOf(a.name))
+      for (const a of who.sort((x, y) => at(x) - at(y))) out.push({ animalId: a.id, what })
+    }
+  }
+  return out
+}
+// The part of a message that is about one animal and one job.
+function partAbout(text, a, what) {
+  const words = spokenOf(what)
+    .split(' ')
+    .filter((w) => w.length > 2)
+    .map((w) => w.slice(0, 4))
+  let best = { part: '', whole: '', score: 0 }
+  for (const whole of text.split(/[.!?;\n।]+/))
+    for (const part of whole.split(/,|\s(?:and|then|but)\s/i)) {
+      const t = spokenOf(part),
+        score = 2 * words.some((w) => t.includes(' ' + w)) + t.includes(spokenOf(a.name))
+      if (score > best.score) best = { part, whole, score }
+    }
+  return best
+}
+const later =
+  /\b(?:tomorrow|day after|next (?:week|month|time)|(?:on|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day|in \d+ days|mañana)\b/i
+const before = /\b(?:yesterday|last (?:night|week|month)|\d+ days ago|the other day|ayer)\b/i
+// The app has no one-time tasks for another day, so such a plan must not land on today.
+function forLater(text, a, what) {
+  const { part, whole } = partAbout(text, a, what)
+  if (/\b(?:today|tonight|now)\b/i.test(part)) return false
+  return later.test(part) || later.test(whole.trim().split(/\s+/).slice(0, 4).join(' '))
+}
+// "Remind James to brush Bella" gives the task to James, even if the model leaves him out.
+function askedOf(d, text, a, what) {
+  const { part, whole } = partAbout(text, a, what)
+  for (const x of [part, whole]) {
+    const found = d.caregivers.filter(
+      (c) =>
+        !c.inactive &&
+        [c.name, c.name.split(' ')[0]].some((n) =>
+          new RegExp(
+            '\\b(?:remind|ask|tell|assign|have|get|let)\\s+(?:it\\s+)?(?:to\\s+)?' +
+              escaped(n) +
+              '(?![\\p{L}\\d])|(?:^|[^\\p{L}\\d])' +
+              escaped(n) +
+              '\\s+(?:will|should|can|must|needs? to|has to)\\b',
+            'iu'
+          ).test(x)
+        )
+    )
+    if (found.length === 1) return found[0]
+    if (found.length) return null
+  }
+  return null
+}
 const sick =
   /\b(?:limp\w*|vomit\w*|threw up|throwing up|bleed\w*|sneez\w*|cough\w*|swallowed|chocolate|seizure|collapsed?|not eating|swollen|injured|hurt|poison\w*)\b/i
 function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   const say = [],
     animalOf = (x) => {
-      const a = lookup(d.animals, ids.get(x?.animal))
+      const a = lookup(d.animals, x?.animalId || ids.get(x?.animal))
       return a && !a.archived ? a : null
     }
   const todays = () => d.tasks.filter((t) => t.day === d.day && !t.cancelled)
   const time = hour(message.time) || Records.local(zone, now).slice(11, 16)
   const finished = new Map(),
-    before = new Map(),
+    repeated = new Map(),
     skipped = new Set()
-  let medicine = false
+  let medicine = false,
+    anotherDay = false
   const undone = takeBack(d, message, now),
     unknown = stranger(d, message.text)
   if (undone) {
     say.push(...undone)
     plan = { ...plan, done: [], lists_pending: false, check: 'none', answer: '' }
+  } else if (!/\?\s*$/.test(clip(plan.answer, 600))) {
+    const has = listOf(plan.done).filter((x) => meal(jobOf(x.what)))
+    plan = {
+      ...plan,
+      done: [
+        ...listOf(plan.done),
+        ...toldMeals(d, message.text).filter((x) => !has.some((y) => animalOf(y)?.id === x.animalId)),
+      ],
+    }
   }
+  if (foreignMedicine(message.text) && !message.text.includes('?') && !listOf(plan.medicine).some(animalOf))
+    medicine = true
   const note = (map, key, name) => map.set(key, [...(map.get(key) || []), name])
   for (const x of listOf(plan.done).slice(0, 60)) {
     const a = animalOf(x),
@@ -234,6 +321,10 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     const unclear = whichOne(d, a, message.text)
     if (unclear) {
       skipped.add(unclear)
+      continue
+    }
+    if (before.test(partAbout(message.text, a, what).part)) {
+      say.push('That was before today, so ' + what.toLowerCase() + ' for ' + a.name + ' is not logged today.')
       continue
     }
     const mine = todays().filter((t) => t.animal === a.id),
@@ -282,7 +373,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     }
     if (t?.done) {
       const by = lookup(d.messages, t.source)
-      if (by?.id !== message.id) note(before, t.label + '|' + (by?.by || '') + '|' + (by?.time || ''), a.name)
+      if (by?.id !== message.id)
+        note(repeated, t.label + '|' + (by?.by || '') + '|' + (by?.time || ''), a.name)
       continue
     }
     if (!t) {
@@ -308,7 +400,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     note(finished, t.label, a.name)
   }
   for (const [label, who] of finished) say.push('✓ ' + label + ' logged for ' + names(who) + '.')
-  for (const [key, who] of before) {
+  for (const [key, who] of repeated) {
     const [label, by, at] = key.split('|')
     say.push(
       names(who) +
@@ -338,6 +430,17 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         skipped.add(unclear)
         continue
       }
+      if (forLater(message.text, a, what)) {
+        anotherDay = true
+        say.push(
+          'I can only plan one-time care for today, so ' +
+            what.toLowerCase() +
+            ' for ' +
+            a.name +
+            ' is not planned. Please add it on that day.'
+        )
+        continue
+      }
       if (!clock(x.time)) {
         skipped.add('What time should I plan ' + what.toLowerCase() + ' for ' + a.name + '?')
         continue
@@ -357,7 +460,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         say.push(a.name + ' already has ' + what.toLowerCase() + ' in today’s plan.')
         continue
       }
-      const chosen = lookup(d.caregivers, ids.get(x.caregiver))
+      const chosen = askedOf(d, message.text, a, what) || lookup(d.caregivers, ids.get(x.caregiver))
       const t = {
         id: uuid(),
         animal: a.id,
@@ -603,6 +706,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         !/\bI(?:['’]ve| have)?\s+(?:just\s+)?(?:noted|recorded|logged|saved|updated|marked|added|removed|changed|scheduled)\b/i.test(
           x
         ) &&
+        !(anotherDay && /\b(?:another day|one-time|tomorrow|care card|schedule|plan)\b/i.test(x)) &&
         !(waiting && !checked && /\b(?:still|waiting|pending|left|remaining)\b/i.test(x)) &&
         !(
           say.length &&

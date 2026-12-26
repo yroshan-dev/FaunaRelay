@@ -595,6 +595,12 @@ progress {
   aside {
     padding: 18px 9px;
   }
+  aside .brand {
+    font-size: 20px;
+  }
+  aside .brand .friend {
+    width: 44px;
+  }
   .columns {
     grid-template-columns: 1fr;
   }

@@ -20,6 +20,7 @@ const demos = vm.runInNewContext(
 const app = {}, modal = { close() {}, showModal() {} }
 const document = {
   body: { classList: { toggle() {}, contains() { return false } } },
+  querySelector: () => null,
   getElementById: (id) => (id === 'modal' ? modal : id === 'app' ? app : null),
 }
 const history = { replaceState() {}, pushState() {} }, window = { scrollTo() {} }, location = {}, localStorage = {}

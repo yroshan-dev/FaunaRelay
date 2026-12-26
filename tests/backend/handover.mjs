@@ -318,7 +318,7 @@ assert.match(
 )
 assert.match(
   (await emily({ op: 'finish', id, person: row.me, preview: true })).text,
-  /^Emily Stone handed over · .*\n\nDone\n• No care logged\n• Checked Cooper’s medicine: given/
+  /^Emily Stone handed over · .*\n\nDone\n• Checked Cooper’s medicine: given/
 )
 // 6. Undo takes the handover back.
 now += minute

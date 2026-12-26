@@ -12,6 +12,10 @@
 - Writing "I did not feed Luna" opens her meal again, if you were the one who logged it.
 - Kiko asks which animal is meant when nobody has that name, matches Hindi meal words to the planned meal, and never claims to have saved something it did not.
 - When every meal is done, Kiko warns about a repeat instead of adding a meal.
+- Kiko never acts on an earlier message again. "Remind James…" always goes to James, and care for tomorrow or yesterday is never added to today.
+- A meal is logged even when the same message also talks about medicine. Uncertain medicine in Hindi waits for a person.
+- Typed chat text stays when you visit another screen, and removing a photo keeps the sample documents.
+- After an invite link is turned off, a new one is made only when you ask for it.
 - The invite window shows people as soon as they join.
 - Remove photo works in the profile form.
 - The site cannot be shown inside another website.

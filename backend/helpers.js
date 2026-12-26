@@ -37,6 +37,8 @@ const medication = (x) =>
   /\b(?:meds?|medications?|medicines?|pills?|tablets?|doses?|vaccines?|injections?|insulin|capsules?|prescriptions?|inhaler|eye drops?|ear drops?|administered)\b/i.test(
     x
   )
+// Medicine words in Hindi and Spanish, so an uncertain dose is never passed over.
+const foreignMedicine = (x) => /दवा|गोली|\bdawaa?i?\b|\bgoli\b|\bmedicina\b|\bpastillas?\b/i.test(x)
 function meal(label) {
   if (medication(label)) return ''
   if (/^\s*(clean|wash|scrub|rinse|scoop)/i.test(label)) return ''
@@ -110,6 +112,7 @@ const names = (list) =>
   list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list.at(-1)
 
 export {
+  foreignMedicine,
   DAY,
   KEEP,
   check,
