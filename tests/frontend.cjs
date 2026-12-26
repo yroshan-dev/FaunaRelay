@@ -2,7 +2,7 @@ const path=require('node:path')
 const assert=require('assert'),fs=require('fs')
 let app={},modal={close(){},showModal(){}}
 const document={body:{classList:{toggle(){},contains(){return false}}},getElementById:k=>k==='modal'?modal:k==='app'?app:k==='toast'?{}:null},history={replaceState(){},pushState(){}},window={scrollTo(){}},location={},setTimeout=()=>{},setInterval=()=>{},addEventListener=()=>{},requestAnimationFrame=()=>{},sessionStorage={setItem(){}},localStorage={},Crew={art:(i)=>'<avatar>'+i+'</avatar>'}
-eval(['records','intake','experience','cards','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
+eval(['records','intake','experience','cards','table','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
 assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
 go('modes');assert.match(app.innerHTML,/Explore demo.*Start from scratch/s)
 enterMode('demo')
@@ -15,6 +15,29 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  for(const card of s.pets.map((_,i)=>sheetData(i))){
   assert(card.name&&card.facts.length&&card.guide.length===3&&card.care.length>=4,key)
   assert(!/undefined|NaN|object Object|Invalid/.test(JSON.stringify(card)),key+' '+card.name)
+ }
+ // The planner table has a row for every animal on each of the 7 days, with nothing broken.
+ nav(2);planView='table'
+ for(planDay=0;planDay<7;planDay++){
+  render();const rows=app.innerHTML.match(/<tr role=row class/g).length
+  assert.equal(rows,currentPets().length,key);assert(!/undefined|NaN|Invalid/.test(planTable()),key+' day '+planDay)
+ }
+ planDay=0;planView='list'
+ if(key==='family2'){
+  const words=(i,ahead,f)=>f(s.pets[i],i,ahead).map(x=>x.kind+':'+x.text.replaceAll('\u00a0',' '))
+  assert.deepEqual(words(0,0,mealSlots)[0],'done:✓ 7:15 AM')
+  assert.deepEqual(words(0,1,mealSlots),[':7:15 AM',':6:00 PM'])
+  assert.deepEqual([words(0,0,cleaningSlots),words(1,0,cleaningSlots),words(4,0,cleaningSlots)],[['due:Due today'],['due:Due today'],['late:4 days late']])
+  // Weekly cleaning that is due today comes back in 7 days. A daily job is expected every day.
+  assert.deepEqual([1,6].map(n=>words(0,n,cleaningSlots)[0]),['none:–','none:–']);assert.deepEqual([1,6].map(n=>words(1,n,cleaningSlots)[0]),['due:Expected','due:Expected'])
+  // Cleaned 3 days ago, every 7 days: expected in 4 days and on no other day this week.
+  assert.deepEqual([1,2,3,4,5,6].map(n=>words(2,n,cleaningSlots)[0]),['none:–','none:–','none:–','due:Expected','none:–','none:–'])
+  // Marking it as done changes the table at once.
+  const r=s.routines.find(r=>r.pet===4&&r.kind==='cleaning'),was=r.last;r.last=localDay();assert.deepEqual(words(4,0,cleaningSlots),['done:✓ Today']);r.last=was
+  assert.deepEqual([words(2,0,vaccineSlots),words(3,0,vaccineSlots)],[['none:Not known'],['none:Not added']])
+  // Medicine that nobody confirmed is never shown as done.
+  s.messages.push({by:s.members[1],text:'I gave Cooper his tablet.',time:'08:00'});s.med.push({id:s.messages.length-1,pet:0,author:1})
+  assert.deepEqual(words(0,0,medicineSlots),['check:Not confirmed']);s.med.pop();s.messages.pop()
  }
  brief()
  // Vaccine dates on the demo cards belong in the brief. Without any, the heading stays away.

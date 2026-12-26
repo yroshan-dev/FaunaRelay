@@ -66,7 +66,8 @@ await a({...last,changes:[],label:'late'},409)
 row=(await a(load)).list[0]
 assert.equal(row.day,'2027-01-01')
 // A demo starts the new day with its usual tasks, all pending, saved once.
-assert.equal(row.data.tasks.length,34);assert(row.data.tasks.every(t=>!t.done&&t.day===row.day))
+// 6 kennels and 8 litter boxes are due on that day too.
+assert.equal(row.data.tasks.length,48);assert(row.data.tasks.every(t=>!t.done&&t.day===row.day))
 assert.deepEqual((await a(load)).list[0].data.tasks.map(t=>t.id),row.data.tasks.map(t=>t.id))
 await a(command(row,'undo'),409)
 assert(!row.data.messages.some(m=>m.day===row.day))

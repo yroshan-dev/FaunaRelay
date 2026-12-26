@@ -199,6 +199,7 @@ function appGuide(d,who){
    'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".']),
   'Log finished care: say in Chat who was fed or cared for, or tap "Log" beside the task in Planner.',
   ...(sitter?[]:['Plan care: tap "+ New task" in Planner, or ask in Chat with a time. Those tasks are for today only. For care that repeats, use a care card. Tap "Edit" beside a task to change or cancel it.']),
+  'See everything at once: open Planner and tap "Table". It has a row for each '+pet+' with meals, medicine, cleaning and vaccines, for today and the next 6 days. Finished care shows there by itself. Tap a row for full details. Tap "List" to go back.',
   'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. '+(visiting?'The owner':boss)+' must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
   'Who is here: '+people+' shows everyone in a shared workspace, their access type, and whether they are active now or when they were last active.',
   'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',

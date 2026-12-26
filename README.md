@@ -101,6 +101,10 @@ There are only two permission levels. The type is the readable name for one of t
 
 Last active times are kept in the `presence` table, are written at most once a minute per person while a shared workspace is open, and are sent only to people in that workspace. They are deleted with the workspace.
 
+## Planner table
+
+**Planner** has two views. **List** is today's tasks. **Table** has one row for each animal with meals, medicine, cleaning and vaccines, for today and the next 6 days. It stores nothing: `dist/table.js` reads the same tasks and care cards as every other page, so logged care appears there at once and reaches everyone through the normal live updates. Animals that need attention come first. Later cleaning days are worked out from the last cleaning and are marked as expected.
+
 ## Handing over, and who did what
 
 **Shift handover** and **Sitter brief** show today's situation. Inside them, **Finish my shift**, **Finish my visit** or **Hand over** lets a person post what they did, what is still open and what needs checking. They see the note before it is posted. It covers everything logged under their name since their last handover that day. It records the time of the handover, not hours worked.

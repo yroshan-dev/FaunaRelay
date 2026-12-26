@@ -124,7 +124,7 @@ function settings(){
 }
 
 
-function tourKey(){return 'frTour3'}
+function tourKey(){return 'frTour4'}
 function remember(v){if(['done','skip'].includes(v)){db.toured=true;save()}if(v==='later'){(db.later??={})[tourKey()]=true;save()}try{localStorage.setItem(tourKey(),v)}catch{}}
 function offerTour(){
  if(db.toured)return
@@ -138,35 +138,39 @@ function offerTour(){
 function startTour(step=0){
  closeBox()
  let c=s.centre,d=s.demo,a=c?'animals':'pets'
- restore={tab,filter,scroll:scrollY,markup:$('app').firstElementChild}
+ restore={tab,filter,planView,planDay,scroll:scrollY,markup:$('app').firstElementChild}
  restore.markup.remove()
- tour={step,steps:[
+ const steps=[
  [0,'.stats','Home',d?(c?'See the population and open alerts.':'Check today’s tasks and alerts.'):'Your totals update as you add '+a+'.'],
  [1,'nav button:nth-child(2)',c?'Animals':'Pets',s.sitter?'Open Cooper’s profile.':limited()?'Open a profile to see its care card.':d?(c?'Filter by species and open a care record.':'Open a pet to see notes and routines.'):'Choose Add profile to register your first '+(c?'animal.':'pet.')],
- [2,'nav button:nth-child(3)','Planner',c?'Assign each task to a caregiver.':'Plan meals, walks and appointments.'],
- [3,'nav button:nth-child(4)',c?'Team chat':'Family chat',s.block===0?'Ask Sarah who still needs breakfast.':'Share updates and review alerts here.'],
- [4,'nav button:nth-child(5)',c?'Care team':'Household',s.sitter?'Review your responsibilities.':limited()?'See who is on the team.':c?'Add team members and check their tasks.':'Add family members and sitters.'],
+ [1,'.content h1','Care cards','Each profile keeps meals, medicine, vaccines and cleaning. Download the full card as a PDF.'],
  [1,'.content h1','Health records','Open a profile to see documents and medication reports.'],
- [0,'.briefBtn',c?'Shift handover':'Sitter brief','Copy a summary of completed care and open tasks.'],
- [0,'[aria-label="Ask Kiko"]','Ask Kiko','Ask what’s left today or type “Show me around” to replay.']
- ]}
+ [2,'nav button:nth-child(3)','Planner',c?'Assign each task to a caregiver.':'Plan meals, walks and appointments.'],
+ [2,'.planViews','Planner table','See meals, medicine, cleaning and vaccines for every '+(c?'animal':'pet')+', today and the next 6 days.','table'],
+ [3,'nav button:nth-child(4)',c?'Team chat':'Family chat',s.block===0?'Ask Sarah who still needs breakfast.':'Share updates and review alerts here. Kiko logs finished care for you.'],
+ ...(canInvite()?[[3,'[onclick="inviteBox()"]','Invite','Share a link or QR code. People join without an account and start with limited access.']]:[]),
+ [4,'nav button:nth-child(5)',c?'Care team':'Household',s.sitter?'Review your responsibilities.':limited()?'See who is on the team and who is active now.':c?'See who is active now and choose each person’s access.':'See who is active now and choose access for family and sitters.'],
+ [0,'.briefBtn',c?'Shift handover':'Sitter brief','Copy a summary, or tap “'+finishLabel()+'” to post what you did in the chat.'],
+ [0,'[aria-label="Ask Kiko"]','Ask Kiko','Ask what’s left, or what someone did today. Type “Show me around” to replay.']
+ ]
+ tour={step:Math.min(step,steps.length-1),steps}
  tourStep(0)
 }
 function tourStep(dir){
  tour.step+=dir
  if(tour.step>=tour.steps.length)return stopTour('done')
- let [n,selector,title,body]=tour.steps[tour.step]
- tab=n;filter='';render();remember(String(tour.step))
+ let [n,selector,title,body,view]=tour.steps[tour.step]
+ tab=n;filter='';planView=view||'list';planDay=0;render();remember(String(tour.step))
  let overlay=$('tour')
  $('app').inert=true
  overlay.hidden=false
- overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class="spread loginRow">${brand()}${btn('Skip',"stopTour('skip')",'plain')}</div><small>${tour.step+1} of 8</small><h2>${title}</h2><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===7?'Finish':'Next','tourStep(1)','primary')}</div></section>`
+ overlay.innerHTML=`<div id=focusRing></div><section id=guide role=dialog aria-modal=true aria-label="Kiko tour"><div class="spread loginRow">${brand()}${btn('Skip',"stopTour('skip')",'plain')}</div><small>${tour.step+1} of ${tour.steps.length}</small><h2>${title}</h2><p>${body}</p><div class=spread>${tour.step?btn('Back','tourStep(-1)'):'<span></span>'}${btn(tour.step===tour.steps.length-1?'Finish':'Next','tourStep(1)','primary')}</div></section>`
  window.scrollTo(0,0);placeTour();overlay.querySelector('.primary').focus({preventScroll:true})
  requestAnimationFrame(()=>Crew.greet(document.querySelector('#guide .friend')))
 }
 function placeTour(){
  if(!tour)return
- let target=document.querySelector(tour.steps[tour.step][1]),r=target.getBoundingClientRect(),ring=$('focusRing'),guide=$('guide')
+ let target=document.querySelector(tour.steps[tour.step][1])||document.querySelector('.content h1'),r=target.getBoundingClientRect(),ring=$('focusRing'),guide=$('guide')
  if(r.bottom>innerHeight){target.scrollIntoView({block:'center'});r=target.getBoundingClientRect()}
  Object.assign(ring.style,{left:r.x-3+'px',top:r.y-4+'px',width:r.width+6+'px',height:r.height+8+'px'})
  let w=guide.offsetWidth,h=guide.offsetHeight
@@ -178,7 +182,7 @@ function stopTour(result){
  if(!tour)return
  if(result)remember(result)
  $('tour').hidden=true;$('tour').innerHTML='';$('app').inert=false
- tab=restore.tab;filter=restore.filter;$('app').replaceChildren(restore.markup);window.scrollTo(0,restore.scroll)
+ tab=restore.tab;filter=restore.filter;planView=restore.planView;planDay=restore.planDay;$('app').replaceChildren(restore.markup);window.scrollTo(0,restore.scroll)
  tour=restore=null
  if(result==='done'){toast('Tour complete. Replay from Settings.'); requestAnimationFrame(()=>Crew.greet(document.querySelector('.top .friend')))}
 }

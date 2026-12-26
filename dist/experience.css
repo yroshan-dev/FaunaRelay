@@ -213,3 +213,41 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .entry.chosen{border:2px solid var(--deep);background:var(--tint)}
 @media(max-width:650px){.memberActions{width:100%;padding-left:46px}}
 .handoverNote{max-width:none;margin:12px 0}
+.hiddenText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.planViews{display:inline-grid;grid-template-columns:1fr 1fr;background:var(--tint);border-radius:16px;padding:4px;margin:4px 0 14px;min-width:min(260px,100%)}
+.planViews button{border:0;background:none;min-height:44px}
+.planViews button.active{background:var(--deep);color:#fff}
+.planDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.planDays button{flex-direction:column;gap:0;padding:7px 0;min-height:56px;font-size:12px;line-height:1.35}
+.planDays b{font-size:17px}
+.planDays button.active{background:var(--deep);color:#fff}
+.typeTools{margin-bottom:14px}
+.planTable h2{margin-bottom:4px}
+.planTable table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.planTable th{text-align:left;font-weight:650}
+.planTable thead th{font-size:13px;color:var(--sub);padding:8px;border-bottom:1px solid var(--line)}
+.planTable thead th:first-child{width:27%}
+.planTable tbody th,.planTable td{padding:10px 8px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.planTable tbody tr{cursor:pointer}
+.planTable tbody tr:hover{background:var(--tint)}
+.petLink{justify-content:flex-start;text-align:left;padding:0;min-height:44px;font-size:15px}
+.petLink:hover{background:none;transform:none}
+.petLink span{overflow-wrap:anywhere}.petLink small{font-size:13px;color:var(--rust);font-weight:500}
+.slot{display:block;line-height:1.35;padding:2px 0}
+.slot.none{color:var(--sub)}
+.slot.done{color:#25633f;font-weight:600}.dark .slot.done{color:#a9d88f}
+.slot.late,.slot.check,.slot.due{font-weight:650;border-radius:8px;padding:3px 6px;margin:2px 0 2px -6px;width:fit-content;max-width:calc(100% + 6px)}
+.slot.late,.slot.check{background:var(--warm);color:var(--rust)}
+.slot.due{background:var(--tint)}
+@media(max-width:760px){
+ .planViews{width:100%}
+ .planTable{padding:18px 14px}
+ .planTable table,.planTable tbody{display:block}
+ .planTable tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .planTable thead{display:block;position:sticky;top:0;z-index:1;background:var(--paper)}
+ .planTable thead th:first-child{display:none}
+ .planTable thead th{padding:8px 4px}
+ .planTable tbody th{grid-column:1/-1;border:0;padding:10px 4px 0}
+ .planTable td{padding:4px 4px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+ .slot.late,.slot.check,.slot.due{margin-left:-4px;padding:3px 4px}
+}

@@ -283,6 +283,8 @@ function seedShelter(){
  for(const t of s.tasks)if(t.label==='Breakfast')seedCard(t.pet,'meal','Breakfast',t.time,{owner:t.owner,detail:seedFood[s.pets[t.pet].i]})
  s.pets.forEach((p,i)=>p.skip=i===20?'vaccines':'vaccines cleaning')
  seedClean(20,'Clean rabbit enclosure',1,1,3)
+ // Kennels, litter boxes and cages were cleaned lately, so nothing here is due today.
+ s.pets.forEach((p,i)=>{if(i<20||i>25){p.skip='vaccines';seedClean(i,i<12?'Clean kennel':i<20?'Clean litter box':'Clean cage',i<12?3:i<20?2:7,i<12?1+i%2:i<20?1:1+i%5,3)}})
  // One cat arrived without a name, so it goes by its description.
  Object.assign(s.pets[18],{color:'White',breed:'',unnamed:true,name:'White female cat',tag:'Cage 4'})
 }

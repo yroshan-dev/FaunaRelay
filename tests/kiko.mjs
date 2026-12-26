@@ -114,7 +114,7 @@ model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'D
 model=()=>answer({lists_pending:true,pending_what:'dinner',pending_species:'',answer:''});assert.equal((await sarah({op:'ask',id,question:'Dinner?'})).answer,'No dinner is planned today.')
 now+=60000
 // Kiko's directions name only controls that exist, and fit the person asking.
-const screens=['app','experience','intake','cards'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
+const screens=['app','experience','intake','cards','table'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
 const guideFor=async(who,wid)=>{calls=[];model=()=>answer({answer:'Ok.'});await who({op:'ask',id:wid,question:'How do I add another pet?'});return calls[0].body.systemInstruction.parts[0].text.split('APP GUIDE for this person')[1]}
 const labels=x=>[...new Set([...x.split('How to use the guide')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]))]
 const sitterId=(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id

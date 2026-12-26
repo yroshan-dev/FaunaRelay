@@ -388,7 +388,7 @@ function openGuide(i,preview=false){
 }
 
 function profile(i){if(remote?.defer(()=>profile(i)))return;let p=s.pets[i];box(esc(p.name),`<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p)+(p.color?' / '+p.color:''))}</p>${p.sample&&!uploads.has(p.photo)?'<a class=record target=_blank rel=noopener href="'+photos[p.sample]+'">Photo on Unsplash</a>':''}${typeof Sheet==='undefined'?'':btn(pdfIcon+'Download care card · PDF','downloadCards(['+i+'],this)','soft pdfBtn','Download care card as a PDF')}</div><div class=eyebrow>FR-${String(i+1).padStart(4,'0')}</div>${s.centre?`<p>${esc(stayLine(p))}</p>`:''}${p.tag?`<p><b>Tag · ${esc(p.tag)}</b></p>`:''}${profileAllergies(p)}${kikoAsks(i)}${careCards(i)}<p>${p.fields?p.fields.map(x=>esc(x)+' · No entry yet').join('<br>'):esc(p.notes||'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${concernWarnings(i)}${repeatWarnings(i)}${documents(i)}<h3>Today’s tasks</h3>${tasks(i)}<div class=tools>${p.stays?.length?`<small>Earlier stays · ${esc(p.stays.map(x=>healthDate(x.arrived)+' to '+healthDate(x.left)+', '+x.outcome).join('; '))}</small>`:''}${p.archived?limited()?'':btn(p.left?'Bring back':'Restore profile',p.left?`bringBack(${i})`:`archivePet(${i})`):(!limited()?btn('Add task',`newTask(${i})`,'primary')+btn('Edit profile',`addPet(${i})`):'')+btn('Care chat',`careChat(${i})`,limited()?'primary':'')+(!limited()?s.centre?btn('Leaving the shelter',`leaveShelter(${i})`,'plain'):btn('Archive',`archivePet(${i})`,'plain'):'')}</div>`)}
-function planner(){return `<div class=spread><h1>Care planner</h1>${limited()?'':btn('+ New task','newTask()','primary')}</div><div class=tools>${['All','Pending','Done','Mine'].map(n=>btn(n,`filter='${n}';render()`,(filter||'All')===n?'active':'')).join('')}</div><section><h2>${filter&&filter!=='All'?filter:'Today'} · ${filtered().length} task${filtered().length===1?'':'s'}</h2>${tasks()}</section>`}
+function planner(){return `<div class=spread><h1>Care planner</h1>${limited()?'':btn('+ New task','newTask()','primary')}</div>${planSwitch()}${planView==='table'?planTable():`<div class=tools>${['All','Pending','Done','Mine'].map(n=>btn(n,`filter='${n}';render()`,(filter||'All')===n?'active':'')).join('')}</div><section><h2>${filter&&filter!=='All'?filter:'Today'} · ${filtered().length} task${filtered().length===1?'':'s'}</h2>${tasks()}</section>`}`}
 function filtered(view){return s.tasks.map((t,i)=>({...t,i})).filter(t=>typeof view==='number'?isToday(t)&&t.pet===view:visibleTask(t)&&(view==='home'||!filter||filter==='All'||(filter==='Mine'?t.owner===chatRole:t.done===(filter==='Done')))).sort((a,b)=>a.done-b.done||minutes(taskTime(a))-minutes(taskTime(b)))}
 function taskTime(t){return t.done?s.messages[t.source]?.time:t.time}
 function pretty(v){
@@ -961,6 +961,8 @@ render()
 if(remote){
  remote.init()
  setInterval(remote.tick,3000)
+ // A waiting task becomes late as time passes, even when nobody saves anything.
+ setInterval(()=>{if(page==='space'&&s&&tab===2&&planView==='table'&&!$('modal').open&&!tour)refresh()},60000)
  addEventListener('hashchange',()=>{if(remote.joinToken()){closeBox();page='join';render();remote.peek()}})
  addEventListener('focus',()=>{remote.active();remote.tick()})
  for(const type of ['pointerdown','keydown'])addEventListener(type,remote.active,{passive:true})
