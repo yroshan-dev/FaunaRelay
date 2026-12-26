@@ -73,6 +73,7 @@ assert.equal(await ask(priya,'What did I do today?'),all)
 assert.match(await ask(emily,'What did Ravi do today?'),/^Ravi · Today\n• Morning walk: Cooper · 9:10 AM$/)
 for(const q of ['What did the sitter do today?','What did the pet sitters do?']){const a=await ask(emily,q);assert(a.startsWith(all)&&a.includes('Ravi · Today'),q)}
 assert.match(await ask(emily,'Who did what today?'),/Priya · Today[\s\S]*Ravi · Today/)
+assert.equal(await ask(emily,'What did Priya and Emily do today?'),all+'\n\nEmily Stone has no care logged today.')
 assert.equal(await ask(emily,'What did Ravi do yesterday?'),'Ravi has no care logged yesterday.')
 assert.equal(await ask(emily,'What did Emily do today?'),'Emily Stone has no care logged today.')
 assert.match(await ask(emily,'What did Priya do for Cooper?'),/^Priya · Today\n• Breakfast: Cooper · 8:05 AM\n• Medicine reported/)

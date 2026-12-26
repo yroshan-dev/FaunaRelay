@@ -149,8 +149,10 @@ function whoDid(d,x,q,ids,zone,who){
   out.push([name+' · '+tidy(say(day).replace(/^on /,'')),...(work.done.length?doneLines(work.done):['• No finished care logged'+(only?' for '+names(pets.map(a=>a.name)):'')]),...[...work.also,...work.waiting].map(v=>'• '+v),
    ...(ends.length?[tidy((ends.at(-1).words||'handed over')+' at '+spoken(ends.at(-1).time)+'.')]:[])].join('\n'))
  }
- if(out.length)return out.slice(0,10).join('\n\n')
  const period=days.length>1?'in the last '+days.length+' days':say(days[0])
+ // Someone asked about by name is never left out in silence.
+ const idle=found.all?[]:found.people.map(id=>lookup(d.caregivers,id).name).filter(n=>!out.some(x=>x.startsWith(n+' · ')))
+ if(out.length)return [...out.slice(0,10),...(idle.length?[names(idle)+(idle.length>1?' have':' has')+' no care logged '+period+'.']:[])].join('\n\n')
  const subject=names(found.people.map(id=>lookup(d.caregivers,id).name))+(found.people.length>1?' have no':' has no')
  return (found.all?'Nobody has':subject)+' care logged'+(only?' for '+names(pets.map(a=>a.name)):'')+' '+period+'.'
 }
