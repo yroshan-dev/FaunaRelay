@@ -49,19 +49,20 @@ const jsonIn=x=>{
 async function backup(env,system,input,schema){
  if(!env.AI||Date.now()<restUntil)return null
  const messages=[{role:'system',content:system+(schema===chatSchema?backupExample:'')+'\nReply with one JSON object only, without any other text. It must fit this JSON schema:\n'+JSON.stringify(schema)},{role:'user',content:input}]
+ const errs=[]
  for(const model of backupModels){
-  const gemma=model===backupModels[0]
+  const gemma=model===backupModels[0],t0=Date.now()
   let timer
   try{
    const reply=await Promise.race([
-    env.AI.run(model,{messages,temperature:0.1,...(gemma?{max_completion_tokens:3000,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_object'}}:{max_tokens:3000,response_format:{type:'json_schema',json_schema:schema}})}),
+    env.AI.run(model,{messages,temperature:0.1,...(gemma?{max_completion_tokens:3000,chat_template_kwargs:{enable_thinking:env.TRIAL==='3'},response_format:env.TRIAL==='1'?{type:'json_object'}:{type:'json_schema',json_schema:{name:'reply',schema}}}:{max_tokens:3000,response_format:{type:'json_schema',json_schema:schema}})}),
     new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('slow')),14000)})])
    const value=jsonIn(reply?.response??reply?.choices?.[0]?.message?.content)
-   if(value&&typeof value==='object'&&!Array.isArray(value))return {...value,backup:true}
+   if(value&&typeof value==='object'&&!Array.isArray(value))return {...value,backup:true,trace:env.TRIAL?'[test '+env.TRIAL+' '+model.split('/').at(-1).slice(0,9)+' '+(Date.now()-t0)+'ms '+errs.join('|')+' '+JSON.stringify(value).slice(0,900)+']':''}
    console.error('backup',model,'no answer')
   }catch(e){
    const why=String(e?.message||e).slice(0,200)
-   console.error('backup',model,why)
+   console.error('backup',model,why);errs.push(why.slice(0,160))
    // The free allowance is used up. It starts again at midnight UTC.
    if(/4006|daily free allocation|neurons/i.test(why)){restUntil=(Math.floor(Date.now()/86400000)+1)*86400000;return null}
   }finally{clearTimeout(timer)}
@@ -689,6 +690,7 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  const checked=careCheck(d,plan,message.text,ids,zone,now),waiting=checked||pendingList(d,plan)
  if(waiting)say.push(waiting)
  if(answer&&(!checked||/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)
+ if(plan.trace)say.push(plan.trace)
  if(!say.length)return false
  const reply={id:uuid(),author:null,by:'Kiko',text:say.join('\n').slice(0,3000),time:Records.local(zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
  stamp('messages',reply,zone,d.day,now);d.messages.push(reply)
