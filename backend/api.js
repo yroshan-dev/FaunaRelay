@@ -449,6 +449,8 @@ async function api(request, db, now, env) {
       const c = lookup(d.caregivers, b.person)
       check(c && !c.inactive)
       check(who.speaks(b.person), 403)
+      // In the sitter demo only the sitter hands over.
+      check(!d.info.sitter || c.id === d.caregivers[0].id, 403)
     }
     if (b.preview) {
       const d = roll(openBody(row.body), Records.local(row.zone, iso).slice(0, 10)),

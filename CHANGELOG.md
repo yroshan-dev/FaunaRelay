@@ -5,6 +5,9 @@
 - When one message gives news and asks what someone did, Kiko now answers only the question, for the right person, animals and day.
 - The Planner table always shows every vaccine due that day.
 - Chat import reads day and month in one consistent order and asks when it is unclear. It accepts impossible dates without using them, and says when a chat is too long instead of cutting it.
+- A handover note now keeps open group feeding questions, possible repeat meals and passed leaving dates under Needs checking.
+- The sitter demo opens directly from the pet setup screen, and only the sitter hands over there.
+- It is easier to see when Kiko is reading a message.
 - Kiko says when a PDF was too long to read in full.
 - Opening the app renews the full 7 days, at most once an hour.
 - Organised the code into frontend, backend, shared, database, tests and tools. Nothing changes for people using the app.

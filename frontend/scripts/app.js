@@ -480,12 +480,6 @@ function nav(n) {
   planDay = 0
   go('space')
 }
-function join() {
-  box(
-    'Caregiver access',
-    `<p>Try a sitter’s view. Check Cooper’s breakfast and log a walk.</p>${btn('View as sitter', 'sitter()', 'primary full')}`
-  )
-}
 function sitter() {
   if (remote) return remote.open('sitter')
   let a = model('Cooper’s care circle', false, true)
@@ -2216,7 +2210,7 @@ function finishLabel(i = finishAs()) {
 async function finishBox(i = finishAs()) {
   if (remote?.defer(() => finishBox(i))) return
   const title = finishLabel(i),
-    can = s.members.map((_, j) => j).filter((j) => !s.inactive[j] && remote.speaks(j))
+    can = s.members.map((_, j) => j).filter((j) => !s.inactive[j] && !(s.sitter && j) && remote.speaks(j))
   box(title, '<div id=finishing><p>Checking what was logged…</p></div>')
   // Someone else may have been chosen, or the window closed, before the answer came.
   const view = $('finishing'),
@@ -2587,7 +2581,7 @@ function chat() {
           s.med.some((r) => r.pet === id && s.messages[r.id] === m)
       )
     : ordered(true)
-  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${messages.map(chatBubble).join('') || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking"><small>Kiko</small><div>Kiko is reading…</div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
+  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${messages.map(chatBubble).join('') || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();sendNote(this.note.value,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
 }
 function duplicate() {
   if (s.triedMeal) return

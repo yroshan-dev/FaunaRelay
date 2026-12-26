@@ -124,6 +124,17 @@ function doneLines(done) {
     )
   })
 }
+// The shelter demo's open question about who in Block A was fed.
+function groupCheck(d) {
+  const waiting = d.tasks.filter((t) => t.blockA && t.day === d.day && !t.done && !t.cancelled),
+    who = names(waiting.map((t) => lookup(d.animals, t.animal).name))
+  if (d.block === 0 && waiting.length)
+    return [who + (waiting.length > 1 ? ' have' : ' has') + ' no breakfast record. Check with Sarah.']
+  if (d.block === 1)
+    return ['Did Sarah feed only ' + (who || 'one dog') + ', or all of Block A? Check with Sarah.']
+  if (d.block === 3) return ['11 possible repeat meals in Block A. Check with Sarah.']
+  return []
+}
 function toCheck(d, id) {
   const own = (x) => +(lookup(d.messages, x.message)?.author === id),
     first = (list) => [...list].sort((a, b) => own(b) - own(a))
@@ -138,6 +149,10 @@ function toCheck(d, id) {
     ...d.reports
       .filter((r) => r.outcome === 'Not given' && !r.followUp)
       .map((r) => 'Missed medicine: ' + pet(r.animal)),
+    ...groupCheck(d),
+    ...d.repeats
+      .filter((r) => !r.closed)
+      .map((r) => 'Possible repeat meal: ' + r.proposed.label + ' for ' + pet(r.animal)),
     ...lateCleaning(d).map((r) => 'Cleaning overdue: ' + r.label + ' for ' + pet(r.animal)),
     ...(d.proposals || [])
       .filter((p) => p.open)
@@ -146,6 +161,9 @@ function toCheck(d, id) {
           'Waiting for approval: ' +
           (p.kind === 'animal' ? 'profile for ' + p.fields.name : p.fields.title + ' for ' + pet(p.animal))
       ),
+    ...d.animals
+      .filter((a) => Records.stayEnded(a, d.day))
+      .map((a) => 'Expected leaving date has passed: ' + a.name),
   ]
   return [
     ...list.slice(0, 6).map((x) => '• ' + x),

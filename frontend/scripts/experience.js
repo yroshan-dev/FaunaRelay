@@ -73,7 +73,7 @@ function hub() {
       ]
   return (
     titlebar('choose') +
-    `<main class="wrap center"><h1>${kind ? 'Select a centre type' : 'Select a pet setup'}</h1><div class=grid>${list.map(([label, desc, cast, key], i) => option(!kind ? 'home' : i === 2 ? 'wild' : 'centre', cast, label, demo ? desc : kind ? ['Care for one species.', 'Manage several species.', 'Track rescued wildlife.'][i] : ['Start with one pet.', 'Group similar pets.', 'Care for different animals.'][i], demo ? 'Open demo' : 'Create workspace', demo ? "start('" + key + "')" : 'createSpace(' + i + ')')).join('')}</div>${demo ? (kind ? btn('Open Willow Creek team chat', "start('shelter',3)", 'soft') : btn('Try caregiver access', 'join()', 'soft')) : ''}</main>`
+    `<main class="wrap center"><h1>${kind ? 'Select a centre type' : 'Select a pet setup'}</h1><div class=grid>${list.map(([label, desc, cast, key], i) => option(!kind ? 'home' : i === 2 ? 'wild' : 'centre', cast, label, demo ? desc : kind ? ['Care for one species.', 'Manage several species.', 'Track rescued wildlife.'][i] : ['Start with one pet.', 'Group similar pets.', 'Care for different animals.'][i], demo ? 'Open demo' : 'Create workspace', demo ? "start('" + key + "')" : 'createSpace(' + i + ')')).join('')}</div>${demo ? (kind ? btn('Open Willow Creek team chat', "start('shelter',3)", 'soft') : btn('Try the sitter demo', 'sitter()', 'soft')) : ''}</main>`
   )
 }
 function belongs(key, mode) {

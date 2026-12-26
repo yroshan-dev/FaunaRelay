@@ -332,6 +332,29 @@ let shelter = await emily({ op: 'create', slot: 'shelter', zone })
 const s1 = await emily({ op: 'finish', id: shelter.id, person: shelter.me, preview: true })
 assert.match(s1.text, /^Sarah Mitchell finished the shift · /)
 assert(s1.text.length < 1200 && /18 animals|19 animals/.test(s1.text), s1.text)
+// The open question about Max stays in the note, with who can answer it.
+assert.match(s1.text, /Needs checking\n• Max has no breakfast record\. Check with Sarah\./)
+let asking = await emily({
+  op: 'change',
+  id: shelter.id,
+  day: shelter.day,
+  revision: shelter.revision,
+  label: 't',
+  changes: [{ group: 'block', value: 1 }],
+})
+const checking = async () =>
+  (await emily({ op: 'finish', id: shelter.id, person: shelter.me, preview: true })).text
+assert.match(await checking(), /• Did Sarah feed only Max, or all of Block A\? Check with Sarah\./)
+await emily({ op: 'undo', id: shelter.id, day: asking.day, revision: asking.revision })
+assert.equal(await checking(), s1.text)
+// In the sitter demo only the sitter hands over.
+const sitterDemo = await emily({ op: 'create', slot: 'sitter', zone })
+const [jessica, james] = sitterDemo.data.caregivers
+assert.match(
+  (await emily({ op: 'finish', id: sitterDemo.id, person: jessica.id, preview: true })).text,
+  /^Jessica Wilson finished the visit/
+)
+if (james) await emily({ op: 'finish', id: sitterDemo.id, person: james.id, preview: true }, 403)
 const olivia = shelter.data.caregivers.find((c) => c.name === 'Olivia Brooks').id
 assert.match(
   (await emily({ op: 'finish', id: shelter.id, person: olivia })).row.data.messages.at(-1).text,
