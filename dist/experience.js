@@ -16,7 +16,7 @@ function yard(where,cast=[],real=false){
 }
 function option(where,cast,title,desc,action,fn){return btn(yard(where,cast)+`<div class=copy><strong>${title}</strong><p>${desc}</p><b>${action} →</b></div>`,fn,'tile choice')}
 function hub(){
- if(page==='modes')return titlebar('welcome')+`<main class="wrap center"><h1>How would you like to start?</h1><div class=pair>${option('home',[0,1],'Explore demo','Try animals and care records.','Open demo',"enterMode('demo')")+option('home',[],'Start from scratch','Create an empty workspace.','Get started',"enterMode('guest')")}</div><p class=foot>Changes are saved for up to 24 hours. Uploads clear on refresh.</p></main>`
+ if(page==='modes')return titlebar('welcome')+`<main class="wrap center"><h1>How would you like to start?</h1><div class=pair>${option('home',[0,1],'Explore demo','Try animals and care records.','Open demo',"enterMode('demo')")+option('home',[],'Start from scratch','Create an empty workspace.','Get started',"enterMode('guest')")}</div><p class=foot>Changes are kept for 7 days after you last opened FaunaRelay. Uploads clear on refresh.</p></main>`
  let demo=env==='demo',mine=Object.keys(db.list).filter(key=>belongs(key,env))
  if(page==='choose')return titlebar(env==='personal'?'welcome':'modes')+`<main class="wrap center"><h1>Choose your workspace</h1><div class=pair>${option('home',[0,1],'Family & home pets','Care for pets at home.','Family','pick(false)')+option('centre',[0,1,3,2],'Animal Centre','Coordinate care across shifts.','Animal Centre','pick(true)')}</div>${mine.length?'<h2>Continue</h2><div class="tools centered">'+mine.map(k=>btn(esc(db.list[k].name)+' · '+db.list[k].pets.filter(p=>!p.archived).length+' '+(db.list[k].pets.filter(p=>!p.archived).length===1?'animal':'animals'),"start('"+k+"')")).join('')+'</div>':''}</main>`
  let list=kind?[['Single species','Five dogs',[0,0,0,0,0],'dogs'],['Multiple species','30 animals · Four species',[0,1,3,2],'shelter'],['Wildlife rescue','Deer, owl, fox and tortoise',[10,11,12,5],'wild']]:[['One pet','One dog',[0],'family0'],['Same species','Three cats',[1,1,1],'family1'],['Mixed species','Six pets · Six species',[0,1,2,3,4,5],'family2']]
@@ -63,7 +63,7 @@ function userButton(){return btn(person(),'userMenu()','userButton','User profil
 function userMenu(){
  let personal=env==='personal',demo=env==='demo',inside=page==='space'
  box(personal?'Personal preview':demo?'Demo profile':'Guest profile',`<div class="row identity">${person(account(),58)}<div><b>${personal?esc(account().name):(demo||s?.team?.shared)&&inside?esc(s.members[chatRole]):demo?'Demo visitor':'Guest user'}</b><small>${personal?esc(account().email):(demo||s?.team?.shared)&&inside?'Speaking as · '+esc(s.roles[chatRole]):'Temporary session'}</small></div></div>
- <p>Changes are saved for up to 24 hours. Uploads clear on refresh.</p>
+ <p>Changes are kept for 7 days after you last opened FaunaRelay. Uploads clear on refresh.</p>
  ${personal?btn('My profile','editAccount()','full'):''}
  ${btn('Settings','settings()','soft full')}
  ${inside?btn('Take a tour','startTour()','full'):''}

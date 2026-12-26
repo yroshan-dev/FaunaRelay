@@ -61,22 +61,28 @@ The live Site runs a Worker and its own D1 database. The app uses a temporary gu
 
 | Table | What it stores |
 | --- | --- |
-| visitors | Guest credential digest and fixed expiration time |
+| visitors | Guest credential digest and expiration time |
 | workspaces | Owner, workspace verifier, time zone, revision and a bounded JSON document with UUID-linked records |
 | members | People who joined by invite, and the caregiver each one uses |
 | invites | A hash of the live invite token for a workspace, never the token itself |
 | undo_history | Up to 25 previous workspace revisions and action descriptions |
 | request_limits | Short-lived request counters for each visitor and network address |
 
-The workspace document contains caregivers, animals, medical history, chat, tasks, medication reports and outcomes, repeat meal reviews and alerts. Guest workspaces expire with their visitor 24 hours after the first session load. Access checks enforce that cutoff independently of cleanup. Expired rows are physically removed on subsequent requests or when the Worker receives a scheduled event. A scheduled trigger is not assumed on Sites. Ending a guest session deletes the visitor and cascades to the workspaces and history immediately.
+The workspace document contains caregivers, animals, medical history, chat, tasks, medication reports and outcomes, repeat meal reviews and alerts. Guest workspaces are kept for 7 days after their creator last opened the app. Opening it again starts the 7 days over, with at most one write a day. Workspaces idle for a day lose their undo steps, which are the largest part of the database, and keep every record. Access checks enforce that cutoff independently of cleanup. Expired rows are physically removed on subsequent requests or when the Worker receives a scheduled event. A scheduled trigger is not assumed on Sites. Ending a guest session deletes the visitor and cascades to the workspaces and history immediately.
 
 A Secure, HttpOnly, SameSite cookie carries the anonymous capability. Each workspace has a separate verifier derived from that random secret and its ID. The API never returns credentials in JSON. The app checks the request origin, limits request body size and text lengths, and throttles requests. Each visitor can send 90 API requests per minute, with an additional network limit. Do not commit credentials, database files or guest records.
 
-Anyone holding an active invite link can join and see that workspace, so use fictional data. Connected devices ask for changes about every three seconds while the page is visible, and every twelve seconds after about two quiet minutes. These checks read the database and write nothing. Undo works only on your own change, while it is still the latest. The owner ending the session, or its 24-hour limit, closes the workspace for everyone.
+Anyone holding an active invite link can join and see that workspace, so use fictional data. Connected devices ask for changes about every three seconds while the page is visible, and every twelve seconds after about two quiet minutes. These checks read the database and write nothing. Undo works only on your own change, while it is still the latest. The owner ending the session, or not opening the app for 7 days, closes the workspace for everyone.
 
 Records use UUIDs. Only the rendering adapter uses temporary numeric form options. UTC instants and the workspace’s IANA time zone determine the day. Time-only entries use the workspace day. Imported dates default to day/month unless ISO or unambiguously month/day. Date-only medical entries retain their calendar dates, with local noon as a sortable instant. Unknown imported times retain their label.
 
 A change request carries the current revision and typed record changes. The Worker checks references and validates task, medical and caregiver changes, then checks meal and dose conflicts. A conditional D1 batch saves the revision and undo history together. A stale write is refused. The browser then fetches the latest version, reapplies the change and lets the server run every check again. Edits to different fields merge. If two people edited the same field, the second person is asked before their version replaces the first. File bytes, names and object URLs stay in memory. Review any fields extracted from a document before saving them.
+
+## Care card PDF and QR invites
+
+An animal's page has **Download care card · PDF**. The Sitter brief and Shift handover can download every active animal's card in one file. The PDF is made on the device in `dist/sheet.js` and nothing is uploaded. It has the profile, open warnings, allergies, notes, meals, medicine, vaccines, cleaning, walks, medical history, today's tasks and Kiko's care guide. The text can be selected, and names in other scripts are drawn with the device's own fonts. Headings use Gelasio Bold under the SIL Open Font License (`dist/heading-license.txt`).
+
+**Invite** shows a QR code for the same private link, made on the device with qrcode-generator (MIT). Turning off the link also turns off the code.
 
 ## Run locally
 
@@ -96,7 +102,7 @@ Run `npm run build` to generate `dist/client` and `dist/server/index.js`. The Wo
 
 ### Cloudflare
 
-`wrangler.jsonc` holds the Cloudflare setup. Create a D1 database, put its ID in that file and run `npx wrangler deploy`. Missing tables are created on first use because `SELF_SETUP` is on. This applies only to Cloudflare. An hourly trigger deletes expired guest data.
+`wrangler.jsonc` holds the Cloudflare setup. Create a D1 database, put its ID in that file and run `npx wrangler deploy`. Missing tables are created on first use because `SELF_SETUP` is on. This applies only to Cloudflare. An hourly trigger deletes expired guest data and the undo steps of idle workspaces.
 
 The public demo is for coordination testing. It cannot verify identity or whether a medication was administered. It provides no diagnosis, treatment or dosing advice.
 

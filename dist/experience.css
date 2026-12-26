@@ -193,3 +193,7 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .cardLine label{margin:0;min-width:0}
 .cardLine input,.cardLine select{width:100%;min-width:0;box-sizing:border-box}
 .cardLine>button{justify-self:start}
+.qr{margin:4px auto 16px;text-align:center;max-width:260px}
+.qr svg{display:block;width:100%;border-radius:18px;border:1px solid var(--line);background:#fff}
+.qr figcaption{font-size:14px;color:var(--sub);margin-top:8px;overflow-wrap:anywhere}
+.pdfBtn{margin:6px 0 16px}

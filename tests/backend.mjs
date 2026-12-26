@@ -86,7 +86,10 @@ assert.throws(()=>codec.utc('America/New_York','2026-03-08','02:30'))
 await a({op:'end'})
 assert.equal(DB.sql.prepare('SELECT count(*) n FROM undo_history').get().n,0)
 assert.equal(DB.sql.prepare('SELECT count(*) n FROM workspaces').get().n,1)
-now+=86400000
+// Kept for 7 days after the owner last opened it. Reading alone does not extend it.
+now+=6.9*86400000
+await b({op:'read',id:other.id})
+now+=0.2*86400000
 await b({op:'read',id:other.id},401)
 await b(load)
 assert.equal(DB.sql.prepare('SELECT count(*) n FROM workspaces').get().n,0)

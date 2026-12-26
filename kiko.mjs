@@ -139,11 +139,12 @@ function appGuide(d,who){
   'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. The owner must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
   'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',
   'Undo: tap "Undo last change" in Chat. It works only for your own change, and only while it is the latest one.',
-  sitter?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
-  brief+': tap "'+brief+'" on Home for a summary to copy.',
+  sitter?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link or let them scan the QR code. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
+  brief+': tap "'+brief+'" on Home for a summary to copy, or to download every care card as one PDF.',
+  'Care card PDF: open an animal and tap "Download care card". It has the whole card: meals, medicine, vaccines, cleaning, walks, allergies, medical history and today\'s tasks.',
   'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
-  'Workspaces last up to 24 hours. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login.',
-  'NOT AVAILABLE in this app: reminders or notifications on a phone or by email, one-time tasks for another day, voice messages or photos in Chat, and exporting care records to Excel or another file.',
+  'Workspaces are kept for 7 days after their owner last opened FaunaRelay. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login.',
+  'NOT AVAILABLE in this app: reminders or notifications on a phone or by email, one-time tasks for another day, voice messages or photos in Chat, and exporting care records to Excel.',
   'Guided tour: tap "Take a tour" inside Ask Kiko.'
  ].filter(Boolean).map(x=>'- '+x).join('\n')+`
 How to use the guide:

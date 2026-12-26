@@ -24,7 +24,7 @@ Suggested topics include `animal-welfare`, `pet-care`, `hackathon`, `javascript`
 
 A medication report and matching completed task reference the same confirmation message UUID. The server checks other confirmations for that animal on the workspace day. A separate administration requires documented evidence. A missed dose stays open until follow-up, with its original outcome retained. A session can undo up to 25 changes per workspace, even after a refresh.
 
-Use fictional data only. Guest sessions expire after 24 hours. Files clear on refresh. Demo speaker controls are simulations. The import preview cannot guarantee anonymization. See the [README](README.md) for database, privacy and deployment details.
+Use fictional data only. Guest workspaces are kept for 7 days after their creator last opened the app. Files clear on refresh. Demo speaker controls are simulations. The import preview cannot guarantee anonymization. See the [README](README.md) for database, privacy and deployment details.
 
 ## Manual checks
 

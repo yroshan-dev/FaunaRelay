@@ -286,3 +286,58 @@ function seedShelter(){
  // One cat arrived without a name, so it goes by its description.
  Object.assign(s.pets[18],{color:'White',breed:'',unnamed:true,name:'White female cat',tag:'Cage 4'})
 }
+
+// The whole details card as a PDF in the app's colours. It is made on this device.
+const pdfIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>'
+function sheetData(i){
+ const p=s.pets[i],day=localDay(),skipped=(p.skip||'').split(' '),health=[...(p.health||[])].sort((a,b)=>b.date.localeCompare(a.date))
+ const said=n=>s.messages[n]?['“'+s.messages[n].text+'”',s.messages[n].by+' · '+(s.messages[n].day?healthDate(s.messages[n].day)+', ':'')+pretty(s.messages[n].time)]:[]
+ const daily=r=>({label:r.label+(r.type?' · '+r.type:''),right:pretty(r.time),lines:[...(r.detail?[r.detail]:[]),'Every day · '+s.members[r.owner]]})
+ const list=(title,rows,none,key)=>[title,rows.length?rows:[{lines:[key&&skipped.includes(key)?'Not known':none]}]]
+ const follow=r=>r.follow?['Follow-up · '+healthDate(r.follow)+(r.follow<day?' · Check whether completed':'')]:[]
+ const med=s.med.filter(r=>r.pet===i),logged=s.tasks.filter(t=>t.pet===i&&t.done&&medication(t.label)&&!s.med.some(r=>r.confirmation===t.source))
+ const walks=cardRows(i,'walk').map(daily),rules=careRules(p)
+ const alerts=[
+  ...(s.concerns||[]).filter(c=>c.pet===i).map(c=>({label:(c.urgent?'Urgent · ':'Health concern · ')+c.what,lines:c.urgent?['Call a vet now.']:['Reported by '+(s.messages[c.msg]?.by||'a caregiver')]})),
+  ...med.filter(medOpen).map(r=>({label:r.outcome?'Dose missed, no follow-up yet':'Medication unconfirmed',lines:said(r.confirmation??r.id)})),
+  ...(s.repeats||[]).filter(r=>!r.closed&&r.pet===i).map(r=>({label:'Possible repeat meal',lines:said(r.id)})),
+  ...lateCleaning().filter(r=>r.pet===i).map(r=>({label:'Cleaning overdue · '+r.label,lines:[Records.cleaningText(r,day,healthDate)]})),
+  ...(Records.stayEnded(p,day)?[{label:'Stay date passed',lines:[stayQuestion(p)]}]:[])]
+ return {name:p.name,id:'FR-'+String(i+1).padStart(4,'0'),kind:p.i,tint:p.tint||0,photo:media(p),
+  facts:[detailsFor(p),p.color&&'Color · '+p.color,s.centre&&stayLine(p),p.tag&&'Tag · '+p.tag,p.stays?.length&&'Earlier stays · '+p.stays.map(x=>healthDate(x.arrived)+' to '+healthDate(x.left)+', '+x.outcome).join('; ')].filter(Boolean),
+  alerts,notes:p.notes||'',
+  allergies:health.filter(r=>r.category==='Allergy').map(r=>({label:r.title,right:healthDate(r.date),lines:[...(r.details?[r.details]:[]),'Source · '+r.clinic]})),
+  care:[
+   list('Meals',cardRows(i,'meal').map(daily),'No meal times yet.','meals'),
+   list('Medicine',cardRows(i,'medicine').map(daily),'No medicine planned.'),
+   list('Vaccines',vaccinesOf(p).map(r=>({label:r.title,right:'Given '+healthDate(r.date),lines:[...(r.follow?[(r.follow<day?'Next date was ':'Next · ')+healthDate(r.follow)+(r.follow<day?'. Check with the vet.':'')]:[]),...(r.details?[r.details]:[]),'Source · '+r.clinic]})),'No vaccines recorded yet.','vaccines'),
+   list('Cleaning',cardRows(i,'cleaning').map(r=>({label:r.label,lines:[Records.cleaningText(r,day,healthDate)]})),'No cleaning set yet.','cleaning'),
+   ...(walks.length||p.i===0?[list('Walks',walks,'No walks planned.')]:[])],
+  history:list('',[
+   ...health.filter(r=>!['Vaccination','Allergy'].includes(r.category)).map(r=>({label:r.title,right:healthDate(r.date),lines:[r.category+' · '+r.clinic+' · Entered by '+r.by,...(r.details?[r.details]:[]),...follow(r)]})),
+   ...med.filter(r=>!medOpen(r)).map(r=>({label:r.outcome==='Given'?'Medication given':r.outcome==='Linked to existing record'?'Existing record linked':'Missed dose, follow-up recorded',lines:[...said(r.confirmation??r.id),...said(r.followUp)]})),
+   ...logged.map(t=>({label:t.label+' given',lines:said(t.source)}))],'No other clinical records entered yet.')[1],
+  today:filtered(i).filter(t=>!t.cancelled).map(t=>({label:t.label,right:pretty(taskTime(t)),lines:[t.done?'Done by '+(s.messages[t.source]?.by||''):p.archived?'Paused':'Not done yet · '+s.members[t.owner]]})),
+  guide:[{label:'Health checks',lines:[rules.review]},{label:'Hygiene',lines:[rules.hygiene]},{lines:rules.sources.map(([link,text])=>({text,link,color:'#145538'}))}]}
+}
+async function downloadCards(list,button){
+ const one=list.length===1,name=one?s.pets[list[0]].name:s.name,before=button?.innerHTML
+ if(button){button.disabled=true;button.textContent='Making the PDF…'}
+ try{
+  const file=await Sheet.make(list.map(sheetData),{space:s.name,date:healthDate(localDay()),title:name+' · FaunaRelay care card'+(one?'':'s'),site:location.host,url:location.origin+'/',
+   note:(s.demo?'Fictional demo record. ':'')+'This card is a summary. For symptoms, treatment or doses, contact a vet.'})
+  const url=URL.createObjectURL(file),a=document.createElement('a')
+  a.href=url;a.download=(name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,' ').replace(/ +/g,' ').trim().slice(0,60)||'Pet')+' - FaunaRelay care card'+(one?'':'s')+'.pdf'
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  toast('Care card'+(one?'':'s')+' saved as a PDF')
+ }catch(e){console.error('pdf',e?.message);toast('The PDF could not be made. Try again.')}
+ if(button?.isConnected){button.disabled=false;button.innerHTML=before}
+}
+// A code to scan, always dark on white so every camera reads it.
+function inviteCode(link){
+ if(typeof qrcode==='undefined')return ''
+ const q=qrcode(0,'M');q.addData(link);q.make()
+ const n=q.getModuleCount(),box=n+8
+ let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+4)+' '+(r+4)+'h1v1h-1z'
+ return '<figure class=qr><svg viewBox="0 0 '+box+' '+box+'" role=img aria-label="QR code for the invite link" shape-rendering=crispEdges><rect width='+box+' height='+box+' fill="#fff"/><path d="'+d+'" fill="#123e2e"/></svg><figcaption>Scan with a phone camera to join '+esc(s.name)+'</figcaption></figure>'
+}

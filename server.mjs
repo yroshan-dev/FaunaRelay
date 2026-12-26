@@ -1,5 +1,6 @@
 // build.mjs prepends the shared record codec and the built-in demo fixtures.
-const uuid=Records.uid,DAY=86400000
+// A guest workspace is kept until nobody who made it has opened it for KEEP days.
+const uuid=Records.uid,DAY=86400000,KEEP=7
 const validId=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x)
 const check=(ok,status=400)=>{if(!ok)throw new Response(null,{status})}
 function fields(o,keys){
@@ -409,6 +410,13 @@ async function limitDay(db,key,now,max){
 async function purge(db,now){
  await db.batch([db.prepare('DELETE FROM visitors WHERE expires<=?').bind(now),db.prepare('DELETE FROM request_limits WHERE expires<=?').bind(now)])
 }
+// Undo steps are the largest part of the database. A workspace nobody has opened
+// for a day keeps its records but not its old versions.
+async function trim(db,now){
+ const idle=now+(KEEP-1)*DAY-3600000
+ await db.prepare(`DELETE FROM undo_history WHERE workspace IN (SELECT w.id FROM visitors o JOIN workspaces w ON w.visitor=o.id WHERE o.expires<=?1
+  AND NOT EXISTS(SELECT 1 FROM members m JOIN visitors v ON v.id=m.visitor WHERE m.workspace=w.id AND v.expires>?1))`).bind(idle).run()
+}
 async function payload(request){
  check(request.headers.get('content-type')?.split(';')[0]==='application/json'&&request.body)
  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
@@ -460,9 +468,14 @@ async function api(request,db,now,env){
  let guest=secret&&await db.prepare('SELECT expires FROM visitors WHERE id=? AND expires>?').bind(visitor,now).first()
  if(!guest&&b.op==='load'){
   await limit(db,'new:'+ip,now,30)
-  secret=uuid()+uuid();visitor=await digest(secret);guest={expires:now+DAY}
+  secret=uuid()+uuid();visitor=await digest(secret);guest={expires:now+KEEP*DAY}
   await db.prepare('INSERT INTO visitors VALUES (?,?)').bind(visitor,guest.expires).run()
-  setCookie(secret,86400)
+  setCookie(secret,KEEP*DAY/1000)
+ }else if(guest&&b.op==='load'&&guest.expires<now+(KEEP-1)*DAY){
+  // Opening the app starts the 7 days again. This writes at most once a day.
+  guest.expires=now+KEEP*DAY
+  await db.prepare('UPDATE visitors SET expires=? WHERE id=?').bind(guest.expires,visitor).run()
+  setCookie(secret,KEEP*DAY/1000)
  }
  if(!guest&&!live)await purge(db,now)
  check(guest,401)
@@ -734,5 +747,5 @@ export default {
   }
   catch(e){if(!(e instanceof Response))console.error('request failed',e?.message);return new Response(null,{status:e instanceof Response?e.status:400,headers:{'Cache-Control':'no-store'}})}
  },
- async scheduled(event,env){await purge(env.DB,Date.now())}
+ async scheduled(event,env){const now=Date.now();await purge(env.DB,now);await trim(env.DB,now)}
 }

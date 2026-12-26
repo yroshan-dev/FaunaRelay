@@ -11,6 +11,11 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  // The mixed family and the wildlife demo each open with one overdue cleaning job.
  assert.equal(lateCleaning().length,['family2','wild'].includes(key)?1:0,key)
  for(let i=0;i<5;i++)nav(i)
+ // The PDF is filled from the same records as the page.
+ for(const card of s.pets.map((_,i)=>sheetData(i))){
+  assert(card.name&&card.facts.length&&card.guide.length===3&&card.care.length>=4,key)
+  assert(!/undefined|NaN|object Object|Invalid/.test(JSON.stringify(card)),key+' '+card.name)
+ }
  brief()
  // Vaccine dates on the demo cards belong in the brief. Without any, the heading stays away.
  if(key!=='shelter')assert.equal(modal.innerHTML.includes('Health to know'),s.pets.some(p=>(p.health||[]).some(r=>r.follow)),key)
