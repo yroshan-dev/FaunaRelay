@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import vm from 'node:vm'
 const read=p=>fs.readFileSync(p,'utf8')
-const sources=['intake','experience','app'].map(k=>read('dist/'+k+'.js')).join('\n')
+const sources=['records','intake','experience','cards','app'].map(k=>read('dist/'+k+'.js')).join('\n')
 // Compile only fictional starter data. No browser code runs in the worker.
 const demo=vm.runInNewContext(`
 const app={},modal={close(){},showModal(){}}

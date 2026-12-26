@@ -14,6 +14,7 @@ const clock=x=>typeof x==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x)
 const medication=x=>/\b(?:meds?|medications?|medicines?|pills?|tablets?|doses?|vaccines?|injections?|insulin|capsules?|prescriptions?|inhaler|eye drops?|ear drops?|administered)\b/i.test(x)
 function meal(label){
  if(medication(label))return ''
+ if(/^\s*(clean|wash|scrub|rinse|scoop)/i.test(label))return ''
  const v=label.toLowerCase()
  return /breakfast|morning (meal|feed)/.test(v)?'breakfast':/lunch|midday (meal|feed)/.test(v)?'lunch':/dinner|supper|evening (meal|feed)/.test(v)?'dinner':/\b(feed|fed|feeding|meal|food)\b/.test(v)?'meal':''
 }
@@ -23,6 +24,12 @@ function makeWorkspace(slot,input,zone,now){
  let v
  if(Object.hasOwn(fixtures,slot)){
   v=structuredClone(fixtures[slot])
+  // Demo dates are stored as "days ago", so they always fit today.
+  for(const p of v.pets){
+   if(v.centre)p.arrived=Records.offsetDay(day,-p.days)
+   if(p.ahead!==undefined){p.until=Records.offsetDay(day,p.ahead);delete p.ahead}
+   for(const r of p.health||[])if(r.ago!==undefined){r.date=Records.offsetDay(day,-r.ago);r.follow=r.next===undefined?'':Records.offsetDay(day,r.next);delete r.ago;delete r.next}
+  }
   if(slot==='shelter')for(const p of v.pets)for(const r of p.health||[]){
    r.date=Records.offsetDay(day,{Allergy:-3,Condition:-2,'Veterinary visit':-1}[r.category])
    if(r.follow)r.follow=Records.offsetDay(day,5)
@@ -31,20 +38,25 @@ function makeWorkspace(slot,input,zone,now){
   fields(input,'name centre kind owner')
   text(input.name,150);text(input.owner,120)
   check(flag(input.centre)&&[0,1,2].includes(input.kind))
-  v={name:input.name,centre:input.centre,kind:input.kind,demo:false,members:[input.owner],roles:['Owner'],responsibilities:[],inactive:{},pets:[],tasks:[],messages:[],med:[]}
+  v={name:input.name,centre:input.centre,kind:input.kind,demo:false,members:[input.owner],roles:['Owner'],responsibilities:[],inactive:{},pets:[],tasks:[],routines:[],messages:[],med:[]}
  }
  const data=Records.encode(v)
  data.info={name:v.name,centre:v.centre,demo:v.demo,sitter:!!v.sitter,kind:v.kind}
  data.day=day
+ for(const r of data.routines)if(r.ago!==undefined){r.last=Records.offsetDay(day,-r.ago);delete r.ago}
  for(const group of Records.collections)for(const r of data[group])stamp(group,r,zone,day,now)
+ for(const a of data.animals)if(a.unnamed)nameAnimal(data,a)
+ labelAnimals(data)
  if(data.block!=null){
   data.blockId=uuid()
   for(const t of data.tasks)if(lookup(data.animals,t.animal).i===0&&meal(t.label)==='breakfast')t.blockA=true
  }
+ for(const r of data.routines)syncRoutine(data,r,zone,now)
  return refreshAlerts(data,now)
 }
 function stamp(group,r,zone,day,now){
  r.createdAt??=now;r.updatedAt=now
+ if(group==='routines')r.since??=day
  if(group==='tasks'||group==='messages'){
   r.day=r.importDay||day
   r.at=r.time==='Time unknown'?now:Records.utc(zone,r.day,r.time)
@@ -64,7 +76,54 @@ function refreshAlerts(d,now){
  for(const r of d.reports)if(!r.outcome||r.outcome==='Not given'&&!r.followUp)add(r.id,r.outcome?'missed':'unconfirmed')
  for(const r of d.repeats)if(!r.closed)add(r.id,'repeat')
  for(const c of d.concerns||[])if(c.open)add(c.id,'concern')
+ for(const r of lateCleaning(d))add(r.id,'cleaning')
+ for(const a of d.animals)if(Records.stayEnded(a,d.day))add(a.id,'stay')
  return d
+}
+// Saved workspaces from before care cards have no cards and only a day count.
+function openBody(body){
+ const d=JSON.parse(body)
+ d.routines??=[]
+ if(d.info.centre)for(const a of d.animals)a.arrived??=Records.offsetDay(a.createdAt.slice(0,10),-Math.min(a.days||0,36500))
+ return d
+}
+const present=(d,id)=>{const a=lookup(d.animals,id);return !!a&&!a.archived}
+const lateCleaning=d=>d.routines.filter(r=>r.kind==='cleaning'&&!r.stopped&&present(d,r.animal)&&Records.cleaning(r,d.day).level==='warning')
+// Keeps today's plan in step with a card. Finished care is never touched.
+function syncRoutine(d,r,zone,now){
+ const wanted=!r.stopped&&present(d,r.animal)&&(r.kind!=='cleaning'||Records.cleaning(r,d.day).late>=0)
+ const label=Records.taskLabel(r),time=r.time||'10:00',person=lookup(d.caregivers,r.owner),owner=person&&!person.inactive?person.id:d.caregivers[0].id
+ const today=d.tasks.filter(t=>t.day===d.day&&!t.cancelled&&t.animal===r.animal)
+ let t=today.find(t=>t.routine===r.id)
+ if(!wanted){if(t&&!t.done&&(r.stopped||r.kind==='cleaning')){t.cancelled=true;t.updatedAt=now}return}
+ if(!t){
+  // The same care already planned by hand becomes the card's task for today.
+  const kind=meal(label),free=today.filter(t=>!t.routine&&!t.exception)
+  t=free.find(t=>t.label.toLowerCase()===label.toLowerCase())||kind&&(free.find(t=>meal(t.label)===kind)||free.find(t=>meal(t.label)==='meal'&&!t.done))
+  if(t)t.routine=r.id
+ }
+ if(t?.done){noteCleaning(d,t,now);return}
+ if(!t){t={id:uuid(),animal:r.animal,owner,label,time,done:false,cancelled:false,source:null,exception:'',routine:r.id};d.tasks.push(t)}
+ else if(!t.blockA)Object.assign(t,{owner,label,time})
+ // A time that a clock change skips still gets a task.
+ try{stamp('tasks',t,zone,d.day,now)}catch{t.at=now;t.day=d.day}
+}
+function noteCleaning(d,t,now){
+ const r=t.done&&t.routine&&lookup(d.routines,t.routine)
+ if(r?.kind==='cleaning')Object.assign(r,{last:d.day,by:lookup(d.messages,t.source)?.by||'',updatedAt:now})
+}
+// Numbers are counted per description and never used twice.
+function nameAnimal(d,r,old){
+ r.base=Records.describe(r)
+ const key=r.base.toLowerCase()
+ d.numbers??={}
+ if(old?.unnamed&&old.base?.toLowerCase()===key)r.number=old.number
+ else r.number=d.numbers[key]=(Object.hasOwn(d.numbers,key)?d.numbers[key]:0)+1
+ r.name=r.base+' '+r.number
+}
+function labelAnimals(d){
+ const taken=new Set(d.animals.filter(a=>!a.unnamed).map(a=>a.name.trim().toLowerCase()))
+ for(const a of d.animals)if(a.unnamed)a.name=d.numbers[a.base.toLowerCase()]>1||taken.has(a.base.toLowerCase())?a.base+' '+a.number:a.base
 }
 function roll(d,day){
  if(d.day!==day){
@@ -74,7 +133,7 @@ function roll(d,day){
 }
 function view(row,now){
  const day=Records.local(row.zone,now).slice(0,10)
- const data=refreshAlerts(roll(JSON.parse(row.body),day),now)
+ const data=refreshAlerts(roll(openBody(row.body),day),now)
  data.tasks=data.tasks.filter(x=>x.day===day)
  const who=actor(row,data)
  return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:mayUndo(data,who)&&row.undo||'',
@@ -90,15 +149,16 @@ function actor(row,data){
 }
 // Undo is for your own change, and only while it is still the latest one.
 function mayUndo(data,who){return data.editor===undefined?who.owner:data.editor===who.me}
-// A demo opened on a later day starts that day with its usual tasks.
-function newDemoDay(d,day,zone,now){
+// Care cards start every day again. A demo also repeats its other tasks.
+function newDay(d,day,zone,now){
  const last=d.day
  roll(d,day)
- for(const t of d.tasks.filter(t=>t.day===last&&!t.cancelled&&!t.exception)){
+ if(d.info.demo)for(const t of d.tasks.filter(t=>t.day===last&&!t.cancelled&&!t.exception&&!t.routine)){
   const owner=lookup(d.caregivers,t.owner)
   const next={id:uuid(),animal:t.animal,owner:owner.inactive?d.caregivers[0].id:owner.id,label:t.label,time:t.time,done:false,cancelled:false,source:null,exception:''}
   stamp('tasks',next,zone,day,now);d.tasks.push(next)
  }
+ for(const r of d.routines)syncRoutine(d,r,zone,now)
  d.editor=null
  return refreshAlerts(d,now)
 }
@@ -108,20 +168,52 @@ function setCaregiver(r,old){
  check(flag(r.inactive)&&!old?.inactive&&!/^kiko$/i.test(r.name.trim())&&!r.name.includes(' · '))
 }
 function setAnimal(r,old,d){
- fields(r,'id name i type breed age reason days sex notes color tint sample archived')
- text(r.name,150);text(r.type,150)
+ fields(r,'id name i type breed age reason days sex notes color tint sample archived arrived until left outcome stays tag skip unnamed base number')
+ text(r.type,150)
  for(const key of ['breed','age','reason','notes','color'])text(r[key]??'',key==='notes'?4000:300,true)
  check(Number.isInteger(r.i)&&r.i>=0&&r.i<18&&['Unknown','Male','Female'].includes(r.sex))
  check(Number.isInteger(r.days)&&r.days>=0&&r.days<=1000000&&!/[-−]\s*\d/.test(r.age))
  check(r.sample===undefined||r.sample===''||typeof r.sample==='string'&&r.sample===old?.sample)
  check(r.tint===undefined||Number.isInteger(r.tint)&&r.tint>=0&&r.tint<=10)
  check(r.archived===undefined||flag(r.archived))
+ check(/^(?:(?:meals|vaccines|cleaning)(?: (?!$)|$))*$/.test(r.skip??''))
+ if(d.info.centre)checkStay(r,old,d)
+ else check(!r.unnamed&&!r.arrived&&!r.until&&!r.left&&!r.outcome&&!r.stays?.length&&!r.tag)
+ if(r.unnamed)nameAnimal(d,r,old)
+ else{text(r.name,150);delete r.unnamed;delete r.base;delete r.number}
  if(r.archived&&!old?.archived){
   check(!d.reports.some(x=>(!x.animal||x.animal===r.id)&&(!x.outcome||x.outcome==='Not given'&&!x.followUp)))
   check(!d.repeats.some(x=>!x.closed&&x.animal===r.id))
   check(!(d.concerns||[]).some(x=>x.open&&x.animal===r.id))
   check(![0,1,3].includes(d.block)||!d.tasks.some(t=>t.animal===r.id&&t.blockA))
  }
+}
+function checkStay(r,old,d){
+ check(r.unnamed===undefined||flag(r.unnamed))
+ text(r.tag??'',60,true)
+ r.arrived=r.arrived||old?.arrived||d.day
+ check(date(r.arrived)&&r.arrived<=d.day)
+ check(!r.until||date(r.until)&&r.until>=r.arrived)
+ check(!r.left===!r.outcome)
+ if(r.left){check(date(r.left)&&r.left>=r.arrived&&r.left<=d.day&&Records.outcomes.includes(r.outcome));r.archived=true}
+ check(r.stays===undefined||Array.isArray(r.stays)&&r.stays.length<=20)
+ for(const x of r.stays||[]){fields(x,'arrived left outcome');check(date(x.arrived)&&date(x.left)&&Records.outcomes.includes(x.outcome))}
+}
+function setRoutine(r,old,d){
+ fields(r,'id animal owner kind label detail type time every last by stopped')
+ check(['meal','medicine','walk','cleaning'].includes(r.kind)&&lookup(d.animals,r.animal)&&flag(r.stopped)&&!old?.stopped)
+ check(old?old.kind===r.kind&&old.animal===r.animal:!lookup(d.animals,r.animal).archived&&d.routines.length<600)
+ check(lookup(d.caregivers,r.owner)&&(!lookup(d.caregivers,r.owner).inactive||old?.owner===r.owner))
+ text(r.label,100);text(r.detail,300,true);text(r.type,40,true);text(r.by,120,true)
+ if(old)r.since=old.since
+ if(r.kind==='cleaning'){
+  check(Number.isInteger(r.every)&&r.every>=1&&r.every<=365&&(r.last===''||date(r.last)&&r.last<=d.day)&&(r.time===''||clock(r.time)))
+  check(r.by===''||r.by===old?.by||d.caregivers.some(c=>c.name===r.by))
+ }else check(clock(r.time)&&r.every===0&&r.last===''&&r.by==='')
+ const other=d.routines.filter(x=>x.id!==r.id&&!x.stopped&&x.animal===r.animal&&x.kind===r.kind)
+ if(r.kind==='meal')check(['Breakfast','Lunch','Dinner'].includes(r.label)&&(r.stopped||!other.some(x=>x.label===r.label)),409)
+ if(r.kind==='walk')check(!Records.wild(lookup(d.animals,r.animal).i))
+ if(['walk','cleaning'].includes(r.kind))check(!medication(r.label)&&!meal(r.label))
 }
 function addMedicalRecord(r,old,d,who){
  fields(r,'id animal category date title clinic details follow by')
@@ -160,6 +252,7 @@ function completeTask(r,old,d){
  }
  if(r.exception&&r.exception!==old?.exception)check(!r.done&&r.exception.trim()&&d.repeats.some(x=>!x.closed&&x.animal===r.animal&&x.proposed.label===r.label))
  if(old?.blockA)r.blockA=true
+ if(old?.routine)r.routine=old.routine
  if(r.done&&medication(r.label))check(!d.info.sitter)
 }
 function reviewMedication(r,old,d){
@@ -224,7 +317,7 @@ function verifyCompletion(d,before,row,source,zone,now){
 }
 function applyChanges(before,changes,zone,now,who){
  const d=structuredClone(before)
- const handlers={caregivers:setCaregiver,animals:setAnimal,medical:addMedicalRecord,messages:addMessage,tasks:completeTask,reports:reviewMedication,repeats:mealAlert}
+ const handlers={caregivers:setCaregiver,animals:setAnimal,medical:addMedicalRecord,routines:setRoutine,messages:addMessage,tasks:completeTask,reports:reviewMedication,repeats:mealAlert}
  const seen=new Set(Records.collections.flatMap(k=>d[k].map(x=>x.id)))
  const changed=new Set()
  check(Array.isArray(changes)&&changes.length<=250)
@@ -249,6 +342,9 @@ function applyChanges(before,changes,zone,now,who){
   if(old)rows[rows.indexOf(old)]=r
   else rows.push(r)
  }
+ labelAnimals(d)
+ for(const t of d.tasks)if(changed.has(t.id))noteCleaning(d,t,now)
+ for(const r of d.routines)if(changed.has(r.id)||changed.has(r.animal)&&lookup(before.animals,r.animal)?.archived&&present(d,r.animal))syncRoutine(d,r,zone,now)
  // Kiko speaks only through a repeat-meal review created in the same change.
  for(const m of d.messages)if(changed.has(m.id)&&m.by==='Kiko')check(d.repeats.some(r=>changed.has(r.id)&&r.message===m.id),403)
  for(const group of ['animals','caregivers']){
@@ -377,11 +473,11 @@ async function api(request,db,now,env){
  const access=id=>digest('workspace:'+id+':'+secret)
  const allowed=async r=>r&&(r.claim||r.access===await access(r.id))?r:null
  const find=async id=>allowed(await db.prepare(query+' AND w.id=?3').bind(now,visitor,id).first())
- // Saves the start of a new demo day once, so task IDs are the same for everyone.
+ // Saves the start of a new day once, so task IDs are the same for everyone.
  async function today(row){
-  const day=Records.local(row.zone,now).slice(0,10),d=JSON.parse(row.body)
-  if(!d.info.demo||d.day>=day)return row
-  const body=JSON.stringify(newDemoDay(d,day,row.zone,iso))
+  const day=Records.local(row.zone,now).slice(0,10),d=openBody(row.body)
+  if(d.day>=day||!d.info.demo&&!d.routines.some(r=>!r.stopped))return row
+  const body=JSON.stringify(newDay(d,day,row.zone,iso))
   const saved=await db.prepare('UPDATE workspaces SET revision=revision+1,body=? WHERE id=? AND revision=?').bind(body,row.id,row.revision).run()
   if(saved.meta.changes===1)return {...row,revision:row.revision+1,body}
   return {...row,...await db.prepare('SELECT revision,body FROM workspaces WHERE id=?').bind(row.id).first()}
@@ -419,7 +515,7 @@ async function api(request,db,now,env){
    const mine=await find(target.id)
    if(mine)return send(b.op==='peek'?{id:mine.id}:view(await today(mine),iso))
    target=await today(target)
-   const d=JSON.parse(target.body),taken=[d.caregivers[0].id,...(target.people||'').split(',')]
+   const d=openBody(target.body),taken=[d.caregivers[0].id,...(target.people||'').split(',')]
    if(b.op==='peek')return send({name:d.info.name,centre:!!d.info.centre,demo:!!d.info.demo,host:d.caregivers[0].name,
     people:d.caregivers.filter(c=>!c.inactive).map(c=>({id:c.id,name:c.name,role:c.role,taken:taken.includes(c.id)}))})
    check(taken.length<=20,409)
@@ -462,7 +558,7 @@ async function api(request,db,now,env){
  async function mutate(label,edit){
   for(let attempt=0;attempt<8;attempt++){
    let r=await find(b.id);check(r,404);r=await today(r)
-   const d=JSON.parse(r.body);roll(d,Records.local(r.zone,iso).slice(0,10))
+   const d=openBody(r.body);roll(d,Records.local(r.zone,iso).slice(0,10))
    const who=actor(r,d)
    if(!edit(d,who,r))return null
    d.editor=who.me;refreshAlerts(d,iso)
@@ -476,7 +572,7 @@ async function api(request,db,now,env){
   check(false,409)
  }
  if(['kiko','ask','intake'].includes(b.op)){
-  const d=roll(JSON.parse(row.body),Records.local(row.zone,iso).slice(0,10)),who=actor(row,d)
+  const d=roll(openBody(row.body),Records.local(row.zone,iso).slice(0,10)),who=actor(row,d)
   let message
   if(b.op==='kiko'){
    fields(b,'op id message');check(validId(b.message))
@@ -504,7 +600,8 @@ async function api(request,db,now,env){
    for(const [i,f] of (act?.drafts||[]).entries())if(f.read){
     const more=await gemini(env,intakeRules,'<text>\n'+b.question+'\n</text>',intakeSchema)
     const read=more?cleanIntake(more,d.day):{records:[]}
-    act.drafts[i]={...read,name:f.name,species:read.species||'Other',sex:read.sex||'Unknown'}
+    act.drafts[i]={...read,name:f.name,species:read.species||f.species||'Other',sex:read.sex||'Unknown',...(f.unnamed?{unnamed:true}:{})}
+    if(f.unnamed)act.drafts[i].name=nameless(d,act.drafts[i])||f.name
    }
    const status=checked||pendingList(d,said)
    // Something they told Kiko here but never sent is not in the records yet.
@@ -566,7 +663,7 @@ async function api(request,db,now,env){
  check(b.revision===row.revision&&b.day===Records.local(row.zone,iso).slice(0,10),409)
  const guard='id=? AND visitor=? AND revision=? AND access=?'
  const params=[row.id,row.visitor,row.revision,row.access]
- const before=roll(JSON.parse(row.body),b.day)
+ const before=roll(openBody(row.body),b.day)
  const who=actor(row,before)
  const operations=[],after=[]
  let next,label=row.undo
@@ -584,7 +681,7 @@ async function api(request,db,now,env){
   check(mayUndo(before,who),409)
   const history=(await db.prepare('SELECT * FROM undo_history WHERE workspace=? ORDER BY revision DESC LIMIT 2').bind(row.id).all()).results
   check(history.length,409)
-  next=refreshAlerts(roll(JSON.parse(history[0].body),b.day),iso);label=history[1]?.label||''
+  next=refreshAlerts(roll(openBody(history[0].body),b.day),iso);label=history[1]?.label||''
   operations.push(db.prepare('DELETE FROM undo_history WHERE revision=? AND workspace IN (SELECT id FROM workspaces WHERE '+guard+')').bind(history[0].revision,...params))
  }else{
   check(b.op==='change');fields(b,'op id day revision changes label');text(b.label,500)

@@ -99,3 +99,9 @@ Run `npm run build` to generate `dist/client` and `dist/server/index.js`. The Wo
 `wrangler.jsonc` holds the Cloudflare setup. Create a D1 database, put its ID in that file and run `npx wrangler deploy`. Missing tables are created on first use because `SELF_SETUP` is on. This applies only to Cloudflare. An hourly trigger deletes expired guest data.
 
 The public demo is for coordination testing. It cannot verify identity or whether a medication was administered. It provides no diagnosis, treatment or dosing advice.
+
+## Care cards
+
+Each animal has cards for meals, medicine, vaccines, cleaning and walks. The rules live in `dist/records.js`, so the screen, the server and Kiko use the same ones. The server turns every card into today's planner task and starts them again each day. Cleaning returns when it is due: a notice for up to 2 days late, then a warning in Alerts. A daily job warns after 1 missed day. Kiko never marks medicine as given and never works out a vaccine date.
+
+Shelter animals can be saved without a name. They are called by colour, breed, sex and kind, with a number when several match. Arrival is required, the expected end date is optional, and leaving keeps the history.

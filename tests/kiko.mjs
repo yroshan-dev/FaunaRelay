@@ -113,7 +113,7 @@ model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'D
 model=()=>answer({lists_pending:true,pending_what:'dinner',pending_species:'',answer:''});assert.equal((await sarah({op:'ask',id,question:'Dinner?'})).answer,'No dinner is planned today.')
 now+=60000
 // Kiko's directions name only controls that exist, and fit the person asking.
-const screens=['app','experience','intake'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
+const screens=['app','experience','intake','cards'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
 const guideFor=async(who,wid)=>{calls=[];model=()=>answer({answer:'Ok.'});await who({op:'ask',id:wid,question:'How do I add another pet?'});return calls[0].body.systemInstruction.parts[0].text.split('APP GUIDE for this person')[1]}
 const labels=x=>[...new Set([...x.split('How to use the guide')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]))]
 const sitterId=(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id
@@ -143,7 +143,7 @@ const pet=(name,x={})=>({request:'add_animal',new_animals:[{name,species:'Cat',b
 let asked=await want(pet('olive',{species:'Tortoise'}),'can you add a brown tortoise named olive')
 assert(!asked.chat);assert.equal(asked.answer,'I drafted a profile for Olive. Nothing is saved until you review it.')
 assert.deepEqual(asked.drafts,[{name:'Olive',species:'Tortoise',sex:'Female',notes:'',breed:'',age:'3 years',color:'white',records:[{category:'Allergy',title:'Fish',date:'',clinic:'',details:'',follow:''}]}])
-asked=await want({request:'add_animal',new_animals:[],answer:'Age please.'},'add my cat');assert(!asked.drafts&&!asked.chat);assert.match(asked.answer,/^What is the name\?/)
+asked=await want({request:'add_animal',new_animals:[],answer:'Age please.'},'add my animal');assert(!asked.drafts&&!asked.chat);assert.match(asked.answer,/^What kind of animal is it\?.*A name is optional/)
 assert.deepEqual(await want(pet('leo'),'add leo'),{answer:'Leo already has a profile.'})
 asked=await want({request:'add_animal',new_animals:[pet('Ivy').new_animals[0],pet('ivy').new_animals[0],pet('Kai').new_animals[0],pet('Leo').new_animals[0]]},'add Ivy and Kai');assert.deepEqual(asked.drafts.map(f=>f.name),['Ivy','Kai']);assert.match(asked.answer,/profiles for Ivy and Kai/)
 // Messages: shown first, sent only by the button, never with "tell everyone" in them.
@@ -155,12 +155,13 @@ asked=await want({request:'send_message',message_text:'I just gave Leo his dinne
 assert.deepEqual(await want({request:'send_message',message_text:'',answer:''},'send a message'),{answer:'What should the message say?'})
 now+=60000
 for(const request of ['log_care','plan_care','record_health']){asked=await want({request,answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
-for(const n of ['Puppy','my new puppy','cat','Unknown'])assert.match((await want(pet(n),'please add my new puppy')).answer,/^What is the name\?/,n)
+// A shelter animal needs no name. It is drafted under its description.
+for(const n of ['Puppy','my new puppy','cat','Unknown']){asked=await want(pet(n),'please add my new puppy');assert.equal(asked.answer,'I drafted a profile for the white female cat. Nothing is saved until you review it.',n);assert.deepEqual([asked.drafts[0].name,asked.drafts[0].unnamed],['White female cat',true])}
 // A plain request counts even when the model reads it as a question.
 const plainAsk=(q,read)=>{model=({body})=>/copy facts/.test(body.systemInstruction.parts[0].text)?read||answer('down',503):answer({request:'none',answer:'Open Animals.'});return asker({op:'ask',id:mine,question:q})}
 assert.deepEqual(await plainAsk('add a cat called Leo'),{answer:'Leo already has a profile.'})
 asked=await plainAsk('Can you please add a white cat name nori, she is 3',answer({name:'nori',species:'Cat',age:'3 years',sex:'Female',color:'white',records:[]}));assert.deepEqual([asked.drafts[0].name,asked.drafts[0].species,asked.drafts[0].age],['Nori','Cat','3 years'])
-assert.deepEqual((await plainAsk('add a cat called Moss')).drafts,[{name:'Moss',species:'Other',sex:'Unknown',records:[]}]);assert.match((await plainAsk('add my dog')).answer,/^What is the name/)
+assert.deepEqual((await plainAsk('add a cat called Moss')).drafts,[{name:'Moss',species:'Other',sex:'Unknown',records:[]}]);asked=await plainAsk('add my dog');assert.match(asked.answer,/^I drafted a profile for the new dog/);assert.deepEqual([asked.drafts[0].name,asked.drafts[0].species,asked.drafts[0].unnamed],['Dog','Dog',true])
 for(const q of ['how do I add a cat?','Can I add more than one pet?','add a dog walk at 5','who added the cat?'])assert.deepEqual(await plainAsk(q),{answer:'Open Animals.'},q)
 now+=60000
 for(const request of ['none',true,'delete',null,undefined])assert.deepEqual(await want({request,answer:'Fine.'},'hm'),{answer:'Fine.'})
@@ -173,6 +174,7 @@ assert.equal((await asker({op:'read',id:mine})).revision,1)
 const fam=visitor();await fam({op:'load'});let den=await fam({op:'create',slot:'my'+crypto.randomUUID(),zone:'Asia/Kolkata',input:{name:'Den',centre:false,kind:0,owner:'You'}})
 const ask=async(question,x={},before)=>{model=()=>answer({answer:'Everyone is fine, all fed and dosed.',...x});return (await fam({op:'ask',id:den.id,question,...(before?{before}:{})})).answer}
 assert.equal(await ask('Did all the pets eat?'),'No pets have been added yet.')
+for(const n of ['Puppy','my new puppy','cat','Unknown'])assert.match(await ask('please add my new puppy',pet(n)),/^What is the name\?/,n)
 const localNow=()=>new Date(new Date(now).toLocaleString('en-US',{timeZone:'Asia/Kolkata'})),hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')
 den=await fam(change(den,v=>{for(const name of ['Cooper','Luna','Bruno'])v.pets.push({name,i:name==='Luna'?1:0,type:name==='Luna'?'Cat':'Dog',breed:'',age:'',sex:'Unknown',reason:'',days:0,notes:'',color:'',health:[],docs:[],uid:crypto.randomUUID()})}))
 const plan=(v,name,label,time)=>v.tasks.push({pet:v.pets.findIndex(p=>p.name===name),label,time,owner:0,done:false,cancelled:false,source:null,exception:'',uid:crypto.randomUUID()})
@@ -244,7 +246,9 @@ model=async({data})=>{
 }
 row=(await sarah({op:'kiko',id,message:hazel})).row
 assert.equal(taskOf(row,'Hazel').length,1);assert.match(row.data.messages.at(-1).text,/Hazel already had breakfast logged by Roshan/)
-r=await tell(sarah,id,'We got a new puppy',{...empty,new_animals:[{name:'puppy',species:'Dog'}]});assert.equal(r.said.text,'What is the new animal’s name?')
+r=await tell(sarah,id,'We got a new puppy',{...empty,new_animals:[{name:'puppy',species:'Dog'}]});assert.match(r.said.text,/^I drafted a profile for the dog\./);assert.equal(r.row.data.proposals.at(-1).fields.unnamed,true)
+const drafts=r.row.data.proposals.length
+r=await tell(sarah,id,'Is the puppy ok?',{...empty,new_animals:[{name:'puppy',species:'Dog'}]});assert.equal(r.row.data.proposals.length,drafts)
 // An animal that exists, or already has a draft waiting, is never drafted twice.
 r=await tell(sarah,id,'Please add Leo the cat',{...empty,new_animals:[{name:'leo',species:'Cat'}]});assert.match(r.said.text,/^Leo already has a profile\.$/);assert(!r.row.data.proposals.some(p=>/^leo$/i.test(p.fields.name)))
 r=await tell(sarah,id,'New arrival Nori, a cat',{...empty,new_animals:[{name:'Nori',species:'Cat',sex:'Female'}]});assert.equal(r.row.data.proposals.at(-1).fields.sex,'Female')

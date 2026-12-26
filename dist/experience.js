@@ -31,6 +31,7 @@ function centreDemo(key){
  s.pets.forEach((p,i)=>p.tint=i%5);seedPhotos()
  msg(team[0],'I checked the first enclosure. The others still need a check.','8:00 AM')
  s.tasks=s.pets.map((p,i)=>task(i,'Enclosure check','08:00',i%team.length,!i,i?-1:0))
+ seedCentre(wild)
 }
 function createSpace(index){
  form('Name your workspace',field(kind?'Centre name':'Family name','name'),d=>{
@@ -208,6 +209,7 @@ function petPreview(){
  $('preview').innerHTML=picture(temp,108)
  $('carePreview').innerHTML=v===''?'':careGuide({i:+v,type:types[v]})
  $('removePetPhoto').hidden=!media(temp)
+ careSpecies();if(s.centre)nameHint()
  for(let b of $('speciesCards').children)b.classList.toggle('active',b.textContent===types[v])
  requestAnimationFrame(()=>Crew.greet(document.querySelector('#preview .friend')))
 }

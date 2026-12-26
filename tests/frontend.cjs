@@ -2,15 +2,18 @@ const path=require('node:path')
 const assert=require('assert'),fs=require('fs')
 let app={},modal={close(){},showModal(){}}
 const document={body:{classList:{toggle(){},contains(){return false}}},getElementById:k=>k==='modal'?modal:k==='app'?app:k==='toast'?{}:null},history={replaceState(){},pushState(){}},window={scrollTo(){}},location={},setTimeout=()=>{},setInterval=()=>{},addEventListener=()=>{},requestAnimationFrame=()=>{},sessionStorage={setItem(){}},localStorage={},Crew={art:(i)=>'<avatar>'+i+'</avatar>'}
-eval(['intake','experience','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
+eval(['records','intake','experience','cards','app'].map(n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8')).join('\n')+`
 assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
 go('modes');assert.match(app.innerHTML,/Explore demo.*Start from scratch/s)
 enterMode('demo')
 for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  start(key)
+ // The mixed family and the wildlife demo each open with one overdue cleaning job.
+ assert.equal(lateCleaning().length,['family2','wild'].includes(key)?1:0,key)
  for(let i=0;i<5;i++)nav(i)
  brief()
- if(key!=='shelter')assert(!modal.innerHTML.includes('Health to know'))
+ // Vaccine dates on the demo cards belong in the brief. Without any, the heading stays away.
+ if(key!=='shelter')assert.equal(modal.innerHTML.includes('Health to know'),s.pets.some(p=>(p.health||[]).some(r=>r.follow)),key)
  else{
   const clinic='Willow Creek demo clinic'
   const five=new Date()
@@ -43,6 +46,7 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  assert.equal(s.tasks.length,32);clarify();resolveFeed(true);assert.equal(alerts(),1);undo();resolveFeed(false);assert.equal(alerts(),0)
  tryMed();assert.equal(s.med[0].pet,12);assert.equal(alerts(),1);assert(medHistory(12).includes('unconfirmed'))
  }else if(!s.centre){
+ s.routines=[]
  plan(task(0,'BREAKFAST','09:00',1));assert.equal(alerts(),1);skipMeal(0);assert.equal(alerts(),0);undo();undo();assert(!s.repeats)
  }
 }
@@ -68,7 +72,7 @@ assert.equal(Object.fromEntries(extract('Olive is a 5-year-old female tortoise.'
 // Each pass starts with a new demo state.
 db=blank();histories.clear()
 
-enterMode('demo');start('family2');tryMed()
+enterMode('demo');start('family2');s.routines=[];tryMed()
 let callback; form=(title,body,fn)=>callback=fn
 verified(0,true);let input={pet:'0',when:'00:00',by:'1',source:'James Miller',checked:'on'}
 for(let bad of [{when:'24:00'},{source:'x'},{by:'0'}]){callback({...input,...bad});assert.equal(alerts(),1)}

@@ -168,3 +168,28 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}
 .drafts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
 .consent span small{margin-top:2px}
 #found .consent{margin:10px 0;align-items:flex-start}
+.careCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px;margin:14px 0}
+.careCard{margin:0;padding:14px}
+.careCard h3{margin:0}
+.careCard .item{gap:6px}
+.careCard .item small{display:block}
+.careCard .cardState{color:var(--ink)}
+.careCard .isDone .cardState{color:var(--sub)}
+.careCard .item.notice,.careCard .item.warning{background:var(--warm);border-radius:14px;padding:10px;margin:6px 0;border:0}
+.careCard .item.warning{box-shadow:inset 4px 0 0 var(--rust)}
+.kikoAsk h3{display:flex;align-items:center;gap:8px}
+.askRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.askRow>:first-child{flex:1 1 130px;min-width:0}
+.notice .askRow button+button{margin:0}
+.kikoAsk .askRow>:first-child{flex-basis:100%}
+.dialogBody:has(#response:not(:empty)) .askList{display:none}
+.askList{padding:12px;margin:8px 0}
+.askList span{font-size:15px}
+#careIntake{padding:14px;margin:14px 0}
+.careStep{border-top:1px solid var(--line);margin:0;padding:10px 0}
+.careStep summary{font-weight:700;padding:6px 0}
+.cardLine{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;align-items:end;margin:8px 0;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.cardLine>b{align-self:center}
+.cardLine label{margin:0;min-width:0}
+.cardLine input,.cardLine select{width:100%;min-width:0;box-sizing:border-box}
+.cardLine>button{justify-self:start}

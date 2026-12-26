@@ -1,4 +1,4 @@
-const labels={name:'Name',type:'Animal type',breed:'Breed or species',sex:'Sex',age:'Age',color:'Color',notes:'Care notes',reason:'Admission reason',days:'Days in care'}
+const labels={name:'Name',type:'Animal type',breed:'Breed or species',sex:'Sex',age:'Age',color:'Color',notes:'Care notes',reason:'Admission reason',days:'Days in care',arrived:'Arrival date',until:'Expected end date',tag:'Cage or collar tag'}
 const speciesMap={dog:0,puppy:0,canine:0,cat:1,kitten:1,feline:1,bird:2,parrot:2,budgie:2,rabbit:3,bunny:3,lizard:4,gecko:4,tortoise:5,fish:6,horse:7,hamster:8,deer:10,owl:11,fox:12,frog:13,'hermit crab':14,snake:15,elephant:16,dolphin:17}
 const genders=['Unknown','Female','Male']
 function extract(text){
@@ -10,11 +10,13 @@ function extract(text){
   else {put('type',9);put('breed',v)}
  }
  for(let line of text.split(/[\n;]+/)){
-  let m=line.trim().match(/^(?:pet |patient |animal )?(name|patient|intake id|species|type|breed|sex|gender|age|colou?r|(?:care )?notes?|admission reason|days in care)\s*[:=]\s*(.+)$/i)
+  let m=line.trim().match(/^(?:pet |patient |animal )?(name|patient|intake id|species|type|breed|sex|gender|age|colou?r|(?:care )?notes?|admission reason|days in care|arrival date|arrived)\s*[:=]\s*(.+)$/i)
   if(m){
    let k=m[1].toLowerCase(),v=m[2].trim().replace(/\.$/,'')
    if(k==='species'||k==='type')species(v)
    else if(/sex|gender/.test(k))put('sex',/^f(?:emale)?\b/i.test(v)?1:/^m(?:ale)?\b/i.test(v)?2:null)
+   else if(k==='days in care'&&/^\d{1,5}$/.test(v))put('arrived',localDay(-v))
+   else if(/^arriv/.test(k))put(/^\d{4}-\d\d-\d\d$/.test(v)&&v<=localDay()?'arrived':'notes',/^\d{4}-\d\d-\d\d$/.test(v)&&v<=localDay()?v:'Arrived '+v)
    else put(/note/.test(k)?'notes':/name|patient|id/.test(k)?'name':/color|colour/.test(k)?'color':k==='admission reason'?'reason':k==='days in care'?'days':k,v)
    continue
   }
@@ -47,7 +49,7 @@ function chooseAnimal(){
 function intakeUI(mode){
  return '<div class=tools>'+btn('Upload a PDF',"panel(1)",'soft')+btn('Describe to Kiko',"panel(2)",'soft')+'</div>'+
  '<div class=intake id=pdfPanel '+(mode==='pdf'?'':'hidden')+'><label>Read a text PDF<input type=file accept="application/pdf" onchange="readRecord(this.files[0]);this.value=\'\'"></label>'+(s.demo?btn('Try Olive’s PDF','readRecord()')+' <a href="olive-intake.pdf" target=_blank rel=noopener>View PDF</a>':'')+'<small>Up to 8 MB and 20 pages. Scans need manual entry.</small></div>'+
- '<div class=intake id=wordsPanel '+(mode==='describe'?'':'hidden')+'><label>Describe your animal<textarea id=description maxlength=3000 rows=3 placeholder="Name, species, age and care notes"></textarea></label>'+btn('Fill from description','describePet()','primary')+' '+(s.demo?btn('Try example',"document.getElementById(\'description\').value=\'Olive is a 5-year-old female tortoise.\'"):'')+'</div>'+
+ '<div class=intake id=wordsPanel '+(mode==='describe'?'':'hidden')+'><label>Describe your animal<textarea id=description maxlength=3000 rows=3 placeholder="Name, species, age, meals, medicine, vaccines and cleaning"></textarea></label>'+btn('Fill from description','describePet()','primary')+' '+(s.demo?btn('Try example',"document.getElementById(\'description\').value=\'Olive is a 5-year-old female tortoise.\'"):'')+'</div>'+
  '<div role=status id=result></div><div id=clashes></div><div id=files></div><div id=found></div>'
 }
 function panel(n){$('pdfPanel').hidden=n!==1;$('wordsPanel').hidden=n!==2;if(n===2)$('description').focus()}
@@ -63,11 +65,11 @@ async function describePet(){
 // Gemini and the built-in rules produce the same list, so one review screen serves both.
 function entriesOf(x){
  const out=[],put=(k,v)=>{if(v!==''&&v!=null)out.push([k,String(v)])}
- put('name',x.name)
+ put('name',x.unnamed?'':x.name)
  if(x.species)put('type',Math.max(0,types.indexOf(x.species)))
  put('breed',x.breed)
  if(['Female','Male'].includes(x.sex))put('sex',genders.indexOf(x.sex))
- for(const k of ['age','color','reason','days','notes'])put(k,x[k])
+ for(const k of ['age','color','reason','arrived','notes'])put(k,x[k])
  return out
 }
 function foundRecords(f){
@@ -91,23 +93,26 @@ function decide(k,i){let f=$('editor'),choice=f.conflicts[k][i];fillField(f,k,ch
 async function suggest(text,src){
  const f=$('editor'),read=remote?.ai()?await remote.intake(text):null
  if(!f.isConnected||$('editor')!==f)return
- fillAll(read?entriesOf(read):extract(text),src,read?.records)
+ fillAll(read?entriesOf(read):extract(text),src,read?.records,read?.care)
  if(remote?.ai()&&!read)$('result').textContent+=' Kiko was busy, so simple rules were used.'
 }
-function fillAll(entries,src,records=[]){
+function fillAll(entries,src,records=[],care=null){
  let f=$('editor'),seen=new Set();f.dirty=true
+ if($('careIntake')){const shots=records.filter(r=>r.category==='Vaccination');records=records.filter(r=>r.category!=='Vaccination');fillVaccines(shots.map(v=>({...v,src})));if(shots.length)seen.add('Vaccines')}
  for(const r of records)if(!f.found.some(x=>x.category===r.category&&x.title.toLowerCase()===r.title.toLowerCase()))f.found.push({...r,src})
  if(records.length){seen.add('Medical details');drawFound(f)}
+ for(const part of fillCare(care))seen.add(part)
  for(let [k,v] of entries){
   let el=f.elements.namedItem(k)
-  if(!el||k==='days'&&!/^\d+$/.test(v)){let notes=f.elements.notes;notes.value+=(notes.value?'\n':'')+labels[k]+': '+v;continue}
+  if(!el){let notes=f.elements.notes;notes.value+=(notes.value?'\n':'')+labels[k]+': '+v;continue}
   seen.add(labels[k])
-  if(!el.value.trim()||k==='sex'&&el.value==='0'&&!f.origins[k])fillField(f,k,v,src)
+  if(!el.value.trim()||(k==='sex'&&el.value==='0'||k==='arrived')&&!f.origins[k])fillField(f,k,v,src)
   else if(el.value.trim().toLowerCase()!==v.toLowerCase()){
    let list=f.conflicts[k]??=[{v:el.value,src:f.origins[k]||'Current entry'}]
    if(!list.some(a=>a.v.toLowerCase()===v.toLowerCase()))list.push({v,src})
   }
  }
+ nameHint()
  $('result').textContent=seen.size?'Review '+[...seen].join(', ').toLowerCase()+'. Check for missing details.':'Kiko found no matching fields. Try labeled lines like “Name: Olive” or fill in manually.'
  drawChoices()
 }

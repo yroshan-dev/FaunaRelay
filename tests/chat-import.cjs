@@ -7,7 +7,7 @@ const context=vm.createContext({
  sessionStorage:{setItem(){}},localStorage:{},Crew:{art:()=>''},structuredClone
 })
 const run=src=>vm.runInContext(src,context)
-for(let name of ['intake','experience','app'])run(fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8'))
+for(let name of ['records','intake','experience','cards','app'])run(fs.readFileSync(path.join(__dirname,'../dist/'+name+'.js'),'utf8'))
 run("enterMode('demo');start('shelter');nav(3)")
 function paste(v){
  nodes.paste.value=v
