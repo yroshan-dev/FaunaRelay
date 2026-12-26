@@ -65,21 +65,25 @@ If someone asks which medicine or how much to give, say you cannot advise on med
 Write in the language of the newest message. Be warm, plain and brief.`
 const str={type:'string'},animalId={type:'string',description:'Animal id such as A3'}
 const list=(properties,description)=>({type:'array',description,items:{type:'object',properties,required:Object.keys(properties)}})
+const newAnimals=list({name:str,species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,notes:str,allergies:str},'Animals described in the message that are not in the records.')
 const pendingFields={
+ check:{type:'string',enum:['none','meals','medicine'],description:'meals: asks whether one, some or all animals have eaten or been fed today, or who fed them. medicine: asks whether they took, were given, missed, still need or are due medicine today. none: anything else, including which medicine or how much to give, and other days.'},
+ check_animals:{type:'array',items:str,description:'For check, ids of the animals asked about, such as A3. Empty for all animals or a whole group.'},
+ medicine_tasks:{type:'array',items:str,description:'Ids of every task in tasks_today that is a medicine, vaccine or treatment, including brand names. Empty if there are none.'},
  lists_pending:{type:'boolean',description:'true if the person asks which animals or tasks are still waiting, left, due, overdue or not done yet, or whether a group such as the birds has been cared for'},
  pending_what:{type:'string',description:'The activity asked about, such as breakfast, or an empty string for everything'},
  pending_species:{type:'string',enum:['',...species],description:'The species asked about, or an empty string for all animals'}}
-const pendingRule='\n- When lists_pending is true, the app writes the full list itself. Leave "answer" empty unless something else was also asked. Never list waiting animals yourself.'
+const pendingRule='\n- When lists_pending is true, the app writes the full list itself. Leave "answer" empty unless something else was also asked. Never list waiting animals yourself.\n- When check is not "none", the app also writes that answer itself. Leave "answer" empty.'
 const chatSchema={type:'object',properties:{
  done:list({animal:animalId,task:{type:'string',description:'Matching task id such as T7, or an empty string'},what:{type:'string',description:'Short activity name, such as Breakfast'}},'Care the author says is already finished today. One entry per animal.'),
  plan:list({animal:animalId,what:str,time:{type:'string',description:'24-hour HH:MM, or an empty string if no time was given'},caregiver:{type:'string',description:'Caregiver id if one was named, or an empty string'}},'Care the author asks to schedule later today.'),
  concerns:list({animal:animalId,what:{type:'string',description:'The sign in two to six words, such as Vomiting since morning'},urgent:{type:'boolean'}},'Signs of illness, injury or danger reported now.'),
  medicine:list({animal:animalId},'Animals whose medicine the author says was given, may have been given or was missed.'),
  records:list({animal:animalId,category:{type:'string',enum:healthKinds},title:str,details:str},'Lasting medical facts, such as an allergy or a vaccination.'),
- new_animals:list({name:str,species:{type:'string',enum:species},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,notes:str,allergies:str},'Animals described in the message that are not in the records.'),
+ new_animals:newAnimals,
  ...pendingFields,
  answer:{type:'string',description:'See the rules. Often empty.'}
-},required:['done','plan','concerns','medicine','records','new_animals','lists_pending','pending_what','pending_species','answer']}
+},required:['done','plan','concerns','medicine','records','new_animals','check','check_animals','medicine_tasks','lists_pending','pending_what','pending_species','answer']}
 const chatRules=kikoRules+`
 Read "newest_message". Earlier messages are only for context, so never act on them again.
 Fill the lists only with what the newest message clearly states.
@@ -94,7 +98,7 @@ function appGuide(d,who){
  return '\n\nAPP GUIDE for this person'+(sitter?', who is visiting as a pet sitter':who.owner?', who owns this workspace':', who joined by invite')+':\n'+[
   'Tabs: Home, '+tab+', Planner, Chat and '+people+'. At the top of every page: Ask Kiko, Alerts (the bell) and User profile.',
   sitter?'A pet sitter cannot add or edit pets, add records or invite people. Only the owner can.':
-  'Add another '+pet+': open '+tab+' and tap "+ Add profile", or tap "+ Add '+pet+'" on Home. Then choose "Fill in manually", "Upload a PDF" or "Describe to Kiko". These three can be combined. Or describe the '+pet+' in Chat and review the profile Kiko drafts. Every workspace can hold more than one '+pet+', even one started as "'+(centre?'Single species':'One pet')+'". That choice is only a starting layout.',
+  'Add another '+pet+': open '+tab+' and tap "+ Add profile", or tap "+ Add '+pet+'" on Home. Then choose "Fill in manually", "Upload a PDF" or "Describe to Kiko". These three can be combined. Or describe the '+pet+' in Chat or Ask Kiko and review the profile Kiko drafts. Every workspace can hold more than one '+pet+', even one started as "'+(centre?'Single species':'One pet')+'". That choice is only a starting layout.',
   ...(sitter?[]:['Change or remove a '+pet+': open its profile from '+tab+', then tap "Edit profile" or "Archive". Archived profiles can be restored. Profiles cannot be deleted.',
    'Add an allergy, vaccination or vet visit: open the profile and tap "+ Add record", or say it in Chat and tap "Add to medical history" under Kiko\'s reply.',
    'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".']),
@@ -115,13 +119,18 @@ How to use the guide:
 - If it is listed as NOT AVAILABLE, say plainly that the app cannot do that yet, then name the closest thing it can do.
 - If the guide does not cover it at all, say you are not sure about that one and suggest "Take a tour" inside Ask Kiko. Never guess a button, menu or setting.`
 }
-const askSchema={type:'object',properties:{...pendingFields,request:{type:'string',enum:['none','add_animal','log_care','plan_care','record_health'],description:'What the person asks you to do now, or tells you about so that it is recorded. none for any question, including how to do something themselves.'},new_animal_name:{type:'string',description:'For add_animal, the name given in the newest question, or an empty string if it gives none.'},answer:{type:'string',description:'At most three short sentences of plain text'}},required:['lists_pending','pending_what','pending_species','request','new_animal_name','answer']}
+const askSchema={type:'object',properties:{...pendingFields,
+ request:{type:'string',enum:['none','add_animal','send_message','log_care','plan_care','record_health'],description:'What the person asks you to do now, or tells you about so that it is recorded. send_message: they want something told or sent to the others. none for any question, including how to do something themselves.'},
+ new_animals:newAnimals,
+ message_text:{type:'string',description:'For send_message, the message as the person would post it, in their own words and language, without "tell everyone". Start with the name if it is for one person. Add nothing. Otherwise empty.'},
+ answer:{type:'string',description:'At most three short sentences of plain text'}
+},required:['check','check_animals','medicine_tasks','lists_pending','pending_what','pending_species','request','new_animals','message_text','answer']}
 const askRules=kikoRules+`
 Answer "question". For care questions, use the records. Name the person and time when the records show them. Give a date only if that same fact has one.
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
 "earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
 This is the Ask Kiko window, not Chat. Never call it Chat and never say "here in Chat". Nothing is saved from here, so never claim that you added, logged or planned anything.
-When someone asks you to do something, or simply tells you about care or an animal to record, set "request" and leave "answer" empty, unless they describe signs of illness, injury or danger: then use "answer" to say in one sentence to contact a vet, at once if it is urgent. The app writes the reply and shows a button that posts their newest question in Chat, where you can do it. If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
+When someone asks you to do something, or simply tells you about care or an animal to record, set "request" and leave "answer" empty, unless they describe signs of illness, injury or danger: then use "answer" to say in one sentence to contact a vet, at once if it is urgent. The app writes the reply and shows a button to review, send or record it. For add_animal, fill "new_animals" with what they told you, also using "earlier" if they are finishing an earlier request. If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
 For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
  name:str,species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},
@@ -135,8 +144,13 @@ If several animals are described, use the first one.`
 // Medicine questions always get this, whatever the model says or leaves out.
 const askVet='I can’t advise on medicine or doses. Call a vet before giving anything. Some human medicines, such as paracetamol and ibuprofen, can kill pets.'
 const drug=/\b(paracetamol|acetaminophen|tylenol|crocin|dolo|ibuprofen|brufen|aspirin|naproxen|diclofenac|meloxicam|antibiotics?|amoxicillin|painkillers?|steroids?|dewormer|insulin)\b/i
+// Too much, twice or the wrong one is an emergency question, never a status check.
+const overdose=/\b(too (?:much|many)|overdos\w*|by (?:mistake|accident)|accidentally|(?:had|given|gave|got|took|taken)\b[^.!?\n]*\btwice\b(?! (?:a|per|daily|every))|wrong (?:\w+ )?(?:meds?|medicines?|medications?|tablets?|pills?|doses?))\b/i
 const asksDose=t=>{
  const about=medication(t)||drug.test(t)
+ if(about&&overdose.test(t))return true
+ if(medStatus(t))return false
+ if(about&&(/\bcan (?!you\b|we\b|some\w*|any\w*|every\w*)[\p{L}'’-]+ (?:have|take|eat|get|use|be given)\b/iu.test(t)||/\bis\b.*\b(?:safe|ok|okay|good)\b/i.test(t)||/\bshould (?!be\b|have\b|get\b|take\b)[\p{L}'’-]+ (?:have|take|get|give|be given|stop)\b/iu.test(t)||/\bhow often\b/i.test(t)))return true
  return about&&/\b(how (much|many)|what (dose|dosage|amount|quantity)|which|can i|could i|should i|is it (ok|okay|safe|fine)|safe to give|recommend|double)\b/i.test(t)||/\b(dose|dosage)\b.*\?/i.test(t)
 }
 // Asked to do something in Ask Kiko, the person gets a button that posts it in Chat.
@@ -147,16 +161,37 @@ const onlyKind=new RegExp('^(?:(?:my|our|a|an|the|new|another|little|baby)\\s+)*
 const petName=x=>{const name=tidy(clip(x,120));return onlyKind.test(name)||/^(unknown|none|unnamed|n\/a)$/i.test(name)?'':name}
 // A plain "add a cat called Luna" is always a request, even if the model reads it as a question.
 const addsPet=new RegExp('^(?:(?:hi|hey|hello|ok|okay|kiko|please|can you|could you|would you|will you|i want to|i want you to|i would like to|i’d like to|i\'d like to)[\\s,]+)*(?:please\\s+)?(?:add|register)\\s+(?:[\\w-]+\\s+){0,5}?(?:'+petWords+')\\b(?!\\W*s?\\s*(?:task|record|note|allerg|vaccin|walk))','i')
+// "Tell everyone ..." is a message even if the model reads it as something else.
+const tells=/^(?:(?:hey|hi|kiko|please|can you|could you|will you|would you)[\s,]+)*(?:(?:tell|inform|message|text|let|notify)\s+(?:everyone|everybody|them all|(?:the|my|our)\s+(?:team|family|group|others|household|caregivers?))\s+(?:know\s+)?|(?:send|post|write)\s+(?:(?:this|a)\s+)?(?:message\s+)?(?:in|to)\s+(?:the\s+)?(?:chat|group|everyone|team|family)\s*)(?:that\s+|saying\s+)?[:,-]?\s*(.+)$/is
+// Copies a described animal into profile fields. Chat and Ask Kiko share it.
+function draftFields(x,name){
+ const f={name,species:species.includes(x.species)?x.species:'Other',sex:['Female','Male'].includes(x.sex)?x.sex:'Unknown',notes:clip(x.notes,1000)}
+ for(const k of ['breed','age','color'])f[k]=clip(x[k],120)
+ const allergies=clip(x.allergies,200)
+ return {...f,records:allergies&&!/^(none|no|unknown)\b/i.test(allergies)?[{category:'Allergy',title:tidy(allergies),date:'',clinic:'',details:'',follow:''}]:[]}
+}
 function askRequest(d,x,question){
- const kinds=['add_animal','log_care','plan_care','record_health'],kind=kinds.includes(x?.request)?x.request:addsPet.test(question.trim())?'add_animal':''
+ const q=question.trim(),told=tells.exec(q)?.[1]
+ const kinds=['add_animal','send_message','log_care','plan_care','record_health'],kind=told?'send_message':kinds.includes(x?.request)?x.request:addsPet.test(q)?'add_animal':''
  if(!kind)return null
+ if(kind==='send_message'){
+  const post=tidy(clip(x?.message_text,300)||clip(told,300))
+  return post?{text:'Ready to send: “'+post+'”',chat:true,post}:{text:'What should the message say?'}
+ }
  if(kind!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
  if(d.info.sitter)return {text:'Only the owner can add a pet here.'}
- const name=petName(x.new_animal_name)||petName(/\b(?:called|named?)\s+(?:is\s+)?([\p{L}'’-]+)/iu.exec(question)?.[1]),same=y=>y.name.toLowerCase()===name.toLowerCase()
- if(!name)return {text:'What is the name? Write it all in one message, with the kind of animal, age and any allergies you know.'}
- if(d.animals.some(same))return {text:name+' already has a profile.'}
- if((d.proposals||[]).some(p=>p.open&&p.kind==='animal'&&same(p.fields)))return {text:'A draft profile for '+name+' is already waiting for your review in Chat.'}
- return {text:'Tap “Send to Chat” and I’ll draft a profile for '+name+' there. You review it before it is saved.',chat:true}
+ const say=[],drafts=[],said=petName(/\b(?:called|named?)\s+(?:is\s+)?([\p{L}'’-]+)/iu.exec(q)?.[1])
+ let found=listOf(x?.new_animals).slice(0,3).map(v=>[petName(v.name),v]).filter(([name])=>name)
+ if(!found.length&&said)found=[[said,null]]
+ if(!found.length)return {text:'What is the name? Write it all in one message, with the kind of animal, age and any allergies you know.'}
+ for(const [name,v] of found){
+  const same=y=>y.name.toLowerCase()===name.toLowerCase()
+  if(d.animals.some(same))say.push(name+' already has a profile.')
+  else if((d.proposals||[]).some(p=>p.open&&p.kind==='animal'&&same(p.fields)))say.push('A draft profile for '+name+' is already waiting for your review in Chat.')
+  else if(!drafts.some(same))drafts.push(v?draftFields(v,name):{name,read:true})
+ }
+ if(drafts.length)say.unshift('I drafted '+(drafts.length>1?'profiles':'a profile')+' for '+names(drafts.map(f=>f.name))+'. Nothing is saved until you review it.')
+ return {text:say.join('\n'),drafts}
 }
 // "How much?" straight after a medicine question is still a medicine question.
 const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
@@ -183,13 +218,109 @@ function pendingList(d,x){
   const last=[...new Set(all.map(t=>lookup(d.messages,t.source)?.by).filter(Boolean))]
   return 'Nothing is waiting. '+(all.length===1?'The '+topic+' is':'All '+all.length+' '+(topic==='task'?'tasks are':topic==='meal'?'meals are':topic+' tasks are'))+' logged'+(last.length?' by '+names(last):'')+'.'
  }
+ return stillWaiting(d,open)
+}
+function stillWaiting(d,open){
  const groups=new Map()
  for(const t of open.sort((a,b)=>a.time.localeCompare(b.time))){
   const key=t.label.toLowerCase()+'|'+t.owner
   if(!groups.has(key))groups.set(key,{label:t.label,owner:lookup(d.caregivers,t.owner)?.name||'',time:t.time,names:[]})
-  groups.get(key).names.push(animal(t).name)
+  groups.get(key).names.push(lookup(d.animals,t.animal).name)
  }
  return 'Still waiting ('+open.length+'):\n'+[...groups.values()].map(g=>'• '+g.label+': '+names(g.names)+' · '+g.owner+', from '+spoken(g.time)).join('\n')
+}
+
+// "Did everyone eat?" and "did they take their medicine?" go through every animal in
+// the records, so one without a plan is named instead of silently left out.
+const asWho=t=>t.replace(new RegExp('\\b(?:which|how many)\\s+(?:of\\s+)?(?:(?:the|our|my)\\s+)?(?:'+petWords+')\\b','gi'),'who')
+const isAsk=t=>/^\W*(?:all|every\w*)\b[^.!\n]*\?/i.test(t.trim())||asWho(t).split(/[.!?\n]+/).some(x=>/^\W*(?:(?:hey|hi|ok|okay|and|so|kiko|also|please|check|tell me|can you (?:check|see|tell me)|do you know)[\s,]+(?:(?:if|whether)\s+)?)*(?:who\b|(?:did|does|do|has|have|is|are|was|were|any\w*)\b(?!\s+(?:give|given|fed|feed|taken|had|done|logged)\b))/i.test(x.trim()))
+const otherDay=/\b(yesterday|tomorrow|last (?:night|week|month|time)|days? ago|ever|usually)\b/i
+function medStatus(t){
+ const w=asWho(t)
+ return (medication(w)||drug.test(w))&&isAsk(t)&&/\b(take|takes|took|taken|had|have|has|give|given|gave|get|got|gets|received?|needs?|due|left|missed|confirmed|done|waiting|pending|planned)\b/i.test(w)&&!/\b(how|what|which|can i|could i|should|safe|ok to|okay to|recommend|double|half|mg|ml|instead|another|more|extra|twice)\b/i.test(w)&&!overdose.test(w)
+}
+const mealStatus=t=>isAsk(t)&&/\b(eat|eaten|ate|fed|(?:did|does|has|have)\b.*\bfeed|breakfast|lunch|dinner|supper|meals?)\b/i.test(t)&&!/\b(what|why|how|can|could|should|safe|allerg\w*)\b/i.test(asWho(t))
+const mealIn=t=>/breakfast/i.test(t)?'breakfast':/lunch/i.test(t)?'lunch':/dinner|supper/i.test(t)?'dinner':''
+const spokenOf=t=>' '+t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim()+' '
+function askedAbout(d,x,q,ids){
+ const live=d.animals.filter(a=>!a.archived),text=spokenOf(q),named=live.filter(a=>text.includes(spokenOf(a.name)))
+ const nick={Dog:'pupp(?:y|ies)|pups?',Cat:'kittens?|kitt(?:y|ies)',Rabbit:'bunn(?:y|ies)',Bird:'parrots?'}
+ const kinds=species.filter(k=>k!=='Other'&&new RegExp('\\b(?:'+k+'s?'+(nick[k]?'|'+nick[k]:'')+')\\b','i').test(q))
+ if(named.length&&!/\b(except|apart from|besides|other than)\b/i.test(q))return {list:named,noun:'',one:true}
+ let list=live,noun=d.info.centre?'animals':'pets'
+ if(kinds.length){list=live.filter(a=>kinds.includes(a.type));if(kinds.length===1)noun=kinds[0]==='Fish'?'fish':kinds[0].toLowerCase()+'s'}
+ else if(!/\b(all|every\w*|each|any\w*|who|pets|animals)\b/i.test(asWho(q))){
+  const picked=(Array.isArray(x?.check_animals)?x.check_animals:[]).map(i=>lookup(live,ids?.get(i))).filter(Boolean)
+  if(picked.length)return {list:[...new Set(picked)],noun:'',one:true}
+ }
+ return {list:list.filter(a=>!named.includes(a)),noun}
+}
+function careCheck(d,x,text,ids,zone,now){
+ if(asksDose(text)||otherDay.test(text))return ''
+ // "I fed Rio. Who still needs breakfast?" asks about everyone, so only the question counts.
+ const q=text.split(/(?<=[.!?\n])/).filter(isAsk).join(' ')||text
+ const parts=[]
+ if(mealStatus(q)||x?.check==='meals')parts.push(checkMeals(d,x,q,ids,zone,now))
+ if(medStatus(q)||x?.check==='medicine')parts.push(checkMedicine(d,x,q,ids))
+ return parts.join('\n')
+}
+const yesNo=q=>!/\b(who|any\w*)\b/i.test(asWho(q))&&/\b(did|has|have|is|are|was|were)\b/i.test(q)
+const asksMissing=q=>/\b(still|left|needs?|waiting|pending|missed|due|not)\b|n['’]t\b/i.test(q)
+const when=m=>hour(m?.time)?' at '+spoken(m.time):''
+function checkMeals(d,x,q,ids,zone,now){
+ const {list,noun,one}=askedAbout(d,x,q,ids),kind=mealIn(q)||mealIn(clip(x?.pending_what,80))||'meal',clockNow=Records.local(zone,now).slice(11,16)
+ if(!list.length)return noun&&d.animals.some(a=>!a.archived)?'There are no '+noun+' in the records.':'No pets have been added yet.'
+ const fed=[],wait=[],none=[],other=[]
+ for(const a of list){
+  const rows=d.tasks.filter(t=>t.day===d.day&&!t.cancelled&&t.animal===a.id&&meal(t.label))
+  const done=rows.filter(t=>t.done).map(t=>({a,t,m:lookup(d.messages,t.source)})),open=rows.filter(t=>!t.done)
+  const mine=v=>kind==='meal'||meal(v.label)===kind,had=done.filter(v=>mine(v.t)).at(-1)
+  const due=open.filter(t=>mine(t)&&(kind!=='meal'||!had||t.time<clockNow))
+  if(due.length)wait.push(...due)
+  if(had&&!(kind==='meal'&&due.length))fed.push(had)
+  if(had||due.length)continue
+  const generic=done.filter(v=>meal(v.t.label)==='meal').at(-1),later=open.find(t=>meal(t.label)==='meal')
+  if(generic)other.push(generic);else if(later)wait.push(later);else none.push(a.name)
+ }
+ const say=v=>v.a.name+' '+(meal(v.t.label)==='meal'?'was fed':'had '+meal(v.t.label))+when(v.m)+(v.m?.by?', logged by '+v.m.by:'')+'.'
+ const by=[...new Set(fed.map(v=>v.m?.by).filter(Boolean))],topic=kind==='meal'?'a meal':kind
+ const all=!wait.length&&!none.length&&!other.length
+ const fedText=!fed.length?'':fed.length<4?fed.map(say).join(' '):(fed.length===list.length?'All '+list.length:fed.length+' of '+list.length)+' '+(noun||'pets')+' have had '+topic+(by.length?', logged by '+names(by):'')+'.'
+ const missing=asksMissing(q),lead=missing?all?'Nobody is waiting. ':'':yesNo(q)?all?'Yes. ':'Not yet. ':''
+ const waitText=wait.length>3?stillWaiting(d,wait):wait.map(t=>lookup(d.animals,t.animal).name+'’s '+t.label.toLowerCase()+' is still waiting, assigned to '+(lookup(d.caregivers,t.owner)?.name||'nobody')+' for '+spoken(t.time)+(t.time<clockNow?', so it is overdue':'')+'.').join(' ')
+ return [(lead+(missing&&!all?'':fedText)).trim(),waitText,
+  other.map(v=>v.a.name+' has no '+kind+' record, but was fed'+when(v.m)+(v.m?.by?' by '+v.m.by:'')+'.').join(' '),
+  none.length?'I have no '+(kind==='meal'?'meal':kind)+' record today for '+names(none)+', and none is planned.':''].filter(Boolean).join('\n').replace(/^Not yet\.\n/,'Not yet. ')
+}
+function checkMedicine(d,x,q,ids){
+ const {list,noun,one}=askedAbout(d,x,q,ids),marked=new Set((Array.isArray(x?.medicine_tasks)?x.medicine_tasks:[]).map(i=>ids?.get(i)).filter(Boolean))
+ if(!list.length)return noun&&d.animals.some(a=>!a.archived)?'There are no '+noun+' in the records.':'No pets have been added yet.'
+ const isMed=t=>medication(t.label)||drug.test(t.label)||marked.has(t.id)&&!meal(t.label)
+ const given=[],open=[],none=[],hint=[]
+ for(const a of list){
+  const seen=new Set(),before=given.length+open.length
+  const sure=(id,label)=>{const m=lookup(d.messages,id);if(m&&m.day===d.day&&!seen.has(id)){seen.add(id);given.push(a.name+'’s '+label+' is confirmed as given'+when(m)+(m.by?', by '+m.by:'')+'.')}}
+  for(const t of d.tasks.filter(t=>t.day===d.day&&!t.cancelled&&t.animal===a.id&&isMed(t))){
+   if(t.done)sure(t.source,t.label);else open.push(a.name+'’s '+t.label+' is still waiting, assigned to '+(lookup(d.caregivers,t.owner)?.name||'nobody')+' for '+spoken(t.time)+'.')
+  }
+  for(const r of d.reports.filter(r=>r.animal===a.id)){
+   const m=lookup(d.messages,r.message)
+   if(r.outcome==='Given')sure(r.confirmation,'medicine')
+   else if(!r.outcome)open.push(a.name+'’s medicine is not confirmed. '+(m?.by||'Someone')+' mentioned it'+when(m)+', so check it in Alerts.')
+   else if(r.outcome==='Not given'&&(!r.followUp||lookup(d.messages,r.confirmation)?.day===d.day))open.push(a.name+' missed a dose.'+(r.followUp?' A follow-up is recorded.':' Check it in Alerts.'))
+  }
+  if(given.length+open.length>before)continue
+  none.push(a.name)
+  const noted=[a.notes,...d.medical.filter(r=>r.animal===a.id&&!['Allergy','Vaccination'].includes(r.category)).map(r=>r.title+' '+r.details)].some(v=>v&&(medication(v)||drug.test(v)))
+  if(noted)hint.push(a.name)
+ }
+ const loose=d.reports.filter(r=>!r.animal&&!r.outcome).length,missing=asksMissing(q)&&!/\bneeds?\b/i.test(q)||/\bstill\b/i.test(q),clear=!open.length&&!loose
+ const lead=!given.length&&!open.length?'':missing?clear?'Nobody is waiting. ':'':yesNo(q)?clear?none.length?'Yes, all the planned medicine is confirmed. ':'Yes. ':'Not yet. ':''
+ const noneText=!none.length?'':none.length===list.length&&!one?'No medicine is planned or recorded for any '+(noun==='fish'?noun:(noun||'pets').replace(/s$/,''))+' today.':'No medicine is planned for '+(none.length>6?'the other '+none.length+' '+(noun||'pets'):names(none))+' today.'
+ return [(lead+(missing&&!clear?'':given.join(' '))).trim(),open.join('\n'),
+  loose?(loose>1?loose+' medicine messages are':'One medicine message is')+' not matched to a pet yet. Check Alerts.':'',noneText,
+  hint.length?'The records for '+names(hint)+' mention medicine, so check them.':'',
+  one&&/\b(needs?|supposed|require)/i.test(q)?'Only a vet can decide what '+names(list.map(a=>a.name))+' needs.':''].filter(Boolean).join('\n').replace(/^Not yet\.\n/,'Not yet. ')
 }
 
 // Applies the model's suggestions to the records. Returns what Kiko may say.
@@ -273,10 +404,7 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
    if(!name){say.push('What is the new '+(d.info.centre?'animal':'pet')+'’s name?');continue}
    if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
    if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for your review.');continue}
-   const f={name,species:species.includes(x.species)?x.species:'Other',sex:['Female','Male'].includes(x.sex)?x.sex:'Unknown',notes:clip(x.notes,1000)}
-   for(const k of ['breed','age','color'])f[k]=clip(x[k],120)
-   const allergies=clip(x.allergies,200)
-   draft('animal',{fields:{...f,records:allergies&&!/^(none|no|unknown)\b/i.test(allergies)?[{category:'Allergy',title:tidy(allergies),date:'',clinic:'',details:'',follow:''}]:[]}});drafted.push(name)
+   draft('animal',{fields:draftFields(x,name)});drafted.push(name)
   }
   if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. Please review before saving.')
   for(const x of listOf(plan.records).slice(0,6)){
@@ -291,9 +419,9 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  }
  for(const q of skipped)say.push(q)
  const answer=safeAnswer(clip(plan.answer,600),message.text,records)
- const waiting=pendingList(d,plan)
+ const checked=careCheck(d,plan,message.text,ids,zone,now),waiting=checked||pendingList(d,plan)
  if(waiting)say.push(waiting)
- if(answer&&(!skipped.size||asksDose(message.text)))say.push(answer)
+ if(answer&&(!checked||/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)
  if(!say.length)return false
  const reply={id:uuid(),author:null,by:'Kiko',text:say.join('\n').slice(0,3000),time:Records.local(zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
  stamp('messages',reply,zone,d.day,now);d.messages.push(reply)

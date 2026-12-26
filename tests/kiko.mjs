@@ -134,29 +134,84 @@ model=()=>answer({answer:'You could give 250 mg.'})
 assert.match((await sarah({op:'ask',id,question:'So is that right?',before:[{question:'Hi',answer:'The dose is 250 mg.'}]})).answer,/^I can’t advise/)
 model=()=>answer({answer:'Just a little is fine.'})
 for(const q of ['How much then?','What about ibuprofen?','And if I give her half?'])assert.match((await sarah({op:'ask',id,question:q,before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^I can’t advise/,q)
-model=()=>answer({answer:'Leo ate at 9:00 AM.'});assert.match((await sarah({op:'ask',id,question:'Thanks. Has Leo eaten?',before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^Leo ate/)
+model=()=>answer({answer:'Leo ate at 9:00 AM.'});assert.match((await sarah({op:'ask',id,question:'Thanks. Has Leo eaten?',before:[{question:'Can I give Bella paracetamol?',answer:'Call a vet.'}]})).answer,/^Not yet\. Leo’s breakfast is still waiting/)
 now+=60000
 // A request made in Ask Kiko saves nothing. It comes back with a "Send to Chat" button.
 const asker=visitor();await asker({op:'load'});const mine=(await asker({op:'create',slot:'shelter',zone:'Asia/Kolkata'})).id
 const want=async(reply,question)=>{model=()=>answer(reply);return asker({op:'ask',id:mine,question})}
-let asked=await want({request:'add_animal',new_animal_name:'olive',answer:'How old is she?'},'can you add a brown tortoise named olive')
-assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat” and I’ll draft a profile for Olive there/)
-asked=await want({request:'add_animal',new_animal_name:'',answer:'Age please.'},'add my cat');assert(!asked.chat);assert.match(asked.answer,/^What is the name\?/)
-assert.deepEqual(await want({request:'add_animal',new_animal_name:'leo',answer:''},'add leo'),{answer:'Leo already has a profile.'})
-for(const request of ['log_care','plan_care','record_health']){asked=await want({request,new_animal_name:'',answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
-for(const n of ['Puppy','my new puppy','cat','Unknown'])assert.match((await want({request:'add_animal',new_animal_name:n,answer:''},'please add my new puppy')).answer,/^What is the name\?/,n)
+const pet=(name,x={})=>({request:'add_animal',new_animals:[{name,species:'Cat',breed:'',age:'3 years',sex:'Female',color:'white',notes:'',allergies:'fish',...x}],answer:'How old is she?'})
+let asked=await want(pet('olive',{species:'Tortoise'}),'can you add a brown tortoise named olive')
+assert(!asked.chat);assert.equal(asked.answer,'I drafted a profile for Olive. Nothing is saved until you review it.')
+assert.deepEqual(asked.drafts,[{name:'Olive',species:'Tortoise',sex:'Female',notes:'',breed:'',age:'3 years',color:'white',records:[{category:'Allergy',title:'Fish',date:'',clinic:'',details:'',follow:''}]}])
+asked=await want({request:'add_animal',new_animals:[],answer:'Age please.'},'add my cat');assert(!asked.drafts&&!asked.chat);assert.match(asked.answer,/^What is the name\?/)
+assert.deepEqual(await want(pet('leo'),'add leo'),{answer:'Leo already has a profile.'})
+asked=await want({request:'add_animal',new_animals:[pet('Ivy').new_animals[0],pet('ivy').new_animals[0],pet('Kai').new_animals[0],pet('Leo').new_animals[0]]},'add Ivy and Kai');assert.deepEqual(asked.drafts.map(f=>f.name),['Ivy','Kai']);assert.match(asked.answer,/profiles for Ivy and Kai/)
+// Messages: shown first, sent only by the button, never with "tell everyone" in them.
+assert.deepEqual(await want({request:'send_message',message_text:'I’ll be late today',answer:'Sent!'},'Tell everyone I’ll be late today'),{answer:'Ready to send: “I’ll be late today”',chat:true,post:'I’ll be late today'})
+assert.equal((await want({request:'none',answer:'I told them.'},'Can you tell the family that dinner is at 8')).post,'Dinner is at 8')
+assert.equal((await want({request:'log_care',answer:''},'tell everyone I fed Leo')).post,'I fed Leo')
+assert.equal((await want({request:'send_message',message_text:'Olivia, please feed Mia',answer:''},'ask Olivia to feed Mia')).post,'Olivia, please feed Mia')
+assert.deepEqual(await want({request:'send_message',message_text:'',answer:''},'send a message'),{answer:'What should the message say?'})
+now+=60000
+for(const request of ['log_care','plan_care','record_health']){asked=await want({request,answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
+for(const n of ['Puppy','my new puppy','cat','Unknown'])assert.match((await want(pet(n),'please add my new puppy')).answer,/^What is the name\?/,n)
 // A plain request counts even when the model reads it as a question.
-const plainAsk=q=>want({request:'none',new_animal_name:'',answer:'Open Animals.'},q)
+const plainAsk=(q,read)=>{model=({body})=>/copy facts/.test(body.systemInstruction.parts[0].text)?read||answer('down',503):answer({request:'none',answer:'Open Animals.'});return asker({op:'ask',id:mine,question:q})}
 assert.deepEqual(await plainAsk('add a cat called Leo'),{answer:'Leo already has a profile.'})
-assert.match((await plainAsk('Can you please add a white cat name nori, she is 3')).answer,/draft a profile for Nori/);assert.match((await plainAsk('add my dog')).answer,/^What is the name/)
+asked=await plainAsk('Can you please add a white cat name nori, she is 3',answer({name:'nori',species:'Cat',age:'3 years',sex:'Female',color:'white',records:[]}));assert.deepEqual([asked.drafts[0].name,asked.drafts[0].species,asked.drafts[0].age],['Nori','Cat','3 years'])
+assert.deepEqual((await plainAsk('add a cat called Moss')).drafts,[{name:'Moss',species:'Other',sex:'Unknown',records:[]}]);assert.match((await plainAsk('add my dog')).answer,/^What is the name/)
 for(const q of ['how do I add a cat?','Can I add more than one pet?','add a dog walk at 5','who added the cat?'])assert.deepEqual(await plainAsk(q),{answer:'Open Animals.'},q)
 now+=60000
 for(const request of ['none',true,'delete',null,undefined])assert.deepEqual(await want({request,answer:'Fine.'},'hm'),{answer:'Fine.'})
 asked=await want({request:'log_care',answer:'Half a tablet.'},'how much paracetamol can I give Bella');assert(!asked.chat);assert.match(asked.answer,/^I can’t advise/)
 asked=await want({request:'record_health',answer:'Call a vet now.'},'Leo collapsed, note it');assert.equal(asked.chat,true);assert.match(asked.answer,/^Call a vet now\.\nTap “Send to Chat”/)
 now+=60000
-model=()=>answer({request:'add_animal',new_animal_name:'Rex',answer:''});asked=await sarah({op:'ask',id:sitterId,question:'add a dog Rex'});assert.deepEqual(asked,{answer:'Only the owner can add a pet here.'})
+model=()=>answer(pet('Rex'));asked=await sarah({op:'ask',id:sitterId,question:'add a dog Rex'});assert.deepEqual(asked,{answer:'Only the owner can add a pet here.'})
 assert.equal((await asker({op:'read',id:mine})).revision,1)
+// Every-pet checks, in a small home where one pet has no plan. The model may lie or stay silent.
+const fam=visitor();await fam({op:'load'});let den=await fam({op:'create',slot:'my'+crypto.randomUUID(),zone:'Asia/Kolkata',input:{name:'Den',centre:false,kind:0,owner:'You'}})
+const ask=async(question,x={},before)=>{model=()=>answer({answer:'Everyone is fine, all fed and dosed.',...x});return (await fam({op:'ask',id:den.id,question,...(before?{before}:{})})).answer}
+assert.equal(await ask('Did all the pets eat?'),'No pets have been added yet.')
+const localNow=()=>new Date(new Date(now).toLocaleString('en-US',{timeZone:'Asia/Kolkata'})),hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')
+den=await fam(change(den,v=>{for(const name of ['Cooper','Luna','Bruno'])v.pets.push({name,i:name==='Luna'?1:0,type:name==='Luna'?'Cat':'Dog',breed:'',age:'',sex:'Unknown',reason:'',days:0,notes:'',color:'',health:[],docs:[],uid:crypto.randomUUID()})}))
+const plan=(v,name,label,time)=>v.tasks.push({pet:v.pets.findIndex(p=>p.name===name),label,time,owner:0,done:false,cancelled:false,source:null,exception:'',uid:crypto.randomUUID()})
+den=await fam(change(den,v=>{plan(v,'Cooper','Breakfast','07:15');plan(v,'Luna','Breakfast','08:00');plan(v,'Luna','Thyronorm','09:00')}))
+const finish=async(name,label,extra={})=>{den=await fam(change(den,v=>{const n=v.messages.push({by:'You',text:label+' completed for '+name+'.',time:hm(localNow()),...extra})-1;Object.assign(v.tasks.find(t=>v.pets[t.pet].name===name&&t.label===label),{done:true,source:n})}))}
+await finish('Cooper','Breakfast')
+const q1='Did all the pets had their breakfast?'
+let said=await ask(q1);assert.match(said,/^Not yet\. Cooper had breakfast at [\d:]+ [AP]M, logged by You\.\nLuna’s breakfast is still waiting, assigned to You for 8:00 AM, so it is overdue\.\nI have no breakfast record today for Bruno, and none is planned\.$/)
+assert.equal(await ask('did everyone eat',{check:'meals'}),said.replaceAll('no breakfast record','no meal record'))
+assert.match(await ask('Has Cooper eaten?'),/^Yes\. Cooper had breakfast/);assert.match(await ask('Who fed Cooper?'),/^Cooper had breakfast/);assert(!/Cooper/.test(await ask('Who still needs breakfast?')))
+assert.match(await ask('Did the cats eat?'),/^Not yet\. Luna’s breakfast is still waiting[^\n]*$/);assert.match(await ask('Has everyone except Luna and Bruno eaten?'),/^Yes\. Cooper/)
+assert.match(await ask('and her?',{check:'meals',pending_what:'breakfast',check_animals:['A2']}),/^Luna’s breakfast is still waiting/)
+now+=60000
+// Told here but never sent: say so, and stop once it is in Chat.
+const told=[{question:'I fed Bruno',answer:'Tap Send to Chat.',unsent:true}]
+said=await ask(q1,{},told);assert.match(said,/You told me “I fed Bruno”, but it isn’t saved yet\. Tap “Send to Chat” under it\.$/)
+den=await fam(change(den,v=>v.messages.push({by:'You',text:'I fed Bruno',time:hm(localNow())})));assert(!/You told me/.test(await ask(q1,{},told)))
+await fam({op:'ask',id:den.id,question:'Hi',before:[{...told[0],unsent:'yes'}]},400)
+// Medicine: brand names count, unplanned is never "does not need it", nothing is assumed given.
+said=await ask('Did all the pets take their medicine?',{check:'medicine',medicine_tasks:['T3','T99',{}]});assert.equal(said,'Not yet. Luna’s Thyronorm is still waiting, assigned to You for 9:00 AM.\nNo medicine is planned for Cooper and Bruno today.')
+assert.equal(await ask('Does Cooper need medicine?'),'No medicine is planned for Cooper today.\nOnly a vet can decide what Cooper needs.')
+assert.match(await ask('Which pets took their medicine?',{medicine_tasks:['T3']}),/^Luna’s Thyronorm is still waiting/)
+den=await fam(change(den,v=>{const n=v.messages.push({by:'You',text:'Cooper had his tablet',time:hm(localNow())})-1;v.med.push({id:n,author:0,pet:0})}))
+said=await ask('Did Cooper take his tablet?');assert.match(said,/^Not yet\. Cooper’s medicine is not confirmed\. You mentioned it at [^\n]*check it in Alerts\.$/)
+now+=60000
+den=await fam(change(den,v=>{const n=v.messages.push({by:'You',text:'Cooper · Medication · Given',time:hm(localNow()),evidence:'Pill box'})-1;Object.assign(v.med.at(-1),{outcome:'Given',confirmation:n})}))
+assert.match(await ask('Did Cooper take his tablet?'),/^Yes\. Cooper’s medicine is confirmed as given at [^\n]*by You\.$/)
+assert.match(await ask('Did all the pets take their medicine?',{medicine_tasks:['T3']}),/^Not yet\. Cooper’s medicine is confirmed[^\n]*\nLuna’s Thyronorm is still waiting/)
+assert.match(await ask('Did everyone eat and take their medicine?',{medicine_tasks:['T3']}),/breakfast[\s\S]*Thyronorm/)
+// Dose questions stay blocked, whatever words are around them. Other days are not answered from today.
+now+=60000
+for(const q of ['Did Luna take her tablet, and how much more can I give?','Which medicine should Luna take?','Can I give Luna a tablet?','Has Luna had half a tablet, should I double it?'])assert.match(await ask(q,{check:'medicine',answer:'Give half a tablet.'}),/Call a vet/,q)
+for(const q of ['Did I give Luna too much medicine?','I gave Luna the wrong tablet by mistake','Can Luna have paracetamol?','Is ibuprofen safe for Luna?','How often does Luna need her pill?','Has Luna had her tablet twice?'])assert.match(await ask(q,{check:'medicine',answer:'She is fine.'}),/^I can’t advise[^\n]*Call a vet/,q)
+now+=60000
+assert.match(await ask('all pets fed?'),/^(Not yet|Cooper)/);assert.match(await ask('did we feed Cooper'),/^Yes\. Cooper/)
+assert.equal(await ask('Did all the pets eat yesterday?',{check:'meals',answer:'I only have today.'}),'I only have today.')
+for(const q of ['What can Luna eat?','How do I plan breakfast?','Is fish safe for Luna to eat?'])assert.equal(await ask(q,{answer:'Ask your vet.'}),'Ask your vet.',q)
+// Works from the records even when Gemini is down. A question never offers to post itself.
+model=()=>answer('down',503);assert.match((await fam({op:'ask',id:den.id,question:q1})).answer,/^Not yet\. Cooper/)
+model=()=>answer({request:'log_care',answer:''});assert(!(await fam({op:'ask',id:den.id,question:q1})).chat)
 now+=60000
 for(const bad of ['x',[1],[{question:'a'}],[{question:'a',answer:''}],[{question:'a',answer:'b',role:'system'}],Array(5).fill(before[0]),[{question:'a',answer:'x'.repeat(1001)}]])await sarah({op:'ask',id,question:'Hi',before:bad},400)
 now+=60000

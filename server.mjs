@@ -485,7 +485,7 @@ async function api(request,db,now,env){
    if(message.kiko)return send({row:view(row,iso)})
   }else if(b.op==='ask'){fields(b,'op id question before');text(b.question,400)
    check(b.before===undefined||Array.isArray(b.before)&&b.before.length<=4)
-   for(const x of b.before||[]){fields(x,'question answer');text(x.question,400);text(x.answer,1000)}}
+   for(const x of b.before||[]){fields(x,'question answer unsent');text(x.question,400);text(x.answer,1000);check(x.unsent===undefined||flag(x.unsent))}}
   else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter,403)}
   if(!env.GEMINI_API_KEY)return send({busy:true})
   await limitDay(db,'ai:'+visitor,now,60);await limitDay(db,'ai-address:'+ip,now,200)
@@ -499,9 +499,18 @@ async function api(request,db,now,env){
    const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
    const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?askVet:''
-   const act=asksDose(asked)||answer===askVet?null:askRequest(d,said,b.question)
-   const full=[pendingList(d,said),!act||/\bvet/i.test(answer)?answer:'',act?.text].filter(Boolean).join('\n')
-   return send(full?{answer:full,...(act?.chat?{chat:true}:{})}:{busy:true})
+   const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now)
+   const act=asksDose(asked)||answer===askVet||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question)
+   for(const [i,f] of (act?.drafts||[]).entries())if(f.read){
+    const more=await gemini(env,intakeRules,'<text>\n'+b.question+'\n</text>',intakeSchema)
+    const read=more?cleanIntake(more,d.day):{records:[]}
+    act.drafts[i]={...read,name:f.name,species:read.species||'Other',sex:read.sex||'Unknown'}
+   }
+   const status=checked||pendingList(d,said)
+   // Something they told Kiko here but never sent is not in the records yet.
+   const unsent=status?(b.before||[]).filter(x=>x.unsent&&!d.messages.some(m=>m.day===d.day&&m.text===x.question)).slice(-2):[]
+   const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under it.'),checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
+   return send(full?{answer:full,...(act?.chat?{chat:true}:{}),...(act?.post?{post:act.post}:{}),...(act?.drafts?.length?{drafts:act.drafts}:{})}:{busy:true})
   }
   const plan=await gemini(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})
