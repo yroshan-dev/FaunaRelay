@@ -187,7 +187,7 @@ assert.match(await ask('and her?',{check:'meals',pending_what:'breakfast',check_
 now+=60000
 // Told here but never sent: say so, and stop once it is in Chat.
 const told=[{question:'I fed Bruno',answer:'Tap Send to Chat.',unsent:true}]
-said=await ask(q1,{},told);assert.match(said,/You told me “I fed Bruno”, but it isn’t saved yet\. Tap “Send to Chat” under it\.$/)
+said=await ask(q1,{},told);assert.match(said,/You told me “I fed Bruno”, but it isn’t saved yet\. Tap “Send to Chat” under that message\.$/)
 den=await fam(change(den,v=>v.messages.push({by:'You',text:'I fed Bruno',time:hm(localNow())})));assert(!/You told me/.test(await ask(q1,{},told)))
 await fam({op:'ask',id:den.id,question:'Hi',before:[{...told[0],unsent:'yes'}]},400)
 // Medicine: brand names count, unplanned is never "does not need it", nothing is assumed given.
