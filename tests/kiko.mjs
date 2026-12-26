@@ -151,6 +151,7 @@ assert.deepEqual(await want({request:'send_message',message_text:'I’ll be late
 assert.equal((await want({request:'none',answer:'I told them.'},'Can you tell the family that dinner is at 8')).post,'Dinner is at 8')
 assert.equal((await want({request:'log_care',answer:''},'tell everyone I fed Leo')).post,'I fed Leo')
 assert.equal((await want({request:'send_message',message_text:'Olivia, please feed Mia',answer:''},'ask Olivia to feed Mia')).post,'Olivia, please feed Mia')
+asked=await want({request:'send_message',message_text:'I just gave Leo his dinner.',answer:''},'I just gave leo his dinner');assert(asked.chat&&!asked.post);assert.match(asked.answer,/^Tap “Send to Chat”/)
 assert.deepEqual(await want({request:'send_message',message_text:'',answer:''},'send a message'),{answer:'What should the message say?'})
 now+=60000
 for(const request of ['log_care','plan_care','record_health']){asked=await want({request,answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}

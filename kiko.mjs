@@ -178,6 +178,8 @@ function askRequest(d,x,question){
  if(!kind)return null
  if(kind==='send_message'){
   const post=tidy(clip(x?.message_text,300)||clip(told,300))
+  // Their own words unchanged are an update to record, so an unsent one is still remembered.
+  if(!told&&post&&spokenOf(post)===spokenOf(q))return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
   return post?{text:'Ready to send: “'+post+'”',chat:true,post}:{text:'What should the message say?'}
  }
  if(kind!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
