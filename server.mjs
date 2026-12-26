@@ -465,7 +465,6 @@ function limitChecks(key,now){
  check(n<=80,429);checks.set(key,n)
 }
 async function api(request,db,now,env){
- const trial=request.headers.get('x-kiko-backup')||'';if(trial)env={DB:env.DB,AI:env.AI,TRIAL:trial}
  const origin=new URL(request.url).origin
  check(request.method==='POST'&&request.headers.get('origin')===origin&&request.headers.get('x-fauna')==='1',403)
  const local=/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
@@ -643,8 +642,9 @@ async function api(request,db,now,env){
    const full=[status,...unsent.map(x=>'You told me “'+x.question+'”, but it isn’t saved yet. Tap “Send to Chat” under that message.'),checked||act?/\bvet/i.test(answer)?answer:'':answer,act?.text].filter(Boolean).join('\n')
    return send(full?{answer:full,...(act?.chat?{chat:true}:{}),...(act?.post?{post:act.post}:{}),...(act?.drafts?.length?{drafts:act.drafts}:{})}:{busy:true})
   }
-  const plan=await think(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
+  let plan=await think(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})
+  if(plan?.backup)plan=onlyNewest(d,plan,ids,message.text)
   const fresh=listOf(plan?.new_animals)
   if(fresh.length===1&&!d.info.sitter)plan.readNew=await readAgain(env,draftFields(fresh[0],'',d.day,message.text),message.text,d.day)
   const records=JSON.stringify({...about,recent_messages:undefined})

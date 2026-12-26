@@ -43,6 +43,11 @@ r=await tell('Bella is allergic to chicken',d=>said({...empty,records:[{animal:o
 for(const t of ['Is Rio allergic to nuts?','Rio is not allergic to nuts','Ask the vet if Rio is allergic to nuts'])assert(!/Save/.test((await tell(t,()=>said(empty))).said||''),t)
 // Everyday care never becomes a medical record.
 r=await tell('Walked Cooper',d=>said({...empty,records:[{animal:of(d,'Cooper'),category:'Other',title:'Walk',details:''}]}));assert(!r.said||!/Save/.test(r.said))
+// An older message is not acted on again. A whole group and "they" still work.
+r=await tell('Bella is limping. Which birds need breakfast?',d=>said({...empty,done:[{animal:of(d,'Cooper'),task:'',what:'Bath'}],plan:[{animal:of(d,'Mochi'),what:'Bath',time:'17:00',caregiver:''}],medicine:[{animal:of(d,'Cooper')}],new_animals:[{name:'Olive',species:'Cat'}],concerns:[{animal:of(d,'Bella'),what:'Limping',urgent:false}],lists_pending:true,pending_what:'breakfast',pending_species:'Bird',answer:'Rio still needs breakfast.'}))
+assert.match(r.said,/^⚠ Alert raised for Bella: Limping/);assert(!/Bath|Olive|Medicine|Cooper/.test(r.said),r.said);assert.match(r.said,/Rio/)
+r=await tell('Brushed all of them',d=>said({...empty,done:['Cooper','Bella'].map(n=>({animal:of(d,n),task:'',what:'Brushing'}))}));assert.equal(r.said,'✓ Brushing logged for Cooper and Bella.')
+assert(!runs.at(-1).o.messages[1].content.includes('"from":"Kiko"'))
 // 3. Different reply shapes and wrapped JSON are understood.
 r=await tell('Rio had breakfast',d=>({response:'Here you go:\n```json\n'+JSON.stringify({...empty,done:[{animal:of(d,'Rio'),task:'',what:'Breakfast'}]})+'\n```'}));assert.equal(r.said,'✓ Breakfast logged for Rio.')
 r=await tell('Spike had breakfast',d=>({response:{...empty,done:[{animal:of(d,'Spike'),task:'',what:'Breakfast'}]}}));assert.equal(r.said,'✓ Breakfast logged for Spike.')
