@@ -1,11 +1,8 @@
 // Care cards, shelter stays and animals without a name.
 import assert from 'node:assert/strict'
-import {database} from '../local.mjs'
-import '../build.mjs'
-import fs from 'node:fs'
-import vm from 'node:vm'
-const worker=(await import('../dist/server/index.js')).default
-const codec=vm.runInNewContext(fs.readFileSync('dist/records.js','utf8')+';Records',{crypto})
+import {database} from '../../tools/local.js'
+import worker from '../../backend/index.js'
+import {Records as codec} from '../../shared/records.js'
 const DB=database(),host='https://test.invalid'
 let now=Date.parse('2026-12-26T06:00:00Z'),model,ip=0,calls=[]
 Date.now=()=>now

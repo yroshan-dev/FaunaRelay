@@ -8,7 +8,7 @@ uploads/
 *.pem
 *.key
 
-dist/client/
-dist/server/
+dist/
+backend/generated.js
 .local/
 .wrangler/

@@ -1,11 +1,9 @@
 // Kiko with a simulated model, including wrong, hostile and missing replies.
 import assert from 'node:assert/strict'
-import {database} from '../local.mjs'
-import '../build.mjs'
+import {database} from '../../tools/local.js'
 import fs from 'node:fs'
-import vm from 'node:vm'
-const worker=(await import('../dist/server/index.js')).default
-const codec=vm.runInNewContext(fs.readFileSync('dist/records.js','utf8')+';Records',{crypto})
+import worker from '../../backend/index.js'
+import {Records as codec} from '../../shared/records.js'
 const DB=database(),host='https://test.invalid',KEY='secret-test-key'
 let now=Date.parse('2026-12-26T06:00:00Z'),ip=0,model,calls=[]
 Date.now=()=>now
@@ -114,7 +112,7 @@ model=()=>answer({lists_pending:true,pending_what:'breakfast',pending_species:'D
 model=()=>answer({lists_pending:true,pending_what:'dinner',pending_species:'',answer:''});assert.equal((await sarah({op:'ask',id,question:'Dinner?'})).answer,'No dinner is planned today.')
 now+=60000
 // Kiko's directions name only controls that exist, and fit the person asking.
-const screens=['app','experience','intake','cards','table'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')
+const screens=['app','experience','intake','cards','table'].map(f=>fs.readFileSync('frontend/scripts/'+f+'.js','utf8')).join('\n')
 const guideFor=async(who,wid)=>{calls=[];model=()=>answer({answer:'Ok.'});await who({op:'ask',id:wid,question:'How do I add another pet?'});return calls[0].body.systemInstruction.parts[0].text.split('APP GUIDE for this person')[1]}
 const labels=x=>[...new Set([...x.split('How to use the guide')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]))]
 const sitterId=(await sarah({op:'create',slot:'sitter',zone:'Asia/Kolkata'})).id

@@ -8,7 +8,7 @@ const nodes=['kiko','dog','cat',...Array.from({length:16},(_,i)=>String(i+2))].m
 })
 const document={hidden:false,body:{classList:{contains:()=>still}},addEventListener(k,f){listeners[k]=f},querySelectorAll:()=>nodes.filter(n=>n.isConnected)}
 const context={document,matchMedia:()=>reduce,performance:{now:()=>now},MutationObserver:class{observe(){}},IntersectionObserver:class{observe(){}unobserve(){}},requestAnimationFrame:f=>{frames.set(++seq,f);return seq},cancelAnimationFrame:i=>frames.delete(i)}
-const crew=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/friends.js'),'utf8')+';Crew',context)
+const crew=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../dist/client/friends.js'),'utf8')+';Crew',context)
 const pose=n=>JSON.stringify(n.transforms)
 function tick(){assert.equal(frames.size,1);let [id,fn]=frames.entries().next().value;frames.delete(id);now+=350;fn(now)}
 function moving(){

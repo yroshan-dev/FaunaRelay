@@ -1,0 +1,185 @@
+// Turns what Kiko understood into records, after checking each part.
+import { asksWork } from '../handover.js'
+import { clip, clock, date, healthKinds, hour, listOf, lookup, meal, medication, names, ownerOf, species, spoken, tidy, uuid } from '../helpers.js'
+import { careCheck, cleanWord, isAsk, pendingList, places, safeAnswer, spokenOf } from './answers.js'
+import { asksDose, byLooks, cleanCare, draftFields, nameless, petName, spokenName } from './requests.js'
+import { noteCleaning, stamp } from '../workspace.js'
+import { Records } from '../../shared/records.js'
+
+// "I fed the female cat" with two of them needs a question, not a guess.
+function whichOne(d,a,text){
+ if(!a.unnamed)return ''
+ const t=spokenOf(text),kind=(a.type||'').toLowerCase()
+ if(a.name!==a.base&&t.includes(spokenOf(a.name))||a.tag&&t.includes(spokenOf(a.tag)))return ''
+ if(/\b(all|both|every|each|everyone)\b/i.test(text)||t.includes(' '+kind+'s '))return ''
+ if(new RegExp('(?:\\b(?:number|no|'+kind+'|cat|dog|male|female)\\.? |#)'+a.number+'\\b','i').test(text))return ''
+ const score=b=>[b.color,b.breed,b.sex,b.type].flatMap(v=>spokenOf(v||'').trim().split(' ')).filter(w=>w&&w!=='unknown'&&t.includes(' '+w+' ')).length
+ const rivals=d.animals.filter(b=>b.unnamed&&!b.archived&&b.id!==a.id&&b.type===a.type&&score(b)>=score(a))
+ return rivals.length?'Which one do you mean: '+[a,...rivals].map(b=>b.name+(b.tag?' ('+b.tag+')':'')).sort().slice(0,5).join(' or ')+'?':''
+}
+// Applies the model's suggestions to the records. Returns what Kiko may say.
+// An allergy must never be missed, so the app also looks for one itself.
+// It becomes a draft for a person to approve, like every other health detail.
+function toldAllergies(d,text,known=[]){
+ const out=[]
+ for(const part of text.match(/[^.!?\n;]+[.!?]?/g)||[]){
+  const m=/\ballerg(?:ic|y)\s+to\s+([^.!?;\n]+)/i.exec(part)
+  if(!m||/\?$/.test(part)||/\b(not|isn['’]?t|aren['’]?t|never|no longer|if|whether)\b/i.test(part.slice(0,m.index)))continue
+  const who=d.animals.filter(a=>!a.archived&&spokenOf(part.slice(0,m.index)).includes(spokenOf(a.name)))
+  const what=m[1].split(/\s+(?:and|but|so|because|which|then)\s+(?=(?:she|he|it|they|i|we|please|don['’]?t|do|her|his|the)\b)|,\s*(?=(?:so|but|please|and)\b)/i)[0].replace(/^(?:the|any|some)\s+/i,'').trim()
+  if(who.length!==1||!what||known.includes(who[0]))continue
+  const has=t=>spokenOf(t).includes(spokenOf(what))
+  if([...d.medical.filter(r=>r.animal===who[0].id&&r.category==='Allergy').map(r=>r.title),...(d.proposals||[]).filter(p=>p.open&&p.kind==='record'&&p.animal===who[0].id).map(p=>p.fields.title)].some(has))continue
+  out.push({animalId:who[0].id,category:'Allergy',title:what.slice(0,100),details:''})
+ }
+ return out
+}
+function applyKiko(d,plan,ids,message,who,zone,now,records=''){
+ const say=[],animalOf=x=>{const a=lookup(d.animals,ids.get(x?.animal));return a&&!a.archived?a:null}
+ const todays=()=>d.tasks.filter(t=>t.day===d.day&&!t.cancelled)
+ const time=hour(message.time)||Records.local(zone,now).slice(11,16)
+ const finished=new Map(),before=new Map(),skipped=new Set()
+ let medicine=false
+ const note=(map,key,name)=>map.set(key,[...(map.get(key)||[]),name])
+ for(const x of listOf(plan.done).slice(0,60)){
+  const a=animalOf(x),what=clip(x.what,80)
+  if(!a||!what)continue
+  if(medication(what)){medicine=true;continue}
+  const unclear=whichOne(d,a,message.text)
+  if(unclear){skipped.add(unclear);continue}
+  const mine=todays().filter(t=>t.animal===a.id),kind=meal(what)
+  const meals=mine.filter(t=>meal(t.label)&&!t.exception)
+  let t=mine.find(t=>t.id===ids.get(x.task))
+  if(t&&kind&&meal(t.label)&&kind!=='meal'&&meal(t.label)!=='meal'&&kind!==meal(t.label))t=null
+  t??=mine.find(t=>t.label.toLowerCase()===what.toLowerCase()&&!t.done)||mine.find(t=>t.label.toLowerCase()===what.toLowerCase())
+  if(!t&&kind&&kind!=='meal')t=meals.find(t=>meal(t.label)===kind)
+  if(!t&&kind==='meal'){
+   const open=meals.filter(t=>!t.done)
+   if(open.length===1)t=open[0]
+   else if(open.length>1){skipped.add('Which meal did '+a.name+' have?');continue}
+  }
+  if(!t&&/\bwalk/i.test(what)){
+   const gap=t=>Math.abs(+t.time.slice(0,2)*60+ +t.time.slice(3)-(+time.slice(0,2)*60+ +time.slice(3)))
+   t=mine.filter(t=>/\bwalk/i.test(t.label)&&!t.done).sort((p,r)=>gap(p)-gap(r))[0]
+  }
+  const chores=cleanWord.test(what)||/\b(litter|tank|cage|enclosure|kennel|hutch|stable)\b/i.test(what)?d.routines.filter(r=>r.animal===a.id&&r.kind==='cleaning'&&!r.stopped):[]
+  const chore=chores.find(r=>r.label.toLowerCase()===what.toLowerCase())||(chores.length===1?chores[0]:chores.find(r=>places.some(p=>r.label.toLowerCase().includes(p)&&(what+' '+message.text).toLowerCase().includes(p))))
+  if(!t&&chore)t=mine.find(t=>t.routine===chore.id)
+  if(t&&medication(t.label)){medicine=true;continue}
+  if(t?.done){
+   const by=lookup(d.messages,t.source)
+   if(by?.id!==message.id)note(before,t.label+'|'+(by?.by||'')+'|'+(by?.time||''),a.name)
+   continue
+  }
+  if(!t){
+   if(d.info.sitter||d.tasks.length>1500)continue
+   t={id:uuid(),animal:a.id,owner:message.author,label:chore?chore.label:tidy(what),time,done:false,cancelled:false,source:null,exception:'',...(chore?{routine:chore.id}:{})}
+   stamp('tasks',t,zone,d.day,now);d.tasks.push(t)
+  }
+  Object.assign(t,{done:true,source:message.id,updatedAt:now})
+  noteCleaning(d,t,now)
+  if(t.blockA&&[0,1].includes(d.block))d.block=2
+  note(finished,t.label,a.name)
+ }
+ for(const [label,who] of finished)say.push('✓ '+label+' logged for '+names(who)+'.')
+ for(const [key,who] of before){
+  const [label,by,at]=key.split('|')
+  say.push(names(who)+' already had '+label.toLowerCase()+' logged'+(by?' by '+by+' at '+spoken(at):'')+'. '+(meal(label)?'Check before feeding again.':'Nothing was added twice.'))
+ }
+ if(!d.info.sitter)for(const x of listOf(plan.plan).slice(0,20)){
+  const a=animalOf(x),what=clip(x.what,80)
+  if(!a||!what)continue
+  if(medication(what)){say.push('Please plan '+a.name+'’s medicine yourself in Planner, or on the medicine card for every day, from the vet’s instructions.');continue}
+  const unclear=whichOne(d,a,message.text)
+  if(unclear){skipped.add(unclear);continue}
+  if(!clock(x.time)){skipped.add('What time should I plan '+what.toLowerCase()+' for '+a.name+'?');continue}
+  const kind=meal(what)
+  if(todays().some(t=>t.animal===a.id&&(t.label.toLowerCase()===what.toLowerCase()&&!t.done||kind&&!t.exception&&meal(t.label)&&(kind===meal(t.label)||kind==='meal'||meal(t.label)==='meal')))){say.push(a.name+' already has '+what.toLowerCase()+' in today’s plan.');continue}
+  const chosen=lookup(d.caregivers,ids.get(x.caregiver))
+  const t={id:uuid(),animal:a.id,owner:chosen&&!chosen.inactive?chosen.id:message.author,label:tidy(what),time:x.time,done:false,cancelled:false,source:null,exception:''}
+  stamp('tasks',t,zone,d.day,now);d.tasks.push(t)
+  say.push('Planned: '+t.label+' for '+a.name+' at '+spoken(t.time)+', '+lookup(d.caregivers,t.owner).name+'.')
+ }
+ d.concerns??=[]
+ for(const x of listOf(plan.concerns).slice(0,6)){
+  const a=animalOf(x),what=tidy(clip(x.what,100))
+  if(!a||!what)continue
+  if(d.concerns.some(c=>c.open&&c.animal===a.id&&c.what.toLowerCase()===what.toLowerCase())){say.push('This is already an open alert for '+a.name+'.');continue}
+  // A sick animal always gets the alert. The question comes on top of it.
+  if(whichOne(d,a,message.text))skipped.add(whichOne(d,a,message.text))
+  d.concerns.push({id:uuid(),animal:a.id,message:message.id,what,urgent:x.urgent===true,open:true,createdAt:now})
+  say.push('⚠ Alert raised for '+a.name+': '+what+'. '+(x.urgent===true?'This can be urgent. Call a vet now.':'Keep watching, and call your vet if it continues or gets worse.'))
+ }
+ // Medicine is never marked as given here. It becomes a report for a person to check.
+ const mentioned=[...new Set(listOf(plan.medicine).map(animalOf).filter(a=>a&&!whichOne(d,a,message.text)))]
+ let report=d.reports.find(r=>r.message===message.id)
+ if(!report&&(mentioned.length||listOf(plan.medicine).some(animalOf)||medicine)){
+  message.medicine=true
+  report={id:uuid(),message:message.id,author:message.author,animal:mentioned.length===1?mentioned[0].id:null,outcome:'',confirmation:null,followUp:null}
+  stamp('reports',report,zone,d.day,now);d.reports.push(report)
+ }
+ if(report&&!report.outcome)say.push('Medicine is not confirmed yet. '+(!who.full?tidy(ownerOf(d))+' needs to check it in Alerts.':Records.reviewers(d.caregivers,who.joined,!!d.info.demo).some(c=>c.id!==message.author)?'Another caregiver needs to check it in Alerts.':'Check it in Alerts.'))
+ d.proposals??=[]
+ const draft=(kind,value)=>d.proposals.push({id:uuid(),kind,message:'',open:true,createdAt:now,...value})
+ if(!d.info.sitter){
+  const drafted=[]
+  for(const x of listOf(plan.new_animals).slice(0,8)){
+   const own=petName(x.name),name=own||(/\b(new|add|arriv\w*|came|brought|found|rescued?|intake|admit\w*|register|surrender\w*)\b/i.test(message.text)?nameless(d,x):'')
+   if(!own&&name){const f=byLooks(d,{...plan.readNew||draftFields(x,name,d.day,message.text,true),name,unnamed:true});draft('animal',{fields:f});drafted.push(spokenName(f));continue}
+   if(!name&&d.info.centre)continue
+   if(!name){say.push('What is the new '+(d.info.centre?'animal':'pet')+'’s name?');continue}
+   if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
+   if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for '+(who.full?'your review':tidy(ownerOf(d))+' to approve')+'.');continue}
+   draft('animal',{fields:{...plan.readNew||draftFields(x,name,d.day,message.text),name}});drafted.push(name)
+  }
+  if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. '+(who.full?'Please review before saving.':tidy(ownerOf(d))+' can approve it.'))
+  const facts=listOf(plan.records).slice(0,6)
+  for(const x of [...facts,...toldAllergies(d,message.text,facts.filter(x=>x.category==='Allergy').map(animalOf))]){
+   const a=x.animalId?lookup(d.animals,x.animalId):animalOf(x),title=tidy(clip(x.title,200))
+   if(!a||!title||!healthKinds.includes(x.category))continue
+   // Everyday care is not a medical record. A walk or a dose has its own place.
+   if(/\b(walk\w*|breakfast|lunch|dinner|meals?|fed|feeding|clean\w*|play\w*)\b/i.test(title)||plan.backup&&(x.category==='Other'||mentioned.includes(a)&&!['Allergy','Condition','Vaccination'].includes(x.category)))continue
+   const same=v=>v.category===x.category&&v.title.toLowerCase()===title.toLowerCase()
+   if(d.medical.some(r=>r.animal===a.id&&same(r))){say.push(title+' is already in '+a.name+'’s medical history.');continue}
+   if(d.proposals.some(p=>p.open&&p.animal===a.id&&p.kind==='record'&&same(p.fields)))continue
+   draft('record',{animal:a.id,fields:{category:x.category,title,details:clip(x.details,1000)}})
+   say.push(who.full?'Save “'+title+'” to '+a.name+'’s medical history?':'I drafted “'+title+'” for '+a.name+'’s medical history. '+tidy(ownerOf(d))+' can approve it.')
+  }
+ }
+ for(const q of skipped)say.push(q)
+ // The backup sometimes repeats a statement in its own words, and can get a name wrong.
+ const chatty=plan.backup&&!message.text.includes('?')&&!isAsk(message.text)&&!/\?\s*$/.test(clip(plan.answer,600))&&!asksDose(message.text)
+ // The app writes what was logged. The model sometimes copies those lines from the chat.
+ const own=clip(plan.answer,600).replace(/\s*✓[^\n✓⚠.!?]*[.!?]?|\s*⚠️? Alert raised for[^\n✓⚠.!?]*[.!?]?/g,'').trim()
+ const answer=chatty?'':safeAnswer(own,message.text,records)
+  .split(/(?<=[.!?])\s+/).filter((x,i,l)=>!plan.backup||l.length<2||!plan.lists_pending||/\b(vet|medicine)\b/i.test(x)).join(' ')
+ const checked=careCheck(d,plan,message.text,ids,zone,now,who),waiting=checked||pendingList(d,plan)
+ if(waiting)say.push(waiting)
+ if(answer&&(!checked||!(asksWork(message.text)||plan.check==='person')&&/\bvet/i.test(answer))&&(!skipped.size||asksDose(message.text)))say.push(answer)
+ if(!say.length)return false
+ const reply={id:uuid(),author:null,by:'Kiko',text:say.join('\n').slice(0,3000),time:Records.local(zone,now).slice(11,16),importDay:'',evidence:'',distinction:''}
+ stamp('messages',reply,zone,d.day,now);d.messages.push(reply)
+ for(const p of d.proposals)if(!p.message)p.message=reply.id
+ d.proposals=d.proposals.filter(p=>p.open).slice(-30)
+ message.kiko=true
+ return true
+}
+function cleanIntake(x,today){
+ const out={}
+ for(const k of ['name','breed','age','color','reason'])out[k]=clip(x[k],120)
+ out.name=tidy(out.name)
+ out.species=species.includes(x.species)?x.species:'';out.sex=['Female','Male'].includes(x.sex)?x.sex:''
+ out.days=/^\d{1,5}$/.test(String(x.days??'').trim())?String(x.days).trim():''
+ out.arrived=date(x.arrived)&&x.arrived<=today?x.arrived:out.days?Records.offsetDay(today,-out.days):''
+ out.notes=clip(x.notes,3000)
+ out.records=listOf(x.records).slice(0,20).map(r=>{
+  const day=date(r.date)&&r.date<=today?r.date:''
+  return {category:healthKinds.includes(r.category)?r.category:'Other',title:tidy(clip(r.title,200)),date:day,clinic:clip(r.clinic,200),details:clip(r.details,1400),follow:date(r.follow)&&r.follow>=(day||today)?r.follow:''}
+ }).filter(r=>r.title)
+ const {care,vaccines}=cleanCare(x,today)
+ for(const v of vaccines)if(!out.records.some(r=>r.category==='Vaccination'&&r.title.toLowerCase()===v.title.toLowerCase()))out.records.push(v)
+ if(care)out.care=care
+ return out
+}
+
+export { applyKiko, cleanIntake }

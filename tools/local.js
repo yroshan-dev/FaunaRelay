@@ -1,14 +1,18 @@
-// Local integration adapter. Production uses the Site's D1 binding.
+// Runs the app on this computer with a small SQLite database in .local/. Production uses Cloudflare D1.
+// Run with: npm run dev
 import { DatabaseSync } from 'node:sqlite'
 import {readFileSync, readdirSync, mkdirSync} from 'node:fs'
 import http from 'node:http'
+import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
+const root=join(import.meta.dirname,'..')
+const migrationsFolder=join(root,'database/migrations')
 export function database(path=':memory:'){
  const sql=new DatabaseSync(path)
  sql.exec('PRAGMA foreign_keys = ON')
- const migrations=readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort()
+ const migrations=readdirSync(migrationsFolder).filter(x=>x.endsWith('.sql')).sort()
  for(let i=sql.prepare('PRAGMA user_version').get().user_version;i<migrations.length;i++){
-  sql.exec('BEGIN;'+readFileSync('drizzle/'+migrations[i],'utf8')+'; PRAGMA user_version='+(i+1)+';COMMIT;')
+  sql.exec('BEGIN;'+readFileSync(join(migrationsFolder,migrations[i]),'utf8')+'; PRAGMA user_version='+(i+1)+';COMMIT;')
  }
  return {sql,prepare(q){
   const statement=sql.prepare(q)
@@ -20,8 +24,8 @@ export function database(path=':memory:'){
  }}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- await import('./build.mjs')
- const worker=(await import('./dist/server/index.js')).default
+ await import('./build.js')
+ const worker=(await import('../backend/index.js')).default
  mkdirSync('.local',{recursive:true})
  const DB=database('.local/demo.sqlite')
  const assets=new Set(readdirSync('dist/client'))

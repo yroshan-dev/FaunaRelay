@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.local/
+.wrangler/
+backend/generated.js
+database/migrations/
+frontend/vendor/
+frontend/characters.html
+package-lock.json
