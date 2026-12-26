@@ -193,6 +193,11 @@ const dinner=[{question:'I gave Bruno his dinner',answer:'Tap Send to Chat.',uns
 assert(!/You told me/.test(await ask(q1,{},dinner)));assert(/You told me/.test(await ask('Did everyone have dinner?',{},dinner)));assert(!/You told me/.test(await ask('Did everyone take their medicine?',{},dinner)))
 assert(/You told me/.test(await ask('Did everyone take their medicine?',{},tablet)));assert(!/You told me/.test(await ask(q1,{},tablet)))
 now+=60000
+// A status question after an emergency gets its own answer. "How much?" still does not.
+const scare=[{question:'did i give luna too much medicine',answer:'Call a vet now.'}]
+assert.match(await ask('Did all the pets take their medicine?',{medicine_tasks:['T3']},scare),/^Not yet\. Luna’s Thyronorm is still waiting/)
+assert.match(await ask('how much is safe then?',{},scare),/Call a vet/)
+now+=60000
 await fam({op:'ask',id:den.id,question:'Hi',before:[{...told[0],unsent:'yes'}]},400)
 // Medicine: brand names count, unplanned is never "does not need it", nothing is assumed given.
 said=await ask('Did all the pets take their medicine?',{check:'medicine',medicine_tasks:['T3','T99',{}]});assert.equal(said,'Not yet. Luna’s Thyronorm is still waiting, assigned to You for 9:00 AM.\nNo medicine is planned for Cooper and Bruno today.')

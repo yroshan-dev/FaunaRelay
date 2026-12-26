@@ -196,7 +196,7 @@ function askRequest(d,x,question){
  return {text:say.join('\n'),drafts}
 }
 // "How much?" straight after a medicine question is still a medicine question.
-const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
+const doseFollowUp=(before,q)=>asksDose(before)&&!medStatus(q)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.
 function safeAnswer(answer,question,records){
  if(tookTooMuch(question))return askUrgent
