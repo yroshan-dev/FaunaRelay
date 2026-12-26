@@ -21,15 +21,15 @@ Use **Settings → Reset demo** to replay the scenario. For a fresh family works
 
 ## What Kiko's AI does
 
-| You write | Kiko does |
-| --- | --- |
-| “I fed all the cats” | Marks each cat's breakfast done, linked to your message |
-| “Gave Bella her breakfast” a second time | Adds nothing and says who logged it and when |
-| “Bella is vomiting” | Raises an alert for the whole team and adds it to the handover |
-| “I think Bella had the tablet” | Keeps it unconfirmed until another caregiver checks |
-| “Luna is a 3-year-old cat, allergic to fish” | Drafts a profile for you to review and save |
-| “Is Bella allergic to anything?” | Answers from the records |
-| A PDF or a description | Fills the profile and lists medical details to approve |
+| You write                                    | Kiko does                                                      |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| “I fed all the cats”                         | Marks each cat's breakfast done, linked to your message        |
+| “Gave Bella her breakfast” a second time     | Adds nothing and says who logged it and when                   |
+| “Bella is vomiting”                          | Raises an alert for the whole team and adds it to the handover |
+| “I think Bella had the tablet”               | Keeps it unconfirmed until another caregiver checks            |
+| “Luna is a 3-year-old cat, allergic to fish” | Drafts a profile for you to review and save                    |
+| “Is Bella allergic to anything?”             | Answers from the records                                       |
+| A PDF or a description                       | Fills the profile and lists medical details to approve         |
 
 The model only suggests. `kiko.mjs` sends short codes instead of record IDs, accepts a fixed set of actions and checks each one against the latest records. Medicine is never marked as given by the AI. New profiles and medical facts need a person's approval. The author can undo Kiko's last step. Kiko does not diagnose or suggest doses.
 
@@ -54,19 +54,18 @@ Each person acts only as themselves, and the server enforces it. A medication re
 - Open **Medical history → Add record** on a profile to log a dated visit, vaccination, allergy, condition, procedure or test result. Include a source and any follow-up date supplied by a veterinarian. Use fictional data only.
 - Open **Kiko’s care guide** during intake or on a profile for general health and hygiene guidance. The guide uses local rules, flags unresolved medication reports and displays recorded follow-ups. It cannot diagnose or prescribe.
 
-
 ## Server and database
 
 The live Site runs a Worker and its own D1 database. The app uses a temporary guest session and invite links, with no real authentication or file storage. Kiko uses Google Gemini when a `GEMINI_API_KEY` secret is set. If Gemini is busy or over its limit, Kiko switches to Cloudflare Workers AI through the `AI` binding, which needs no key. If neither answers, simple built-in rules and the **Log** buttons still work. Every model's reply goes through the same checks. Choose fictional data. People sharing one browser profile share its guest cookie.
 
-| Table | What it stores |
-| --- | --- |
-| visitors | Guest credential digest and expiration time |
-| workspaces | Owner, workspace verifier, time zone, revision and a bounded JSON document with UUID-linked records |
-| members | People who joined by invite, and the caregiver each one uses |
-| invites | A hash of the live invite token for a workspace, never the token itself |
-| undo_history | Up to 25 previous workspace revisions and action descriptions |
-| request_limits | Short-lived request counters for each visitor and network address |
+| Table          | What it stores                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| visitors       | Guest credential digest and expiration time                                                         |
+| workspaces     | Owner, workspace verifier, time zone, revision and a bounded JSON document with UUID-linked records |
+| members        | People who joined by invite, and the caregiver each one uses                                        |
+| invites        | A hash of the live invite token for a workspace, never the token itself                             |
+| undo_history   | Up to 25 previous workspace revisions and action descriptions                                       |
+| request_limits | Short-lived request counters for each visitor and network address                                   |
 
 The workspace document contains caregivers, animals, medical history, chat, tasks, medication reports and outcomes, repeat meal reviews and alerts. Guest workspaces are kept for 7 days after their creator last opened the app. Opening it again starts the 7 days over, with at most one write a day. Workspaces idle for a day lose their undo steps, which are the largest part of the database, and keep every record. Access checks enforce that cutoff independently of cleanup. Expired rows are physically removed on subsequent requests or when the Worker receives a scheduled event. A scheduled trigger is not assumed on Sites. Ending a guest session deletes the visitor and cascades to the workspaces and history immediately.
 
@@ -92,10 +91,10 @@ What they write in Chat still reaches the records through Kiko. Finished care is
 
 The **Household** or **Care team** page lists everyone with their access type and when they were last active. The owner taps **Access** beside a name to change the type:
 
-| Workspace | Invites and removes people | Full access | Limited access |
-|---|---|---|---|
-| Family | Owner | Family | Sitter or guest |
-| Shelter | Head | Employee | Trainer, Temporary |
+| Workspace | Invites and removes people | Full access | Limited access     |
+| --------- | -------------------------- | ----------- | ------------------ |
+| Family    | Owner                      | Family      | Sitter or guest    |
+| Shelter   | Head                       | Employee    | Trainer, Temporary |
 
 There are only two permission levels. The type is the readable name for one of them, and the Worker rejects a type that does not match its level. Access belongs to the person who joined, so someone who later joins under the same name starts with limited access. `tests/access.mjs` covers these rules.
 

@@ -8,19 +8,19 @@ Suggested topics include `animal-welfare`, `pet-care`, `hackathon`, `javascript`
 
 ## How the demo works
 
-| File | Responsibility |
-| --- | --- |
-| `dist/index.html` | Application shell and script order |
-| `dist/app.js` | Workspace records, chat import, task matching, confirmations and handover |
-| `dist/experience.js` | Guest entry, workspace selection, tours, preferences and animal picker |
-| `dist/intake.js` | Text extraction, manual review and conflicting profile fields |
-| `dist/friends.js` | Original SVG characters, animation timing and interactions |
-| `dist/app.css`, `dist/experience.css` | Responsive layouts, light and dark themes |
-| `tests/` | Standalone Node.js regression checks |
-| `server.mjs` | Guest access, input limits, domain actions, duplicate checks and atomic persistence |
-| `dist/records.js` | Stable UUIDs, UTC time conversion and view projection |
-| `dist/relay.js` | Save acknowledgments, draft retention, reload, undo and reset |
-| `db/schema.ts`, `drizzle/` | D1 schema and versioned migrations |
+| File                                  | Responsibility                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `dist/index.html`                     | Application shell and script order                                                  |
+| `dist/app.js`                         | Workspace records, chat import, task matching, confirmations and handover           |
+| `dist/experience.js`                  | Guest entry, workspace selection, tours, preferences and animal picker              |
+| `dist/intake.js`                      | Text extraction, manual review and conflicting profile fields                       |
+| `dist/friends.js`                     | Original SVG characters, animation timing and interactions                          |
+| `dist/app.css`, `dist/experience.css` | Responsive layouts, light and dark themes                                           |
+| `tests/`                              | Standalone Node.js regression checks                                                |
+| `server.mjs`                          | Guest access, input limits, domain actions, duplicate checks and atomic persistence |
+| `dist/records.js`                     | Stable UUIDs, UTC time conversion and view projection                               |
+| `dist/relay.js`                       | Save acknowledgments, draft retention, reload, undo and reset                       |
+| `db/schema.ts`, `drizzle/`            | D1 schema and versioned migrations                                                  |
 
 A medication report and matching completed task reference the same confirmation message UUID. The server checks other confirmations for that animal on the workspace day. A separate administration requires documented evidence. A missed dose stays open until follow-up, with its original outcome retained. A session can undo up to 25 changes per workspace, even after a refresh.
 

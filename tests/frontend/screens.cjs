@@ -1,8 +1,34 @@
-const path=require('node:path')
-const assert=require('assert'),fs=require('fs')
-let app={},modal={close(){},showModal(){}}
-const document={body:{classList:{toggle(){},contains(){return false}}},getElementById:k=>k==='modal'?modal:k==='app'?app:k==='toast'?{}:null},history={replaceState(){},pushState(){}},window={scrollTo(){}},location={},setTimeout=()=>{},setInterval=()=>{},addEventListener=()=>{},requestAnimationFrame=()=>{},sessionStorage={setItem(){}},localStorage={},Crew={art:(i)=>'<avatar>'+i+'</avatar>'}
-eval(['records','intake','experience','cards','table','app'].map(n=>fs.readFileSync(path.join(__dirname,'../../dist/client/'+n+'.js'),'utf8')).join('\n')+`
+const path = require('node:path')
+const assert = require('assert'),
+  fs = require('fs')
+let app = {},
+  modal = { close() {}, showModal() {} }
+const document = {
+    body: {
+      classList: {
+        toggle() {},
+        contains() {
+          return false
+        },
+      },
+    },
+    getElementById: (k) => (k === 'modal' ? modal : k === 'app' ? app : k === 'toast' ? {} : null),
+  },
+  history = { replaceState() {}, pushState() {} },
+  window = { scrollTo() {} },
+  location = {},
+  setTimeout = () => {},
+  setInterval = () => {},
+  addEventListener = () => {},
+  requestAnimationFrame = () => {},
+  sessionStorage = { setItem() {} },
+  localStorage = {},
+  Crew = { art: (i) => '<avatar>' + i + '</avatar>' }
+eval(
+  ['records', 'intake', 'experience', 'cards', 'table', 'app']
+    .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
+    .join('\n') +
+    `
 assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
 // The number in Settings is the released version.
 const oldMedia=globalThis.matchMedia;globalThis.matchMedia=()=>({matches:false});settings();globalThis.matchMedia=oldMedia;assert(modal.innerHTML.includes('FaunaRelay v'+require('../../package.json').version))
@@ -150,4 +176,5 @@ callback({by:'0',when:'00:00',source:'Kennel log'})
 sendNote('Max had his pill');verified(1,true);assert.equal(prompt.title,'Possible repeat dose')
 linkDose(1,1,null,s.tasks[1].source);callback({})
 assert.equal(doseSources(1).length,1);assert.equal(alerts(),0)
-console.log('Workspace, intake, medication matching, duplicate warnings and identity checks passed')`)
+console.log('Workspace, intake, medication matching, duplicate warnings and identity checks passed')`
+)
