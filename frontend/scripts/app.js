@@ -1889,12 +1889,26 @@ function sharedNote(link = false) {
     '</p>'
   )
 }
+function joinedList() {
+  return (
+    s.team.joined
+      .filter((i) => i >= 0)
+      .map(
+        (i) =>
+          '<div class=item><b class=grow>' +
+          esc(s.members[i]) +
+          '</b>' +
+          btn('Remove access', 'dropBox(' + i + ')', 'plain') +
+          '</div>'
+      )
+      .join('') || '<p>Nobody has joined yet.</p>'
+  )
+}
 function inviteBox() {
   remote.share((link) => {
-    const joined = s.team.joined.filter((i) => i >= 0)
     box(
       'Invite your ' + (s.centre ? 'team' : 'family'),
-      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}<h3>Joined</h3>${joined.map((i) => '<div class=item><b class=grow>' + esc(s.members[i]) + '</b>' + btn('Remove access', 'dropBox(' + i + ')', 'plain') + '</div>').join('') || '<p>Nobody has joined yet.</p>'}${btn('Turn off link', "Relay.manage('uninvite',{},()=>toast('Invite link turned off.'))", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
+      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}<h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>${btn('Turn off link', "Relay.manage('uninvite',{},()=>toast('Invite link turned off.'))", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
     )
   })
 }

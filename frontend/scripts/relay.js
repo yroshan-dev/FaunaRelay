@@ -517,9 +517,9 @@ const Relay = (() => {
     }
   }
   // An open window or tour keeps the version it was opened with. Saving from it
-  // still merges with the latest one.
+  // still merges with the latest one. The invite window stays live, to show who joins.
   function free() {
-    return !$('modal').open && !tour && !pending
+    return (!$('modal').open || !!$('joinedList')) && !tour && !pending
   }
   function apply() {
     const row = waiting
@@ -529,6 +529,7 @@ const Relay = (() => {
     s = install(row, old)
     resume()
     refresh()
+    if ($('modal').open && $('joinedList')) $('joinedList').innerHTML = joinedList()
     if (old.team && !s.team.owner && old.team.full !== s.team.full)
       return toast(
         s.team.full
