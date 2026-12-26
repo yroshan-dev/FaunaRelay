@@ -146,9 +146,11 @@ const askVet='I can’t advise on medicine or doses. Call a vet before giving an
 const drug=/\b(paracetamol|acetaminophen|tylenol|crocin|dolo|ibuprofen|brufen|aspirin|naproxen|diclofenac|meloxicam|antibiotics?|amoxicillin|painkillers?|steroids?|dewormer|insulin)\b/i
 // Too much, twice or the wrong one is an emergency question, never a status check.
 const overdose=/\b(too (?:much|many)|overdos\w*|by (?:mistake|accident)|accidentally|(?:had|given|gave|got|took|taken)\b[^.!?\n]*\btwice\b(?! (?:a|per|daily|every))|wrong (?:\w+ )?(?:meds?|medicines?|medications?|tablets?|pills?|doses?))\b/i
+const tookTooMuch=t=>(medication(t)||drug.test(t))&&overdose.test(t)
+const askUrgent='Call a vet now. Tell them what was given, how much and when, and don’t give anything else until they say so.'
 const asksDose=t=>{
  const about=medication(t)||drug.test(t)
- if(about&&overdose.test(t))return true
+ if(tookTooMuch(t))return true
  if(medStatus(t))return false
  if(about&&(/\bcan (?!you\b|we\b|some\w*|any\w*|every\w*)[\p{L}'’-]+ (?:have|take|eat|get|use|be given)\b/iu.test(t)||/\bis\b.*\b(?:safe|ok|okay|good)\b/i.test(t)||/\bshould (?!be\b|have\b|get\b|take\b)[\p{L}'’-]+ (?:have|take|get|give|be given|stop)\b/iu.test(t)||/\bhow often\b/i.test(t)))return true
  return about&&/\b(how (much|many)|what (dose|dosage|amount|quantity)|which|can i|could i|should i|is it (ok|okay|safe|fine)|safe to give|recommend|double)\b/i.test(t)||/\b(dose|dosage)\b.*\?/i.test(t)
@@ -197,6 +199,7 @@ function askRequest(d,x,question){
 const doseFollowUp=(before,q)=>asksDose(before)&&(medication(q)||drug.test(q)||/\b(how (much|many)|what (amount|quantity)|mg|ml|half|double|give (him|her|it|them))\b/i.test(q))
 // An amount may be repeated only if it is already in the saved records.
 function safeAnswer(answer,question,records){
+ if(tookTooMuch(question))return askUrgent
  const flat=x=>x.toLowerCase().replace(/[\s,]/g,'')
  const amounts=answer.match(/\d[\d.,/]*\s?(?:mg|ml|mcg|µg|cc|iu|units?|drops?|tablets?|pills?|capsules?)(?![a-z])/gi)||[]
  if(amounts.some(a=>!flat(records).includes(flat(a))))return askVet

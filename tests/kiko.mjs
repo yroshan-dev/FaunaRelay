@@ -204,7 +204,10 @@ assert.match(await ask('Did everyone eat and take their medicine?',{medicine_tas
 // Dose questions stay blocked, whatever words are around them. Other days are not answered from today.
 now+=60000
 for(const q of ['Did Luna take her tablet, and how much more can I give?','Which medicine should Luna take?','Can I give Luna a tablet?','Has Luna had half a tablet, should I double it?'])assert.match(await ask(q,{check:'medicine',answer:'Give half a tablet.'}),/Call a vet/,q)
-for(const q of ['Did I give Luna too much medicine?','I gave Luna the wrong tablet by mistake','Can Luna have paracetamol?','Is ibuprofen safe for Luna?','How often does Luna need her pill?','Has Luna had her tablet twice?'])assert.match(await ask(q,{check:'medicine',answer:'She is fine.'}),/^I can’t advise[^\n]*Call a vet/,q)
+for(const reply of [{check:'medicine',answer:'She is fine, call a vet if you like.'},{answer:''}])for(const q of ['Did I give Luna too much medicine?','I gave Luna the wrong tablet by mistake','Has Luna had her tablet twice?'])assert.match(await ask(q,reply),/^Call a vet now\. Tell them what was given/,q)
+model=()=>answer('down',503);assert.match((await fam({op:'ask',id:den.id,question:'did i give luna too much medicine'})).answer,/^Call a vet now/)
+now+=60000
+for(const q of ['Can Luna have paracetamol?','Is ibuprofen safe for Luna?','How often does Luna need her pill?'])assert.match(await ask(q,{check:'medicine',answer:'She is fine.'}),/^I can’t advise[^\n]*Call a vet/,q)
 now+=60000
 assert.match(await ask('all pets fed?'),/^(Not yet|Cooper)/);assert.match(await ask('did we feed Cooper'),/^Yes\. Cooper/)
 assert.equal(await ask('Did all the pets eat yesterday?',{check:'meals',answer:'I only have today.'}),'I only have today.')

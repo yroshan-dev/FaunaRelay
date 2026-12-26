@@ -498,7 +498,7 @@ async function api(request,db,now,env){
    const earlier=(b.before||[]).map(x=>({question:x.question,answer:x.answer})),last=earlier.at(-1)?.question||''
    const asked=doseFollowUp(last,b.question)?last+' '+b.question:b.question
    const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
-   const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?askVet:''
+   const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?safeAnswer('',asked,''):''
    const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now)
    const act=asksDose(asked)||answer===askVet||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question)
    for(const [i,f] of (act?.drafts||[]).entries())if(f.read){
