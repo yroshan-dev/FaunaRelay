@@ -85,4 +85,4 @@ To change a table, edit `database/schema.ts` and run `npm run db:generate`.
 
 ## Deploying
 
-Pushing to the live branch builds and publishes with the settings in `wrangler.jsonc`. To run your own copy, create a D1 database, put its ID in that file, add the `GEMINI_API_KEY` secret and run `npx wrangler deploy`. Missing tables are created on first use.
+Pushing to `main` builds and publishes the live app with the settings in `wrangler.jsonc`. To run your own copy, create a D1 database, put its ID in that file, add the `GEMINI_API_KEY` secret and run `npx wrangler deploy`. Missing tables are created on first use.
