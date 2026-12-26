@@ -1092,6 +1092,9 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   const home = (await ann({ op: 'create', slot: 'family1', zone: 'Asia/Kolkata' })).id,
     say = (text, reply) => tell(ann, home, text, reply)
   const nameOf = (row, id) => row.data.caregivers.find((c) => c.id === id).name
+  // At 11:30 only breakfast can be meant, even if the model names no meal.
+  r = await say('I fed Luna', (c) => ({ done: [{ animal: c.animal('Luna'), task: '', what: 'Fed' }] }))
+  assert.equal(r.said.text, '✓ Breakfast logged for Luna.')
   await say('Max ate chocolate', () => ({}))
   r = await say('Remind James to brush Bella at 6pm', (c) => ({
     plan: [{ animal: c.animal('Bella'), what: 'Brush', time: '18:00', caregiver: '' }],

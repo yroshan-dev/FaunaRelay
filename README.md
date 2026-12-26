@@ -2,7 +2,7 @@
 
 **Shared pet care for families, sitters and shelter teams.** Tell the group chat what you did. Kiko, the AI assistant, turns your message into care records so the next caregiver can see who did what and what still needs attention.
 
-[Open the live demo](https://faunarelay.ryroshankumar.workers.dev) · [Run locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+[Open the live demo](https://faunarelay.kikocare.workers.dev) · [Run locally](#run-locally) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
 ![Kiko greeting Cooper and Bella in a sunny living room](frontend/assets/images/welcome.webp)
 
@@ -54,7 +54,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:4173>. The local server uses SQLite in `.local/` and built-in rules for chat. No AI key is required. Use the [live demo](https://faunarelay.ryroshankumar.workers.dev) to try model-backed replies.
+Open <http://127.0.0.1:4173>. The local server uses SQLite in `.local/` and built-in rules for chat. No AI key is required. Use the [live demo](https://faunarelay.kikocare.workers.dev) to try model-backed replies.
 
 | Command                | Purpose                                               |
 | ---------------------- | ----------------------------------------------------- |

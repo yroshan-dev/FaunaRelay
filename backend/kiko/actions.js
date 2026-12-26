@@ -420,8 +420,12 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
       mine.find((t) => t.label.toLowerCase() === what.toLowerCase())
     if (!t && kind && kind !== 'meal') t = meals.find((t) => meal(t.label) === kind)
     if (!t && kind === 'meal') {
-      const open = meals.filter((t) => !t.done)
+      const open = meals.filter((t) => !t.done),
+        mins = (x) => +x.slice(0, 2) * 60 + +x.slice(3),
+        due = open.filter((t) => mins(t.time) - mins(time) <= 60)
       if (open.length === 1) t = open[0]
+      // At noon, with breakfast still open and dinner hours away, "fed" means breakfast.
+      else if (due.length === 1) t = due[0]
       else if (open.length > 1) {
         skipped.add('Which meal did ' + a.name + ' have?')
         continue
