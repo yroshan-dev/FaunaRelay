@@ -56,6 +56,8 @@ function onlyNewest(d,plan,ids,text){
  const about=new Set([...named,...kinds].map(a=>a.id)),keep=x=>all||!about.size||about.has(ids.get(x?.animal))
  const out={...plan}
  for(const k of ['done','plan','concerns','medicine','records'])out[k]=listOf(plan[k]).filter(keep)
+ // Asking about a medicine is not the same as giving it.
+ if(!(text.match(/[^.!?\n]+[.!?]?/g)||[]).some(x=>!/\?$/.test(x)&&(medication(x)||drug.test(x)||/\b(gave|given|took|taken|missed|skipped|forgot)\b/i.test(x))))out.medicine=[]
  out.new_animals=listOf(plan.new_animals).filter(x=>petName(x.name)?t.includes(spokenOf(petName(x.name))):true)
  return out
 }

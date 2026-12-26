@@ -46,6 +46,8 @@ r=await tell('Walked Cooper',d=>said({...empty,records:[{animal:of(d,'Cooper'),c
 // An older message is not acted on again. A whole group and "they" still work.
 r=await tell('Bella is limping. Which birds need breakfast?',d=>said({...empty,done:[{animal:of(d,'Cooper'),task:'',what:'Bath'}],plan:[{animal:of(d,'Mochi'),what:'Bath',time:'17:00',caregiver:''}],medicine:[{animal:of(d,'Cooper')}],new_animals:[{name:'Olive',species:'Cat'}],concerns:[{animal:of(d,'Bella'),what:'Limping',urgent:false}],lists_pending:true,pending_what:'breakfast',pending_species:'Bird',answer:'Rio still needs breakfast.'}))
 assert.match(r.said,/^⚠ Alert raised for Bella: Limping/);assert(!/Bath|Olive|Medicine|Cooper/.test(r.said),r.said);assert.match(r.said,/Rio/)
+r=await tell('Bella had breakfast. Can I give her paracetamol?',d=>said({...empty,medicine:[{animal:of(d,'Bella')}],answer:'I cannot advise on medicine. Please call a vet.'}));assert(!/not confirmed/.test(r.said));assert.match(r.said,/vet/)
+r=await tell('Gave Bella her Apoquel. How many tablets are left?',d=>said({...empty,medicine:[{animal:of(d,'Bella')}]}));assert.match(r.said,/not confirmed yet/)
 r=await tell('Brushed all of them',d=>said({...empty,done:['Cooper','Bella'].map(n=>({animal:of(d,n),task:'',what:'Brushing'}))}));assert.equal(r.said,'✓ Brushing logged for Cooper and Bella.')
 assert(!runs.at(-1).o.messages[1].content.includes('"from":"Kiko"'))
 // 3. Different reply shapes and wrapped JSON are understood.
