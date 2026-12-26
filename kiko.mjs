@@ -31,6 +31,8 @@ const listOf=x=>Array.isArray(x)?x.filter(v=>v&&typeof v==='object'):[]
 const tidy=x=>x?x[0].toUpperCase()+x.slice(1):''
 const hour=t=>{const m=/^(\d\d?):(\d\d)(?::\d\d)?\s*([ap]m)?$/i.exec(t||'');if(!m)return '';let h=+m[1];if(m[3])h=h%12+(/p/i.test(m[3])?12:0);return String(h).padStart(2,'0')+':'+m[2]}
 const spoken=t=>{const v=hour(t);if(!v)return t;const h=+v.slice(0,2);return (h%12||12)+v.slice(2)+(h>11?' PM':' AM')}
+// The person who can approve things, as others would call them.
+const ownerOf=d=>/^(you|me|owner)$/i.test(d.caregivers[0].name.trim())?'the owner':d.caregivers[0].name
 const names=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list.at(-1)
 
 // Short codes keep the prompt small and stop the model inventing record IDs.
@@ -122,10 +124,11 @@ Fill the lists only with what the newest message clearly states.
 // What Kiko may say about using the app. Every button named here exists on screen,
 // and tests/kiko.mjs checks that, so update both when a label changes.
 function appGuide(d,who){
- const {centre,sitter}=d.info,pet=centre?'animal':'pet',tab=centre?'Animals':'Pets',people=centre?'Team':'Household',brief=centre?'Shift handover':'Sitter brief'
- return '\n\nAPP GUIDE for this person'+(sitter?', who is visiting as a pet sitter':who.owner?', who owns this workspace':', who joined by invite')+':\n'+[
+ const {centre}=d.info,visiting=d.info.sitter,sitter=visiting||!who.full,boss=ownerOf(d),pet=centre?'animal':'pet',tab=centre?'Animals':'Pets',people=centre?'Team':'Household',brief=centre?'Shift handover':'Sitter brief'
+ return '\n\nAPP GUIDE for this person'+(visiting?', who is visiting as a pet sitter':who.owner?', who owns this workspace':', who joined by invite')+':\n'+[
   'Tabs: Home, '+tab+', Planner, Chat and '+people+'. At the top of every page: Ask Kiko, Alerts (the bell) and User profile.',
-  sitter?'A pet sitter cannot add or edit pets, add records or invite people. Only the owner can.':
+  visiting?'A pet sitter cannot add or edit pets, add records or invite people. Only the owner can.':
+  sitter?'This person has limited access. They can see everything, use Chat and Ask Kiko, log meals, walks and cleaning, and download care cards. They cannot add or edit pets, care cards, medical records or tasks themselves. If they tell Chat about a new '+pet+' or a health detail, Kiko drafts it and '+boss+' approves it. '+boss+' can also give them full access.':
   'Add another '+pet+': open '+tab+' and tap "+ Add profile", or tap "+ Add '+pet+'" on Home. Then choose "Fill in manually", "Upload a PDF" or "Describe to Kiko". These three can be combined. Or describe the '+pet+' in Chat or Ask Kiko and review the profile Kiko drafts. Every workspace can hold more than one '+pet+', even one started as "'+(centre?'Single species':'One pet')+'". That choice is only a starting layout.',
   ...(sitter?[]:['Change or remove a '+pet+': open its profile from '+tab+', then tap "Edit profile"'+(centre?'':' or "Archive"')+'. '+(centre?'Animals that left':'Archived profiles')+' can be restored. Profiles cannot be deleted.',
    'Care cards for meals, medicine, vaccines, cleaning and walks: open the profile and tap "+ Add meal", "+ Add medicine", "+ Add vaccine", "+ Add cleaning" or "+ Add walk". They can also be filled in while adding a new profile. Meals, medicine and walks return every day and show in Planner. Cleaning returns when it is due. Tap "Edit" on a card to change it, or "Not known" if nobody knows.',
@@ -136,10 +139,10 @@ function appGuide(d,who){
    'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".']),
   'Log finished care: say in Chat who was fed or cared for, or tap "Log" beside the task in Planner.',
   ...(sitter?[]:['Plan care: tap "+ New task" in Planner, or ask in Chat with a time. Those tasks are for today only. For care that repeats, use a care card. Tap "Edit" beside a task to change or cancel it.']),
-  'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. The owner must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
+  'Medicine: Kiko never marks medicine as given. '+(sitter?'Say what happened in Chat. '+(visiting?'The owner':boss)+' must confirm it.':'Open Alerts and tap "Review message", then a person chooses "Given", "Not given" or "Keep unconfirmed".'),
   'Health concerns: once the animal has been checked, tap "Mark as checked" in Alerts.',
   'Undo: tap "Undo last change" in Chat. It works only for your own change, and only while it is the latest one.',
-  sitter?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link or let them scan the QR code. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
+  visiting?'':who.owner?'Invite people: tap "Invite" in Chat or '+people+' and share the link or let them scan the QR code. They need no account. "Remove access" and "Turn off link" are in the same place. "+ Caregiver" in '+people+' adds a name only. People who join start with limited access: they can view, chat, log meals, walks and cleaning, and download care cards. To let someone edit pets, cards and records and confirm medicine, open '+people+' and tap "Give full access" beside their name. "Limit access" takes it back.':'Only the owner can invite people. To leave, open '+people+' and tap "Leave workspace".',
   brief+': tap "'+brief+'" on Home for a summary to copy, or to download every care card as one PDF.',
   'Care card PDF: open an animal and tap "Download care card". It has the whole card: meals, medicine, vaccines, cleaning, walks, allergies, medical history and today\'s tasks.',
   'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
@@ -275,6 +278,7 @@ function askRequest(d,x,question,told0=question){
  }
  if(kind!=='add_animal')return {text:'Tap “Send to Chat” and I’ll do that there, where everyone can see it.',chat:true}
  if(d.info.sitter)return {text:'Only the owner can add a pet here.'}
+ if(d.limited)return {text:'Tap “Send to Chat” and I’ll draft it there for '+ownerOf(d)+' to approve.',chat:true}
  const say=[],drafts=[],said=petName(/\b(?:called|named?)\s+(?:is\s+)?([\p{L}'’-]+)/iu.exec(q)?.[1])
  let found=listOf(x?.new_animals).slice(0,3).map(v=>[petName(v.name)||nameless(d,v),v]).filter(([name])=>name)
  if(!found.length&&said)found=[[said,null]]
@@ -446,7 +450,7 @@ function checkCleaning(d,x,q,ids){
  const due=rows.filter(v=>v.late>=0).sort((p,r)=>r.late-p.late),rest=rows.filter(v=>v.late<0)
  const none=list.filter(a=>!rows.some(v=>v.a===a)).map(a=>a.name),lines=[...due,...(one||/\b(when|last)\b/i.test(q)?rest:[])]
  const shown=lines.slice(0,8).map(v=>(lines.length>1?'• ':'')+tidy(say(v)))
- if(!rows.length)return 'No cleaning is on the card'+(one?' for '+names(none):'s')+' yet. '+(d.info.sitter?'The owner can add it.':'Open the profile and tap “+ Add cleaning”.')
+ if(!rows.length)return 'No cleaning is on the card'+(one?' for '+names(none):'s')+' yet. '+(d.info.sitter||d.limited?'The owner can add it.':'Open the profile and tap “+ Add cleaning”.')
  const about=/\b(when|last)\b/i.test(q)
  return [about?'':!due.length?'Nothing needs cleaning today.':lines.length>1&&lines.length===due.length?'Needs cleaning:':'',...shown,lines.length>8?'And '+(lines.length-8)+' more. See Planner.':'',
   one&&none.length?'No cleaning is on the card for '+names(none)+' yet.':''].filter(Boolean).join('\n')
@@ -591,7 +595,7 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
   report={id:uuid(),message:message.id,author:message.author,animal:mentioned.length===1?mentioned[0].id:null,outcome:'',confirmation:null,followUp:null}
   stamp('reports',report,zone,d.day,now);d.reports.push(report)
  }
- if(report&&!report.outcome)say.push('Medicine is not confirmed yet. '+(d.caregivers.filter(c=>!c.inactive).length>1?'Another caregiver needs to check it in Alerts.':'Check it in Alerts.'))
+ if(report&&!report.outcome)say.push('Medicine is not confirmed yet. '+(!who.full?tidy(ownerOf(d))+' needs to check it in Alerts.':Records.reviewers(d.caregivers,who.joined,!!d.info.demo).some(c=>c.id!==message.author)?'Another caregiver needs to check it in Alerts.':'Check it in Alerts.'))
  d.proposals??=[]
  const draft=(kind,value)=>d.proposals.push({id:uuid(),kind,message:'',open:true,createdAt:now,...value})
  if(!d.info.sitter){
@@ -602,10 +606,10 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
    if(!name&&d.info.centre)continue
    if(!name){say.push('What is the new '+(d.info.centre?'animal':'pet')+'’s name?');continue}
    if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
-   if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for your review.');continue}
+   if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for '+(who.full?'your review':tidy(ownerOf(d))+' to approve')+'.');continue}
    draft('animal',{fields:{...plan.readNew||draftFields(x,name,d.day,message.text),name}});drafted.push(name)
   }
-  if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. Please review before saving.')
+  if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. '+(who.full?'Please review before saving.':tidy(ownerOf(d))+' can approve it.'))
   for(const x of listOf(plan.records).slice(0,6)){
    const a=animalOf(x),title=tidy(clip(x.title,200))
    if(!a||!title||!healthKinds.includes(x.category))continue
@@ -613,7 +617,7 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
    if(d.medical.some(r=>r.animal===a.id&&same(r))){say.push(title+' is already in '+a.name+'’s medical history.');continue}
    if(d.proposals.some(p=>p.open&&p.animal===a.id&&p.kind==='record'&&same(p.fields)))continue
    draft('record',{animal:a.id,fields:{category:x.category,title,details:clip(x.details,1000)}})
-   say.push('Save “'+title+'” to '+a.name+'’s medical history?')
+   say.push(who.full?'Save “'+title+'” to '+a.name+'’s medical history?':'I drafted “'+title+'” for '+a.name+'’s medical history. '+tidy(ownerOf(d))+' can approve it.')
   }
  }
  for(const q of skipped)say.push(q)

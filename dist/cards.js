@@ -3,7 +3,7 @@ const mealNames=['Breakfast','Lunch','Dinner'],walkNames=['Morning walk','Aftern
 const medKinds=['Tablet','Capsule','Liquid','Eye drops','Ear drops','Injection','Cream','Other']
 const cardRows=(i,k)=>(s.routines||[]).map((r,n)=>({...r,n})).filter(r=>r.pet===i&&!r.stopped&&(!k||r.kind===k)).sort((a,b)=>(a.time||'').localeCompare(b.time||''))
 const vaccinesOf=p=>(p.health||[]).filter(r=>r.category==='Vaccination').sort((a,b)=>b.date.localeCompare(a.date))
-const canEditCards=p=>!s.sitter&&!p.archived
+const canEditCards=p=>!limited()&&!p.archived
 const gapsOf=i=>s.pets[i].archived?[]:Records.gaps(s.pets[i],cardRows(i),vaccinesOf(s.pets[i]).length>0)
 const addWords={meals:['+ Add meal','meal'],vaccines:['+ Add vaccine','vaccine'],cleaning:['+ Add cleaning','cleaning']}
 function todayTask(r){return r.uid?s.tasks.findIndex(t=>isToday(t)&&t.routine===r.uid&&!t.cancelled):-1}
@@ -111,7 +111,7 @@ function kikoAsks(i){
 const tidyWord=x=>x[0].toUpperCase()+x.slice(1)
 // The same questions at the top of Ask Kiko, a few at a time.
 function askList(){
- if(s.sitter)return ''
+ if(limited())return ''
  const late=lateCleaning().map(r=>({pet:r.pet,text:s.pets[r.pet].name+' · '+r.label+': '+Records.cleaningText(r,localDay(),healthDate),go:'Open card'}))
  const gone=s.pets.map((p,i)=>i).filter(i=>Records.stayEnded(s.pets[i],localDay())).map(i=>({pet:i,text:stayQuestion(s.pets[i]),go:'Answer'}))
  const gaps=s.pets.map((p,i)=>i).filter(i=>gapsOf(i).length).map(i=>({pet:i,text:gapText(i),go:'Complete card'}))
@@ -124,7 +124,7 @@ function cleaningWarnings(){return lateCleaning().map(r=>'<div class="notice con
 // Shelter stays: the expected date is a plan. Only a person records that an animal has left.
 const they=p=>p.sex==='Female'?'she':p.sex==='Male'?'he':'it'
 const stayQuestion=p=>p.name+' was expected to leave on '+healthDate(p.until)+'. Has '+they(p)+' left, or is '+they(p)+' staying longer?'
-function stayNotice(i){return '<div class=notice><h3>Stay date passed · '+esc(s.pets[i].name)+'</h3><p>'+esc(stayQuestion(s.pets[i]))+'</p>'+(s.sitter?'':btn('Has left','leaveShelter('+i+')')+btn('Staying longer','stayLonger('+i+')'))+'</div>'}
+function stayNotice(i){return '<div class=notice><h3>Stay date passed · '+esc(s.pets[i].name)+'</h3><p>'+esc(stayQuestion(s.pets[i]))+'</p>'+(limited()?'':btn('Has left','leaveShelter('+i+')')+btn('Staying longer','stayLonger('+i+')'))+'</div>'}
 function stayWarnings(){return s.pets.map((p,i)=>Records.stayEnded(p,localDay())?stayNotice(i):'').join('')}
 function stayLonger(i){
  const p=s.pets[i]
@@ -317,14 +317,14 @@ function sheetData(i){
    ...health.filter(r=>!['Vaccination','Allergy'].includes(r.category)).map(r=>({label:r.title,right:healthDate(r.date),lines:[r.category+' · '+r.clinic+' · Entered by '+r.by,...(r.details?[r.details]:[]),...follow(r)]})),
    ...med.filter(r=>!medOpen(r)).map(r=>({label:r.outcome==='Given'?'Medication given':r.outcome==='Linked to existing record'?'Existing record linked':'Missed dose, follow-up recorded',lines:[...said(r.confirmation??r.id),...said(r.followUp)]})),
    ...logged.map(t=>({label:t.label+' given',lines:said(t.source)}))],'No other clinical records entered yet.')[1],
-  today:filtered(i).filter(t=>!t.cancelled).map(t=>({label:t.label,right:pretty(taskTime(t)),lines:[t.done?'Done by '+(s.messages[t.source]?.by||''):p.archived?'Paused':'Not done yet · '+s.members[t.owner]]})),
+  today:filtered(i).filter(t=>!t.cancelled).map(t=>({label:t.label,right:pretty(taskTime(t)),lines:[t.done?'Done by '+(s.messages[t.source]?.by||''):p.archived?'Paused':t.time<clock()?{text:'Late · Not logged yet · '+s.members[t.owner],color:'#85420b'}:'Not done yet · '+s.members[t.owner]]})),
   guide:[{label:'Health checks',lines:[rules.review]},{label:'Hygiene',lines:[rules.hygiene]},{lines:rules.sources.map(([link,text])=>({text,link,color:'#145538'}))}]}
 }
 async function downloadCards(list,button){
  const one=list.length===1,name=one?s.pets[list[0]].name:s.name,before=button?.innerHTML
  if(button){button.disabled=true;button.textContent='Making the PDF…'}
  try{
-  const file=await Sheet.make(list.map(sheetData),{space:s.name,date:healthDate(localDay()),title:name+' · FaunaRelay care card'+(one?'':'s'),site:location.host,url:location.origin+'/',
+  const file=await Sheet.make(list.map(sheetData),{space:s.name,date:healthDate(localDay()),time:pretty(clock()),title:name+' · FaunaRelay care card'+(one?'':'s'),site:location.host,url:location.origin+'/',
    note:(s.demo?'Fictional demo record. ':'')+'This card is a summary. For symptoms, treatment or doses, contact a vet.'})
   const url=URL.createObjectURL(file),a=document.createElement('a')
   a.href=url;a.download=(name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,' ').replace(/ +/g,' ').trim().slice(0,60)||'Pet')+' - FaunaRelay care card'+(one?'':'s')+'.pdf'

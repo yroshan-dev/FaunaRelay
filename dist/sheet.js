@@ -111,7 +111,7 @@ const Sheet=(()=>{
    image(kiko,M-6,26,44)
    text(M+42,55,'FaunaRelay','title',19)
    text(W-M,45,card.name,'bold',10,INK,true)
-   text(W-M,59,meta.space+' · '+meta.date,'text',8.5,SUB,true)
+   text(W-M,59,meta.space+' · '+meta.date+', '+meta.time,'text',8.5,SUB,true)
    round(M,75,INNER,2,1,DEEP)
    y=TOP
   }

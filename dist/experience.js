@@ -142,10 +142,10 @@ function startTour(step=0){
  restore.markup.remove()
  tour={step,steps:[
  [0,'.stats','Home',d?(c?'See the population and open alerts.':'Check today’s tasks and alerts.'):'Your totals update as you add '+a+'.'],
- [1,'nav button:nth-child(2)',c?'Animals':'Pets',s.sitter?'Open Cooper’s profile.':d?(c?'Filter by species and open a care record.':'Open a pet to see notes and routines.'):'Choose Add profile to register your first '+(c?'animal.':'pet.')],
+ [1,'nav button:nth-child(2)',c?'Animals':'Pets',s.sitter?'Open Cooper’s profile.':limited()?'Open a profile to see its care card.':d?(c?'Filter by species and open a care record.':'Open a pet to see notes and routines.'):'Choose Add profile to register your first '+(c?'animal.':'pet.')],
  [2,'nav button:nth-child(3)','Planner',c?'Assign each task to a caregiver.':'Plan meals, walks and appointments.'],
  [3,'nav button:nth-child(4)',c?'Team chat':'Family chat',s.block===0?'Ask Sarah who still needs breakfast.':'Share updates and review alerts here.'],
- [4,'nav button:nth-child(5)',c?'Care team':'Household',s.sitter?'Review your responsibilities.':c?'Add team members and check their tasks.':'Add family members and sitters.'],
+ [4,'nav button:nth-child(5)',c?'Care team':'Household',s.sitter?'Review your responsibilities.':limited()?'See who is on the team.':c?'Add team members and check their tasks.':'Add family members and sitters.'],
  [1,'.content h1','Health records','Open a profile to see documents and medication reports.'],
  [0,'.briefBtn',c?'Shift handover':'Sitter brief','Copy a summary of completed care and open tasks.'],
  [0,'[aria-label="Ask Kiko"]','Ask Kiko','Ask what’s left today or type “Show me around” to replay.']

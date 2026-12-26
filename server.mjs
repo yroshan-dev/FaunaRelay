@@ -138,14 +138,15 @@ function view(row,now){
  data.tasks=data.tasks.filter(x=>x.day===day)
  const who=actor(row,data)
  return {id:row.id,slot:row.slot,zone:row.zone,revision:row.revision,day,data,undo:mayUndo(data,who)&&row.undo||'',
-  owner:who.owner,me:who.me,people:row.people||'',invited:!!row.invited}
+  owner:who.owner,me:who.me,full:who.full,people:row.people||'',invited:!!row.invited}
 }
 // The creator always holds the first caregiver. Everyone else holds the
 // caregiver stored with their membership. The browser never chooses this.
 function actor(row,data){
  const joined=(row.people||'').split(',').filter(Boolean)
  const owner=!row.claim,me=owner?data.caregivers[0].id:row.claim
- return {owner,me,shared:joined.length>0,
+ // People who join by invite start with limited access: they view, chat and log care.
+ return {owner,me,full:owner||!!lookup(data.caregivers,me)?.full,joined,shared:joined.length>0,
   speaks:id=>id===me||owner&&(!joined.length||data.info.demo&&!joined.includes(id))}
 }
 // Undo is for your own change, and only while it is still the latest one.
@@ -164,7 +165,8 @@ function newDay(d,day,zone,now){
  return refreshAlerts(d,now)
 }
 function setCaregiver(r,old){
- fields(r,'id name role duty inactive')
+ fields(r,'id name role duty inactive full')
+ check(r.full===undefined||r.full===true)
  text(r.name,120);text(r.role,120,true);text(r.duty,1500,true)
  check(flag(r.inactive)&&!old?.inactive&&!/^kiko$/i.test(r.name.trim())&&!r.name.includes(' · '))
 }
@@ -256,7 +258,7 @@ function completeTask(r,old,d){
  if(old?.routine)r.routine=old.routine
  if(r.done&&medication(r.label))check(!d.info.sitter)
 }
-function reviewMedication(r,old,d){
+function reviewMedication(r,old,d,who){
  fields(r,'id message author animal outcome confirmation followUp')
  const m=lookup(d.messages,r.message)
  check(m&&(medication(m.text)||m.medicine)&&m.author===r.author&&(!r.animal||lookup(d.animals,r.animal)))
@@ -277,7 +279,7 @@ function reviewMedication(r,old,d){
  else{
   const answer=lookup(d.messages,r.confirmation)
   check(r.animal&&answer&&answer.author&&r.confirmation!==r.message)
-  if(r.outcome!=='Linked to existing record'&&d.caregivers.filter(x=>!x.inactive).length>1)check(answer.author!==r.author)
+  if(r.outcome!=='Linked to existing record'&&Records.reviewers(d.caregivers,who.joined,!!d.info.demo).some(c=>c.id!==r.author))check(answer.author!==r.author)
   if(r.followUp!==null)check(r.outcome==='Not given'&&lookup(d.messages,r.followUp))
  }
 }
@@ -316,6 +318,18 @@ function verifyCompletion(d,before,row,source,zone,now){
   }
  }
 }
+// Limited access. Everything else an invited person says goes through the chat,
+// where Kiko logs finished care and drafts the rest for someone with full access.
+function limitedChange(group,r,old,d,who){
+ if(group==='messages')return check(!old&&(r.author===who.me||r.author===null&&r.by==='Kiko'),403)
+ if(group==='tasks')return check(old&&r.done&&!medication(old.label)&&r.owner===old.owner&&(r.exception||'')===(old.exception||''),403)
+ if(group==='reports')return check(!old,403)
+ if(group==='repeats')return check(!old||r.closed,403)
+ // "Mark as done" on a cleaning card that is not due today.
+ check(group==='routines'&&old&&old.kind==='cleaning'&&!old.stopped,403)
+ check(r.by===lookup(d.caregivers,who.me).name&&date(r.last)&&r.last<=d.day&&(!old.last||r.last>=old.last),403)
+ for(const k of ['animal','owner','kind','label','detail','type','time','every','stopped'])check((r[k]||'')===(old[k]||''),403)
+}
 function applyChanges(before,changes,zone,now,who){
  const d=structuredClone(before)
  const handlers={caregivers:setCaregiver,animals:setAnimal,medical:addMedicalRecord,routines:setRoutine,messages:addMessage,tasks:completeTask,reports:reviewMedication,repeats:mealAlert}
@@ -330,13 +344,14 @@ function applyChanges(before,changes,zone,now,who){
    check(who.owner,403)
    check((d.block===0&&r===1)||(d.block===1&&[2,3].includes(r)));d.block=r;continue
   }
-  if(group==='triedMeal'||group==='triedMed'){check(r===true);d[group]=r;continue}
+  if(group==='triedMeal'||group==='triedMed'){check(who.full,403);check(r===true);d[group]=r;continue}
   check(typeof group==='string'&&Object.hasOwn(handlers,group)&&validId(r?.id)&&!changed.has(r.id))
   if(group==='caregivers')check(who.owner,403)
   if(d.info.sitter)check(['tasks','messages','reports','repeats'].includes(group))
   const rows=d[group],old=lookup(rows,r.id)
   check(old||!seen.has(r.id));changed.add(r.id)
   if(d.info.sitter&&group==='tasks')check(old&&r.done)
+  if(!who.full)limitedChange(group,r,old,d,who)
   handlers[group](r,old,d,who)
   if(old)r.createdAt=old.createdAt
   stamp(group,r,zone,d.day,now)
@@ -389,6 +404,7 @@ function keepSeats(before,next,row){
  }
  next=JSON.parse(body)
  next.caregivers.push(...missing)
+ for(const id of seats)if(lookup(before.caregivers,id)?.full&&lookup(next.caregivers,id))lookup(next.caregivers,id).full=true
  return next
 }
 const encoder=new TextEncoder()
@@ -537,6 +553,8 @@ async function api(request,db,now,env){
    if(b.caregiver!==undefined){
     c=lookup(d.caregivers,b.caregiver)
     check(c&&!c.inactive&&!taken.includes(c.id),409)
+    // Access given to someone who had this name before does not carry over.
+    delete c.full
    }else{
     text(b.name,60)
     c={id:uuid(),name:b.name.trim(),role:d.info.centre?'Caregiver':'Family member',duty:'',inactive:false}
@@ -595,13 +613,14 @@ async function api(request,db,now,env){
   }else if(b.op==='ask'){fields(b,'op id question before');text(b.question,400)
    check(b.before===undefined||Array.isArray(b.before)&&b.before.length<=4)
    for(const x of b.before||[]){fields(x,'question answer unsent');text(x.question,400);text(x.answer,1000);check(x.unsent===undefined||flag(x.unsent))}}
-  else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter,403)}
+  else{fields(b,'op id text');text(b.text,20000);check(!d.info.sitter&&who.full,403)}
   if(!env.GEMINI_API_KEY)return send({busy:true})
   await limitDay(db,'ai:'+visitor,now,60);await limitDay(db,'ai-address:'+ip,now,200)
   if(b.op==='intake'){
    const found=await gemini(env,intakeRules,'<text>\n'+b.text+'\n</text>',intakeSchema)
    return send(found?{fields:cleanIntake(found,d.day)}:{busy:true})
   }
+  d.limited=b.op==='ask'&&!who.full
   const {ids,about}=kikoContext(d,row.zone,now,b.message)
   if(b.op==='ask'){
    const earlier=(b.before||[]).map(x=>({question:x.question,answer:x.answer})),last=earlier.at(-1)?.question||''
@@ -639,6 +658,7 @@ async function api(request,db,now,env){
   fields(b,'op id kind item note');check(validId(b.item)&&['concern','proposal'].includes(b.kind))
   if(b.kind==='concern')text(b.note,300)
   const saved=await mutate(b.kind==='concern'?'health concern':'Kiko’s suggestion',(d,me,r)=>{
+   check(me.full,403)
    const x=lookup(d[b.kind+'s']||[],b.item)
    if(!x?.open)return false
    x.open=false

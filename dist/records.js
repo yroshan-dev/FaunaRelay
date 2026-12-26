@@ -67,10 +67,12 @@ const Records=(()=>{
  const outcomes=['Adopted','Fostered','Transferred','Returned to owner','Released','Died','Added by mistake','Other']
  const stayDays=(p,day)=>p.arrived?Math.max(0,days(p.arrived,p.left||day)):p.days||0
  const stayEnded=(p,day)=>!p.archived&&!!p.until&&p.until<day
+ // Who may confirm medicine: the owner, people with full access, and names nobody has joined as.
+ const reviewers=(list,joined,demo)=>list.filter((c,i)=>!c.inactive&&(!i||(joined.includes(c.id)?!!c.full:demo||!joined.length)))
  const collections=['caregivers','animals','medical','routines','messages','tasks','reports','repeats']
  function encode(v){
   v.memberIds??=[]
-  const caregivers=v.members.map((name,i)=>({id:v.memberIds[i]??=uid(),name,role:v.roles[i]||'',duty:v.responsibilities[i]||'',inactive:!!v.inactive[i]}))
+  const caregivers=v.members.map((name,i)=>({id:v.memberIds[i]??=uid(),name,role:v.roles[i]||'',duty:v.responsibilities[i]||'',inactive:!!v.inactive[i],...(v.fullAccess?.[i]?{full:true}:{})}))
   const medical=[]
   const animals=v.pets.map(p=>{
    p.uid??=uid()
@@ -111,7 +113,7 @@ const Records=(()=>{
   return {...data.info,zone,day,checkedReviews:true,asks:previous?.asks||[],block:data.block??undefined,
    concerns:extra('concerns'),proposals:extra('proposals'),
    triedMeal:data.triedMeal,triedMed:data.triedMed,memberIds:c.map(x=>x.id),members:c.map(x=>x.name),
-   speaker:Math.max(0,person(previous?.memberIds[previous.speaker])),roles:c.map(x=>x.role),responsibilities:c.map(x=>x.duty),inactive:c.map(x=>x.inactive),
+   speaker:Math.max(0,person(previous?.memberIds[previous.speaker])),roles:c.map(x=>x.role),responsibilities:c.map(x=>x.duty),inactive:c.map(x=>x.inactive),fullAccess:c.map(x=>!!x.full),
    pets:a.map(({id,createdAt,updatedAt,...p})=>{
     const before=previous?.pets.find(x=>x.uid===id)
     return {...p,uid:id,docs:before?.docs,photo:before?.photo,health:data.medical.filter(r=>r.animal===id).map(({id,animal,createdAt,updatedAt,author,at,followAt,...r})=>({...r,uid:id}))}
@@ -135,5 +137,5 @@ const Records=(()=>{
   for(const group of ['block','triedMeal','triedMed'])if(before[group]!==after[group])changes.push({group,value:after[group]})
   return changes
  }
- return {uid,local,offsetDay,utc,days,wild,cleaningJob,cleaning,cleaningText,taskLabel,gaps,gapName,describe,outcomes,stayDays,stayEnded,count,collections,encode,view,diff}
+ return {uid,local,offsetDay,utc,days,wild,cleaningJob,cleaning,cleaningText,taskLabel,gaps,gapName,describe,outcomes,reviewers,stayDays,stayEnded,count,collections,encode,view,diff}
 })()

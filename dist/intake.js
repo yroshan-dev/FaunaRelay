@@ -41,6 +41,7 @@ function extract(text){
  return [...out.filter(([k])=>k!=='notes'),...(notes?[['notes',notes]]:[])]
 }
 function chooseAnimal(){
+ if(limited())return needsAccess()
  box('Add profile','<p>Start with one. You can combine all three.</p>'+
  [['Fill in manually','Pick an animal and enter the details.','manual'],
  ['Upload a PDF','Fill in details from a text PDF.','pdf'],

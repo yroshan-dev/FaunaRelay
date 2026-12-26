@@ -43,7 +43,7 @@ const Relay=(()=>{
   const key=keyOf(row)
   const value=Records.view(row.data,row.zone,row.day,prior)
   const joined=(row.people||'').split(',').filter(Boolean)
-  value.team={owner:row.owner,shared:joined.length>0,invited:row.invited,me:value.memberIds.indexOf(row.me),joined:joined.map(id=>value.memberIds.indexOf(id))}
+  value.team={owner:row.owner,full:row.full,shared:joined.length>0,invited:row.invited,me:value.memberIds.indexOf(row.me),joined:joined.map(id=>value.memberIds.indexOf(id))}
   if(!speaksIn(value,value.speaker))value.speaker=value.team.me
   snapshots.set(key,row)
   db.list[key]=value
@@ -158,6 +158,7 @@ const Relay=(()=>{
     else toast(e.clash.text,12000)
     return true
    }
+   if(e.status===403&&s.team&&!s.team.owner){closeBox();toast('Not saved. '+bossName()+' can change that.',6000);return true}
    if(e.latest){adopt(e.latest);toast('Not saved. A matching meal or dose is already recorded.',8000);return true}
   })
  }
@@ -281,6 +282,7 @@ const Relay=(()=>{
   const old=s
   s=install(row,old);resume()
   refresh()
+  if(old.team&&!s.team.owner&&old.team.full!==s.team.full)return toast(s.team.full?'You now have full access.':'Your access is now limited. You can view, chat and log care.',7000)
   const last=s.messages.at(-1)
   if(tab!==3&&last&&s.messages.length>old.messages.length&&last.by!==s.members[chatRole])toast(last.by+' · '+last.text.slice(0,80))
  }

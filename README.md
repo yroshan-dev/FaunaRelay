@@ -84,6 +84,14 @@ An animal's page has **Download care card · PDF**. The Sitter brief and Shift h
 
 **Invite** shows a QR code for the same private link, made on the device with qrcode-generator (MIT). Turning off the link also turns off the code.
 
+## Access for invited people
+
+People who join by link or QR code start with **limited access**. They can view every record, chat, ask Kiko, download care cards, log planned meals and walks, and mark cleaning as done. They cannot add or edit animals, care cards, medical records or tasks, import chats, or close alerts. The Worker enforces this in `limitedChange` in `server.mjs`, so hiding buttons is only a convenience.
+
+What they write in Chat still reaches the records through Kiko. Finished care is logged. New animals and health details become drafts for the owner to approve. Medicine stays unconfirmed until the owner or someone with full access confirms it.
+
+The owner can choose **Give full access** or **Limit access** beside a person's name. Only the owner can invite, remove or reset. Access belongs to the person who joined, so someone who later joins under the same name starts with limited access. `tests/access.mjs` covers these rules.
+
 ## Run locally
 
 Use Node.js 24. The local server runs the Worker code against a separate SQLite database under `.local/`. The local HTTP cookie is restricted to loopback development.
