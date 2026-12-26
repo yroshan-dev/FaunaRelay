@@ -122,8 +122,10 @@ function kikoContext(d, zone, now, skip = '') {
           ' at ' +
           hour(said(r.confirmation).time)
       ),
+    // Kiko's own replies are left out, so it does not repeat them. Its latest question stays.
     recent_messages: d.messages
       .filter((m) => m.day === d.day && m.id !== skip)
+      .filter((m, i, l) => m.author || (i === l.length - 1 && /\?\s*$/.test(m.text)))
       .slice(-15)
       .map((m) => ({ from: m.by, at: hour(m.time), text: clip(m.text, 300) })),
   }
@@ -353,6 +355,7 @@ const chatRules =
 Read "newest_message". Earlier messages are only for context, so never act on them again.
 Fill the lists only with what the newest message clearly states.
 - done: only finished care. A plan, an offer, a question, a failed attempt or something from another day is not done. "All the cats" means every cat in the records. "Everyone except one" leaves that one out. Never put medicine here.
+- plan: "Remind Sam to brush the dog at 6pm" or "Ask Kim to walk her at 5" plans that care today for that person. Fill plan, never say it is not possible. It is a task in Planner, not a phone notification. Leave care for another day out of plan and done, and say in "answer" that one-time care can only be planned on the day itself.
 - Cleaning a tank, cage, litter box or enclosure is care for the animals that live in it.
 - Two animals with the same name, a description that fits more than one animal, or an unclear "she": leave the lists empty and ask which one in "answer".
 - concerns: signs reported now, not questions about them. urgent is true for trouble breathing, seizure, collapse, heavy bleeding, poisoning, a swollen belly, or no urine.

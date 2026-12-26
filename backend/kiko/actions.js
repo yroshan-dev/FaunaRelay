@@ -203,6 +203,30 @@ function stranger(d, text) {
   }
   return ''
 }
+// "Remind Olivia to brush Luna at 7pm" is always planned, even if the model says it cannot.
+function toldPlans(d, text) {
+  const out = []
+  for (const s of text.match(/[^.!?;\n]+[.!?]*/g) || []) {
+    const m =
+      /^\s*(?:(?:hey|hi|kiko|please|can you|could you)[\s,]+)*(?:remind|ask|tell)\s+(.+?)\s+to\s+([a-z]+)\s+(.+?)\s+(?:today\s+)?at\s+(\d{1,2})(?::(\d\d))?\s*(am|pm)\b\s*(?:today|tonight|please)?\s*[.!?]*\s*$/i.exec(
+        s
+      )
+    if (!m || later.test(s) || before.test(s)) continue
+    const same = (x, y) => spokenOf(x) === spokenOf(y),
+      person = d.caregivers.filter(
+        (c) => !c.inactive && (same(c.name, m[1]) || same(c.name.split(' ')[0], m[1]))
+      ),
+      pets = d.animals.filter((a) => !a.archived && same(a.name, m[3]))
+    if (person.length !== 1 || pets.length !== 1 || +m[4] < 1 || +m[4] > 12) continue
+    const h = (+m[4] % 12) + (/pm/i.test(m[6]) ? 12 : 0)
+    out.push({
+      animalId: pets[0].id,
+      what: tidy(m[2].toLowerCase()),
+      time: String(h).padStart(2, '0') + ':' + (m[5] || '00'),
+    })
+  }
+  return out
+}
 // The model sometimes reports only the medicine in "Fed Bella lunch and did not give Luna her
 // medicine". A meal stated this plainly is always logged.
 function toldMeals(d, text) {
@@ -306,6 +330,10 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         ...toldMeals(d, message.text).filter((x) => !has.some((y) => animalOf(y)?.id === x.animalId)),
       ],
     }
+  }
+  if (!listOf(plan.plan).some(animalOf) && !d.info.sitter) {
+    const told = toldPlans(d, message.text)
+    if (told.length) plan = { ...plan, plan: told, answer: '' }
   }
   if (foreignMedicine(message.text) && !message.text.includes('?') && !listOf(plan.medicine).some(animalOf))
     medicine = true

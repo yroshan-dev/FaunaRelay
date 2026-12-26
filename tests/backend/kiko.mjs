@@ -1139,6 +1139,13 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   )
   assert.equal(r.row.data.tasks.length, count)
   assert(!r.row.data.tasks.some((t) => t.label === 'Clean litter box' && t.done))
+  // A clear request is planned even if the model says it cannot do that.
+  r = await say('Remind Olivia to brush Luna at 7pm', () => ({ answer: 'The app cannot do that yet.' }))
+  assert.equal(r.said.text, 'Planned: Brush for Luna at 7:00 PM, Olivia Miller.')
+  assert(
+    !JSON.parse(calls.at(-1).input).recent_messages.some((m) => m.from === 'Kiko'),
+    'old replies are not repeated'
+  )
   // A plainly stated meal is logged even if the model reports only the medicine.
   r = await say('Fed Bella and Oliver lunch and did not give Luna her medicine', (c) => ({
     medicine: [{ animal: c.animal('Luna') }],
