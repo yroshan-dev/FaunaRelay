@@ -144,7 +144,7 @@ model=input=>typeof input==='string'?plainCat:{done:[],plan:[],concerns:[],medic
 const chatDraft=(await me({op:'kiko',id:two.id,message:r.data.messages.at(-1).id})).row.data.proposals.at(-1).fields
 assert.deepEqual([chatDraft.care,chatDraft.records,chatDraft.name,chatDraft.unnamed],[only,[],'White female cat',true])
 // A name given after "What is the name?" still belongs to the first message.
-calls=[];model=input=>typeof input==='string'?{name:'Luna',species:'Cat',age:'3 years',records:[]}:{request:'add_animal',new_animals:[{name:'Luna',species:'Cat',age:'3 years',sex:'Female',color:'white'}],answer:''}
+calls=[];model=input=>typeof input==='string'?{name:'Mira',species:'Cat',age:'3 years',records:[]}:{request:'add_animal',new_animals:[{name:'Mira',species:'Cat',age:'3 years',sex:'Female',color:'white'}],answer:''}
 const later=(await me({op:'ask',id:den.id,question:'call her Mira',before:[{question:'add my white cat, 3 years',answer:'What is the name? Write it all in one message.'}]}));assert.match(calls[1].input,/add my white cat, 3 years\ncall her Mira/)
 model=()=>({name:'Olive',species:'Tortoise',breed:'',age:'',color:'',sex:'',reason:'',days:'12',notes:'',records:[{category:'Vaccination',title:'Rabies',date:'2026-01-01',clinic:'Oak',details:'',follow:''}],vaccines:[{name:'rabies',date:'2026-01-01',next:''}],cleaning:{job:'',every_days:'999',last:''}})
 const read=(await me({op:'intake',id:two.id,text:'Olive'})).fields;assert.equal(read.arrived,'2026-12-14');assert.equal(read.records.length,1);assert(!read.care)
