@@ -128,9 +128,24 @@ r=await tell(two.id,'the white cat is not breathing well',a=>({concerns:[{animal
 // Asked to add an animal, Kiko fills the cards too, for review.
 now+=60000
 model=()=>({request:'add_animal',new_animals:[{name:'',species:'Cat',breed:'',age:'',sex:'Female',color:'white',notes:'',allergies:'',meals:[{meal:'Breakfast',time:'08:00',food:'Wet food'},{meal:'Brunch',time:'10:00',food:'x'}],medicines:[{name:'apoquel',type:'Tablet',time:'9am',instructions:'1 daily'},{name:'Zed',type:'Tablet',time:'10:00',instructions:'zed tablet'}],vaccines:[{name:'rabies vaccine',date:'2026-06-10',next:'soon'}],walks:[],cleaning:{job:'clean litter box',every_days:'1',last:'2027-01-01'}}],answer:''})
-const added=await me({op:'ask',id:two.id,question:'add a white female cat, she eats at 8, litter daily'});assert.match(added.answer,/^I drafted a profile for the white female cat\./)
+const added=await me({op:'ask',id:two.id,question:'add a white female cat, she eats wet food at 8, apoquel 1 daily, zed tablet at 10, rabies vaccine 10 june 2026, litter daily'});assert.match(added.answer,/^I drafted a profile for the white female cat\./)
 assert.deepEqual(added.drafts[0].care,{meals:[{label:'Breakfast',time:'08:00',detail:'Wet food'}],medicine:[{label:'Apoquel',type:'Tablet',time:'',detail:'1 daily'},{label:'Zed',type:'Tablet',time:'10:00',detail:''}],cleaning:{label:'Clean litter box',every:1,last:''}})
 assert.deepEqual(added.drafts[0].records,[{category:'Vaccination',title:'Rabies',date:'2026-06-10',clinic:'',details:'',follow:''}])
+// A new animal never inherits another animal's care, even when the model copies it.
+const copied={name:'',species:'Cat',breed:'Persian',age:'4 years',sex:'Female',color:'white',notes:'Shy around visitors',allergies:'chicken',meals:[{meal:'Breakfast',time:'08:30',food:'Wet food'},{meal:'Dinner',time:'18:00',food:'Wet food'}],medicines:[{name:'Apoquel',type:'Tablet',time:'09:00',instructions:'1 daily'}],vaccines:[{name:'Rabies',date:'2026-06-10',next:''}],walks:[{name:'Walk',time:'08:30'}],cleaning:{job:'Clean litter box',every_days:'1',last:'2026-12-23'}}
+const only={meals:[{label:'Breakfast',time:'08:30',detail:''}]},plainCat={name:'',species:'Cat',sex:'Female',color:'white',meals:[{meal:'Breakfast',time:'08:30',food:''}],records:[]}
+for(const reread of [plainCat,null]){
+ model=input=>typeof input==='string'?reread||'x':{request:'add_animal',new_animals:[copied],answer:''}
+ const second=(await me({op:'ask',id:two.id,question:'add another white female cat, breakfast at 8:30 am'})).drafts[0]
+ assert.deepEqual([second.care,second.records,second.breed,second.age,second.notes,second.color],[only,[],'','','','white']);assert(!('read' in second))
+}
+r=await me({op:'read',id:two.id});r=await me(change(r,v=>v.messages.push({by:'You',text:'New white female cat arrived, breakfast at 8:30',time:'11:30'})))
+model=input=>typeof input==='string'?plainCat:{done:[],plan:[],concerns:[],medicine:[],records:[],new_animals:[copied],answer:''}
+const chatDraft=(await me({op:'kiko',id:two.id,message:r.data.messages.at(-1).id})).row.data.proposals.at(-1).fields
+assert.deepEqual([chatDraft.care,chatDraft.records,chatDraft.name,chatDraft.unnamed],[only,[],'White female cat',true])
+// A name given after "What is the name?" still belongs to the first message.
+calls=[];model=input=>typeof input==='string'?{name:'Luna',species:'Cat',age:'3 years',records:[]}:{request:'add_animal',new_animals:[{name:'Luna',species:'Cat',age:'3 years',sex:'Female',color:'white'}],answer:''}
+const later=(await me({op:'ask',id:den.id,question:'call her Mira',before:[{question:'add my white cat, 3 years',answer:'What is the name? Write it all in one message.'}]}));assert.match(calls[1].input,/add my white cat, 3 years\ncall her Mira/)
 model=()=>({name:'Olive',species:'Tortoise',breed:'',age:'',color:'',sex:'',reason:'',days:'12',notes:'',records:[{category:'Vaccination',title:'Rabies',date:'2026-01-01',clinic:'Oak',details:'',follow:''}],vaccines:[{name:'rabies',date:'2026-01-01',next:''}],cleaning:{job:'',every_days:'999',last:''}})
 const read=(await me({op:'intake',id:two.id,text:'Olive'})).fields;assert.equal(read.arrived,'2026-12-14');assert.equal(read.records.length,1);assert(!read.care)
 // 11. The demos open cleanly, with every seeded card matched to at most one task a day.

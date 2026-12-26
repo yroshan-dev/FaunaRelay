@@ -117,6 +117,7 @@ Fill the lists only with what the newest message clearly states.
 - Cleaning a tank, cage, litter box or enclosure is care for the animals that live in it.
 - Two animals with the same name, a description that fits more than one animal, or an unclear "she": leave the lists empty and ask which one in "answer".
 - concerns: signs reported now, not questions about them. urgent is true for trouble breathing, seizure, collapse, heavy bleeding, poisoning, a swollen belly, or no urine.
+- new_animals: only what this message says about the new animal. Never copy food, medicine, vaccines, allergies or cleaning from an animal in the records.
 - answer: if the message asks something, answer it from the records in at most two short sentences and say so if the records do not show it. If something needed is missing, ask one short question. Otherwise return an empty string. Never claim that you saved, logged or alerted anything. If the message asks how to use the app, answer that. Small talk gets an empty string.`+pendingRule
 // What Kiko may say about using the app. Every button named here exists on screen,
 // and tests/kiko.mjs checks that, so update both when a label changes.
@@ -161,7 +162,7 @@ Answer "question". For care questions, use the records. Name the person and time
 If a care question is not answered in the records, say that and suggest who to ask or where to record it.
 "earlier" holds this person's last questions here and your answers, oldest first. Use it only to understand a follow-up, such as "but I have one pet" or "and Leo?". The records are newer, so check facts there again.
 This is the Ask Kiko window, not Chat. Never call it Chat and never say "here in Chat". Nothing is saved from here, so never claim that you added, logged or planned anything.
-When someone asks you to do something, or simply tells you about care or an animal to record, set "request" and leave "answer" empty, unless they describe signs of illness, injury or danger: then use "answer" to say in one sentence to contact a vet, at once if it is urgent. The app writes the reply and shows a button to review, send or record it. For add_animal, fill "new_animals" with what they told you, also using "earlier" if they are finishing an earlier request. If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
+When someone asks you to do something, or simply tells you about care or an animal to record, set "request" and leave "answer" empty, unless they describe signs of illness, injury or danger: then use "answer" to say in one sentence to contact a vet, at once if it is urgent. The app writes the reply and shows a button to review, send or record it. For add_animal, fill "new_animals" only with what they told you about the new animal. Never copy food, medicine, vaccines, allergies or cleaning from an animal in the records. Fill it also using "earlier" if they are finishing an earlier request. If the APP GUIDE says this person cannot do it, set "request" to "none" and say who can.
 For general care questions you may give widely accepted basics in one sentence, and say to check with a vet for this animal. If signs of illness are described, say to contact a vet.`+pendingRule
 const intakeSchema={type:'object',properties:{
  name:{type:'string',description:'The animal\'s own name, or empty if none is given'},species:{type:'string',enum:[...species,'']},breed:str,age:str,sex:{type:'string',enum:['Unknown','Female','Male'],description:'Female if stated or called she or her. Male if stated or called he, him or his. Otherwise Unknown.'},color:str,reason:{type:'string',description:'Why the animal came into care'},days:{type:'string',description:'Whole number of days in care, or empty'},arrived:{type:'string',description:'Date the animal arrived or was admitted. '+day},
@@ -213,18 +214,55 @@ function cleanCare(x,today){
  const vaccines=listOf(x?.vaccines).slice(0,12).map(v=>({category:'Vaccination',title:tidy(clip(v.name,120).replace(/\s+vaccin\w*$/i,'')),date:when(v.date),clinic:'',details:'',follow:date(v.next)&&v.next>=(when(v.date)||today)?v.next:''})).filter(v=>v.title)
  return {care:Object.keys(out).length?out:null,vaccines}
 }
+// The model also sees the animals already in care, and may copy one onto the next.
+// A new animal keeps only what the person actually wrote about it.
+function ground(f,text){
+ const t=spokenOf(text),said=new Set((text.match(/\d+/g)||[]).map(Number)),plainWords=/^(vaccin\w*|medicines?|tablets?|the|and|with|allerg\w*|for|every|day|daily|food)$/
+ const near=v=>spokenOf(v||'').trim().split(' ').some(w=>w.length>2&&!plainWords.test(w)&&t.includes(' '+w.slice(0,Math.max(4,w.length-2))))
+ const at=v=>v&&(said.has(+v.slice(0,2))||said.has(+v.slice(0,2)%12||12))?v:'',on=v=>v&&(said.has(+v.slice(8))||/\b(today|yesterday|ago)\b/i.test(text))?v:''
+ const out={...f}
+ for(const k of ['breed','color','notes'])if(f[k]&&!near(f[k]))out[k]=''
+ if(f.age&&!(f.age.match(/\d+/g)||[]).every(n=>said.has(+n))&&!/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|year|month|week)\b/i.test(text))out.age=''
+ out.records=(f.records||[]).filter(r=>near(r.title)).map(r=>r.category==='Vaccination'?{...r,date:on(r.date),follow:on(r.follow)}:r)
+ if(f.care){
+  const c=f.care,care={}
+  const meals=(c.meals||[]).map(m=>({...m,time:at(m.time),detail:near(m.detail)?m.detail:''})).filter(m=>m.time||m.detail)
+  const medicine=(c.medicine||[]).filter(m=>near(m.label)).map(m=>({...m,time:at(m.time)})),walks=/\bwalk/i.test(text)?(c.walks||[]).filter(w=>at(w.time)):[]
+  if(meals.length)care.meals=meals
+  if(medicine.length)care.medicine=medicine
+  if(walks.length)care.walks=walks
+  if(c.cleaning&&(cleanWord.test(text)||places.some(p=>t.includes(' '+p)))){
+   const cleaning={...c.cleaning,every:/\b(every|each|daily|days?|week\w*|month\w*|fortnight\w*|once|twice)\b/i.test(text)?c.cleaning.every:0,last:on(c.cleaning.last)}
+   if(cleaning.every||cleaning.last)care.cleaning=cleaning
+  }
+  delete out.care;if(Object.keys(care).length)out.care=care
+ }
+ return out
+}
+// Reads the person's own words again without any other animal in view, then fills the gaps.
+async function readAgain(env,f,text,today){
+ const {read,...known}={records:[],...f},more=await gemini(env,intakeRules,'<text>\n'+text+'\n</text>',intakeSchema)
+ if(!more)return known
+ const x=cleanIntake(more,today),out={...known}
+ for(const k of ['breed','age','color','notes','reason','arrived','care'])if(x[k])out[k]=x[k]
+ if(x.species&&known.species==='Other')out.species=x.species
+ if(x.sex&&known.sex==='Unknown')out.sex=x.sex
+ out.records=[...x.records,...(known.records||[]).filter(r=>!x.records.some(y=>y.category===r.category&&y.title.toLowerCase()===r.title.toLowerCase()))]
+ return out
+}
 const kindOf=x=>x&&{...x,type:x.species==='Other'&&clip(x.breed,60)?clip(x.breed,60):x.species,breed:x.species==='Other'?'':clip(x.breed,60),color:clip(x.color,40)}
 // A shelter animal without a name is called by its description instead.
 const nameless=(d,x)=>d.info.centre&&species.includes(x?.species)&&(x.species!=='Other'||!!clip(x.breed,60))?Records.describe(kindOf(x)):''
-function draftFields(x,name,today,unnamed=false){
+const byLooks=(d,f)=>({...f,name:nameless(d,f)||f.name})
+function draftFields(x,name,today,text,unnamed=false){
  const {care,vaccines}=cleanCare(x,today)
  const f={name,...(unnamed?{unnamed}:{}),...(care?{care}:{}),species:species.includes(x.species)?x.species:'Other',sex:['Female','Male'].includes(x.sex)?x.sex:'Unknown',notes:clip(x.notes,1000)}
  for(const k of ['breed','age','color'])f[k]=clip(x[k],120)
  const allergies=clip(x.allergies,200)
- return {...f,records:[...(allergies&&!/^(none|no|unknown)\b/i.test(allergies)?[{category:'Allergy',title:tidy(allergies),date:'',clinic:'',details:'',follow:''}]:[]),...vaccines]}
+ return ground({...f,records:[...(allergies&&!/^(none|no|unknown)\b/i.test(allergies)?[{category:'Allergy',title:tidy(allergies),date:'',clinic:'',details:'',follow:''}]:[]),...vaccines]},text)
 }
 const spokenName=f=>f.unnamed?'the '+f.name[0].toLowerCase()+f.name.slice(1):f.name
-function askRequest(d,x,question){
+function askRequest(d,x,question,told0=question){
  const q=question.trim(),told=tells.exec(q)?.[1]
  const kinds=['add_animal','send_message','log_care','plan_care','record_health'],kind=told?'send_message':kinds.includes(x?.request)?x.request:addsPet.test(q)?'add_animal':''
  if(!kind)return null
@@ -241,15 +279,15 @@ function askRequest(d,x,question){
  if(!found.length&&said)found=[[said,null]]
  // "Add a dog" is enough in a shelter. The description becomes its label.
  const kind0=d.info.centre&&!found.length&&(species.find(k=>k!=='Other'&&new RegExp('\\b'+k+'s?\\b','i').test(q))||(/\bpup(?:py|s)?\b/i.test(q)?'Dog':/\bkitten\b/i.test(q)?'Cat':''))
- if(kind0)return {text:'I drafted a profile for the new '+kind0.toLowerCase()+'. Nothing is saved until you review it.',drafts:[{name:kind0,species:kind0,unnamed:true,read:true}]}
+ if(kind0)return {text:'I drafted a profile for the new '+kind0.toLowerCase()+'. Nothing is saved until you review it.',drafts:[{name:kind0,species:kind0,sex:'Unknown',unnamed:true,read:true}]}
  if(!found.length&&d.info.centre)return {text:'What kind of animal is it? Write it all in one message, with the colour, breed and sex you know. A name is optional.'}
  if(!found.length)return {text:'What is the name? Write it all in one message, with the kind of animal, age and any allergies you know.'}
  for(const [name,v] of found){
   const same=y=>y.name.toLowerCase()===name.toLowerCase(),unnamed=!!v&&!petName(v.name)
-  if(unnamed)drafts.push(draftFields(v,name,d.day,true))
+  if(unnamed)drafts.push(byLooks(d,{...draftFields(v,name,d.day,told0,true),read:true}))
   else if(d.animals.some(same))say.push(name+' already has a profile.')
   else if((d.proposals||[]).some(p=>p.open&&p.kind==='animal'&&same(p.fields)))say.push('A draft profile for '+name+' is already waiting for your review in Chat.')
-  else if(!drafts.some(same))drafts.push(v?draftFields(v,name,d.day):{name,read:true})
+  else if(!drafts.some(same))drafts.push({...(v?draftFields(v,name,d.day,told0):{name,species:'Other',sex:'Unknown'}),read:true})
  }
  if(drafts.length)say.unshift('I drafted '+(drafts.length>1?'profiles':'a profile')+' for '+names(drafts.map(spokenName))+'. Nothing is saved until you review it.')
  return {text:say.join('\n'),drafts}
@@ -558,12 +596,12 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
   const drafted=[]
   for(const x of listOf(plan.new_animals).slice(0,8)){
    const own=petName(x.name),name=own||(/\b(new|add|arriv\w*|came|brought|found|rescued?|intake|admit\w*|register|surrender\w*)\b/i.test(message.text)?nameless(d,x):'')
-   if(!own&&name){draft('animal',{fields:draftFields(x,name,d.day,true)});drafted.push(spokenName({name,unnamed:true}));continue}
+   if(!own&&name){const f=byLooks(d,{...plan.readNew||draftFields(x,name,d.day,message.text,true),name,unnamed:true});draft('animal',{fields:f});drafted.push(spokenName(f));continue}
    if(!name&&d.info.centre)continue
    if(!name){say.push('What is the new '+(d.info.centre?'animal':'pet')+'’s name?');continue}
    if(d.animals.some(a=>a.name.toLowerCase()===name.toLowerCase())){say.push(name+' already has a profile.');continue}
    if(d.proposals.some(p=>p.open&&p.kind==='animal'&&p.fields.name.toLowerCase()===name.toLowerCase())){say.push('A draft profile for '+name+' is already waiting for your review.');continue}
-   draft('animal',{fields:draftFields(x,name,d.day)});drafted.push(name)
+   draft('animal',{fields:{...plan.readNew||draftFields(x,name,d.day,message.text),name}});drafted.push(name)
   }
   if(drafted.length)say.push('I drafted '+(drafted.length>1?'profiles':'a profile')+' for '+names(drafted)+'. Please review before saving.')
   for(const x of listOf(plan.records).slice(0,6)){

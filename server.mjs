@@ -596,13 +596,14 @@ async function api(request,db,now,env){
    const said=await gemini(env,askRules+appGuide(d,who),JSON.stringify({...about,...(earlier.length?{earlier}:{}),question:{from:lookup(d.caregivers,who.me)?.name,text:b.question}}),askSchema)
    const answer=said?safeAnswer(clip(said.answer,900),asked,JSON.stringify(about)):asksDose(asked)?safeAnswer('',asked,''):''
    const checked=asksDose(asked)?'':careCheck(d,said,b.question,ids,row.zone,now)
-   const act=asksDose(asked)||answer===askVet||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question)
-   for(const [i,f] of (act?.drafts||[]).entries())if(f.read){
-    const more=await gemini(env,intakeRules,'<text>\n'+b.question+'\n</text>',intakeSchema)
-    const read=more?cleanIntake(more,d.day):{records:[]}
-    act.drafts[i]={...read,name:f.name,species:read.species||f.species||'Other',sex:read.sex||'Unknown',...(f.unnamed?{unnamed:true}:{})}
-    if(f.unnamed)act.drafts[i].name=nameless(d,act.drafts[i])||f.name
+   // Answering "What is the name?" still belongs to the request before it.
+   const words=/^What (?:is the name|kind of animal)\b/.test(earlier.at(-1)?.answer||'')?last+'\n'+b.question:b.question
+   const act=asksDose(asked)||answer===askVet||checked&&b.question.split(/[.!?\n]+/).filter(x=>x.trim()).every(isAsk)?null:askRequest(d,said,b.question,words)
+   if(act?.drafts?.length===1){
+    const f=act.drafts[0]=await readAgain(env,act.drafts[0],words,d.day)
+    if(f.unnamed)f.name=nameless(d,f)||f.name
    }
+   for(const f of act?.drafts||[])delete f.read
    const status=checked||pendingList(d,said)
    // Something they told Kiko here but never sent is not in the records yet.
    const unsent=status?(b.before||[]).filter(x=>x.unsent&&bearsOn(x.question,b.question,said)&&!d.messages.some(m=>m.day===d.day&&m.text===x.question)).slice(-2):[]
@@ -611,6 +612,8 @@ async function api(request,db,now,env){
   }
   const plan=await gemini(env,chatRules+appGuide(d,who),JSON.stringify({...about,newest_message:{from:message.by,text:clip(message.text,2000)}}),chatSchema)
   if(!plan&&!asksDose(message.text))return send({busy:true})
+  const fresh=listOf(plan?.new_animals)
+  if(fresh.length===1&&!d.info.sitter)plan.readNew=await readAgain(env,draftFields(fresh[0],'',d.day,message.text),message.text,d.day)
   const records=JSON.stringify({...about,recent_messages:undefined})
   // Someone may have saved while the model was thinking. Check against the latest.
   const saved=await mutate('Kiko’s update',(latest,me,r)=>{

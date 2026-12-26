@@ -140,7 +140,7 @@ now+=60000
 const asker=visitor();await asker({op:'load'});const mine=(await asker({op:'create',slot:'shelter',zone:'Asia/Kolkata'})).id
 const want=async(reply,question)=>{model=()=>answer(reply);return asker({op:'ask',id:mine,question})}
 const pet=(name,x={})=>({request:'add_animal',new_animals:[{name,species:'Cat',breed:'',age:'3 years',sex:'Female',color:'white',notes:'',allergies:'fish',...x}],answer:'How old is she?'})
-let asked=await want(pet('olive',{species:'Tortoise'}),'can you add a brown tortoise named olive')
+let asked=await want(pet('olive',{species:'Tortoise'}),'can you add a white tortoise named olive, 3 years, allergic to fish')
 assert(!asked.chat);assert.equal(asked.answer,'I drafted a profile for Olive. Nothing is saved until you review it.')
 assert.deepEqual(asked.drafts,[{name:'Olive',species:'Tortoise',sex:'Female',notes:'',breed:'',age:'3 years',color:'white',records:[{category:'Allergy',title:'Fish',date:'',clinic:'',details:'',follow:''}]}])
 asked=await want({request:'add_animal',new_animals:[],answer:'Age please.'},'add my animal');assert(!asked.drafts&&!asked.chat);assert.match(asked.answer,/^What kind of animal is it\?.*A name is optional/)
@@ -156,7 +156,7 @@ assert.deepEqual(await want({request:'send_message',message_text:'',answer:''},'
 now+=60000
 for(const request of ['log_care','plan_care','record_health']){asked=await want({request,answer:''},'I just fed Leo');assert.equal(asked.chat,true);assert.match(asked.answer,/^Tap “Send to Chat”/)}
 // A shelter animal needs no name. It is drafted under its description.
-for(const n of ['Puppy','my new puppy','cat','Unknown']){asked=await want(pet(n),'please add my new puppy');assert.equal(asked.answer,'I drafted a profile for the white female cat. Nothing is saved until you review it.',n);assert.deepEqual([asked.drafts[0].name,asked.drafts[0].unnamed],['White female cat',true])}
+for(const n of ['Puppy','my new puppy','cat','Unknown']){asked=await want(pet(n),'please add my new white puppy');assert.equal(asked.answer,'I drafted a profile for the white female cat. Nothing is saved until you review it.',n);assert.deepEqual([asked.drafts[0].name,asked.drafts[0].unnamed],['White female cat',true])}
 // A plain request counts even when the model reads it as a question.
 const plainAsk=(q,read)=>{model=({body})=>/copy facts/.test(body.systemInstruction.parts[0].text)?read||answer('down',503):answer({request:'none',answer:'Open Animals.'});return asker({op:'ask',id:mine,question:q})}
 assert.deepEqual(await plainAsk('add a cat called Leo'),{answer:'Leo already has a profile.'})
