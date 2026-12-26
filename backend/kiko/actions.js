@@ -622,7 +622,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     id: uuid(),
     author: null,
     by: 'Kiko',
-    text: say.join('\n').slice(0, 3000),
+    // The model sometimes repeats a line the app already wrote.
+    text: [...new Set(say.join('\n').split('\n'))].join('\n').slice(0, 3000),
     time: Records.local(zone, now).slice(11, 16),
     importDay: '',
     evidence: '',
