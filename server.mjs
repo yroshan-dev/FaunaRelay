@@ -465,7 +465,6 @@ function limitChecks(key,now){
  check(n<=80,429);checks.set(key,n)
 }
 async function api(request,db,now,env){
- if(request.headers.get('x-kiko-backup')==='1')env={DB:env.DB,AI:env.AI}
  const origin=new URL(request.url).origin
  check(request.method==='POST'&&request.headers.get('origin')===origin&&request.headers.get('x-fauna')==='1',403)
  const local=/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
