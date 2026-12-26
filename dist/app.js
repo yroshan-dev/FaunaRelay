@@ -130,7 +130,7 @@ seedShelter()
 seedPhotos()
 }
 
-function nav(n){tab=n;filter='';go('space')}
+function nav(n){tab=n;filter='';planDay=0;go('space')}
 function join(){box('Caregiver access',`<p>Try a sitter’s view. Check Cooper’s breakfast and log a walk.</p>${btn('View as sitter','sitter()','primary full')}`)}
 function sitter(){if(remote)return remote.open('sitter');let a=model('Cooper’s care circle',false,true);a.pets=[{...animal(0),sample:"cooper",notes:"The blue harness is by the door."}];a.members=['Jessica Wilson'];a.messages=[{by:people[1],text:'I fed Cooper at 7:15. The blue harness is by the door.',time:'7:15 AM'}];a.tasks=[task(0,'Breakfast','07:15',0,true,0),task(0,'Evening walk','18:00',0)];a.sitter=true;a.routines=[{pet:0,kind:'meal',label:'Breakfast',time:'07:15',owner:0,detail:seedFood[0]},{pet:0,kind:'walk',label:'Evening walk',time:'18:00',owner:0}];db.list.sitter??=a;start('sitter')}
 function portraitWithAvatar(p){
@@ -630,7 +630,7 @@ async function copyInvite(){
  catch{el.focus();el.select();toast('Selected for copying')}
 }
 function shareInvite(){navigator.share({title:'FaunaRelay',text:'Join '+s.name+' on FaunaRelay',url:$('inviteLink').value}).catch(()=>{})}
-function dropBox(i){box('Remove '+esc(s.members[i])+'?','<p>They lose access now. The current invite link also stops working. Their earlier messages stay.</p>'+btn('Keep','inviteBox()')+btn('Remove access',"Relay.manage('remove',{caregiver:'"+s.memberIds[i]+"'},()=>toast('Access removed.'))",'soft'))}
+function dropBox(i){box('Remove '+esc(s.members[i])+'?','<p>They lose access now. The current invite link also stops working. Their earlier messages stay.</p>'+btn('Keep','closeBox()')+btn('Remove access',"Relay.manage('remove',{caregiver:'"+s.memberIds[i]+"'},()=>toast('Access removed.'))",'soft'))}
 function leaveBox(){box('Leave '+esc(s.name)+'?','<p>Your messages and records stay for the others. You need an active link to join again.</p>'+btn('Stay','closeBox()')+btn('Leave',"Relay.manage('leave',{})",'soft'))}
 function joinScreen(){
  const v=remote?.invite()
@@ -647,9 +647,9 @@ function joinAs(form){
  remote.join({name})
 }
 function leaveInvite(){history.replaceState(state(),'',location.pathname);go('modes')}
-function members(){return `<div class=spread><h1>${s.centre?'Care team':'Household'}</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${s.sitter||guestHere()?'':btn('+ Caregiver','member()','primary')}${guestHere()?btn('Leave workspace','leaveBox()'):''}</div></div>${sharedNote()}<div class=columns><section>${s.members.map((n,i)=>[joinedHere(i)||!s.team?.shared?0:1,s.inactive[i]?'':`<div class="item memberRow"><span class=pill>${esc(n[0])}</span><div class=grow><b>${esc(n)}${s.team?.shared&&i===s.team.me?' <span class=you>You</span>':''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i)&&/^(owner|shift lead)$/i.test(s.roles[i])&&!i&&!s.centre?'':s.roles[i],s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter(t=>t.owner===i&&!t.done).length} open task${activeTasks().filter(t=>t.owner===i&&!t.done).length===1?'':'s'}</small></div><div class=memberActions>${(s.team?.shared&&i===s.team.me?'':btn('Message',`mention(${i})`))+(!s.sitter&&s.team?.owner&&s.team.joined.includes(i)?btn('Access',`accessBox(${i})`,'soft','Change access for '+esc(n)):'')+(!s.sitter&&!guestHere()?btn('Edit',`member(${i})`,'plain'):'')}</div></div>`]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')}</section><section><h2>${s.centre?'Shift handover':'Sitter brief'}</h2><p>Check what’s done and what the next caregiver needs to know.</p>${btn('Prepare brief','brief()','soft')}</section></div>`}
+function members(){return `<div class=spread><h1>${s.centre?'Care team':'Household'}</h1><div class=row>${canInvite()?btn('Invite','inviteBox()','soft'):''}${s.sitter||guestHere()?'':btn('+ Caregiver','member()','primary')}${guestHere()?btn('Leave workspace','leaveBox()'):''}</div></div>${sharedNote()}<div class=columns><section>${s.members.map((n,i)=>[joinedHere(i)||!s.team?.shared?0:1,s.inactive[i]?'':`<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared&&i===s.team.me?' <span class=you>You</span>':''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i)&&/^(owner|shift lead)$/i.test(s.roles[i])&&!i&&!s.centre?'':s.roles[i],s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter(t=>t.owner===i&&!t.done).length} open task${activeTasks().filter(t=>t.owner===i&&!t.done).length===1?'':'s'}</small></div><div class=memberActions>${(s.team?.shared&&i===s.team.me?'':btn('Message',`mention(${i})`))+(!s.sitter&&s.team?.owner&&s.team.joined.includes(i)?btn('Access',`accessBox(${i})`,'soft','Change access for '+esc(n)):'')+(!s.sitter&&!guestHere()?btn('Edit',`member(${i})`,'plain'):'')}</div></div>`]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')}</section><section><h2>${s.centre?'Shift handover':'Sitter brief'}</h2><p>Check what’s done and what the next caregiver needs to know.</p>${btn('Prepare brief','brief()','soft')}</section></div>`}
 function member(i=-1){
- form(i<0?'Add caregiver':'Edit caregiver',field('Full name','name',s.members[i])+field('Role or relationship','role',s.roles[i])+field('Responsibilities','duty',s.responsibilities[i],false)+'<small>'+(s.team?.joined.includes(i)?'This person joined by invite. Removing them also ends their access.':canInvite()?'This adds a name only. Use Invite to share the workspace.':'No invitation will be sent.')+'</small>'+(i>0?btn('Remove caregiver','removeMember('+i+')','plain'):''),d=>{
+ form(i<0?'Add caregiver':'Edit caregiver',field('Full name','name',s.members[i])+field('Role or relationship','role',s.roles[i],false)+field('Responsibilities','duty',s.responsibilities[i],false)+'<small>'+(s.team?.joined.includes(i)?'This person joined by invite. Removing them also ends their access.':canInvite()?'This adds a name only. Use Invite to share the workspace.':'No invitation will be sent.')+'</small>'+(i>0?btn('Remove caregiver','removeMember('+i+')','plain'):''),d=>{
  update(()=>{
  let j=i<0?s.members.length:i
  s.members[j]=d.name.trim();s.roles[j]=d.role.trim();s.responsibilities[j]=d.duty.trim()
@@ -736,8 +736,9 @@ async function finishBox(i=finishAs()){
  if(remote?.defer(()=>finishBox(i)))return
  const title=finishLabel(i),can=s.members.map((_,j)=>j).filter(j=>!s.inactive[j]&&remote.speaks(j))
  box(title,'<div id=finishing><p>Checking what was logged…</p></div>')
- const note=await remote.handover(i),view=$('finishing')
- if(!view)return
+ // Someone else may have been chosen, or the window closed, before the answer came.
+ const view=$('finishing'),note=await remote.handover(i)
+ if(!view.isConnected)return
  if(!note){view.innerHTML='<p>Couldn’t load this. Check your connection and try again.</p>'+btn('Try again','finishBox('+i+')','soft');return}
  view.innerHTML=(can.length>1?'<label>Who is handing over?<select onchange="finishBox(+this.value)">'+can.map(j=>'<option value='+j+(j===i?' selected':'')+'>'+esc(s.members[j])+'</option>').join('')+'</select></label>':'')
   +(note.nothing?'<p>Nothing new was logged since the handover at '+esc(pretty(note.last))+'.</p>'+btn('Close','closeBox()')
@@ -844,7 +845,7 @@ let id=msg(by,text,time)
 if(importDay)s.messages[id].importDay=importDay
 if(medication(text)){
 let matches=s.pets.flatMap((p,i)=>mentions(text,p.name)?[i]:[])
-s.med.push({id,author:s.members.indexOf(by),pet:matches.length===1?matches[0]:null})
+s.med.push({id,author:Records.memberNamed(s,by),pet:matches.length===1?matches[0]:null})
 }}
 function readBack(m){if(remote?.defer(()=>readBack(m)))return;remote?.read(m)}
 function sendNote(text,id=-1,scenario=false){if(!text.trim())return;let sent;if(s.pets[id]&&!mentions(text,s.pets[id].name))text=s.pets[id].name+' · '+text;update(()=>{if(scenario)s.triedMed=true;record(s.members[chatRole],text.trim());sent=s.messages.at(-1)});if(remote&&sent)readBack(sent)}

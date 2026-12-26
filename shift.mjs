@@ -15,9 +15,14 @@ function workOf(d,id,day,zone,since='',only=null){
  const mine=m=>m?.author===id&&m.day===day,fresh=x=>(x||'')>since
  const done=d.tasks.filter(t=>t.done&&t.day===day&&about(t.animal)&&mine(said(t.source))&&fresh(t.updatedAt||said(t.source).createdAt))
   .map(t=>({label:t.label+(medication(t.label)?', confirmed':''),pet:pet(t.animal),time:hour(said(t.source).time)}))
- // "Mark as done" on a card that was not due leaves only the card's last date.
- for(const r of d.routines)if(r.kind==='cleaning'&&r.last===day&&r.by===person.name&&about(r.animal)&&fresh(r.updatedAt)
-  &&!d.tasks.some(t=>t.routine===r.id&&t.day===day&&t.done))done.push({label:r.label,pet:pet(r.animal),time:''})
+ // "Mark as done" on a card that was not due leaves a chat message, and the card's last date.
+ const jobs=d.routines.filter(r=>r.kind==='cleaning'&&about(r.animal)),used=new Set(d.tasks.map(t=>t.source))
+ for(const m of d.messages)if(mine(m)&&fresh(m.createdAt)&&!used.has(m.id)){
+  const r=jobs.find(r=>m.text===r.label+' completed for '+pet(r.animal)+'.')
+  if(r)done.push({label:r.label,pet:pet(r.animal),time:hour(m.time)})
+ }
+ // A cleaning entered later for an earlier day has only the date and the name.
+ if(day<d.day)for(const r of jobs)if(r.last===day&&r.by===person.name&&!person.inactive&&!done.some(x=>x.label===r.label&&x.pet===pet(r.animal)))done.push({label:r.label,pet:pet(r.animal),time:''})
  // "waiting" is what still needs someone. A handover lists it under Needs checking, never as done.
  const also=[],waiting=[]
  for(const r of d.reports){
@@ -83,20 +88,23 @@ function addHandover(d,who,id,zone,now){
 
 // "What did Priya do yesterday?" The app writes this answer itself, so nothing is invented or left out.
 const plainWords=x=>' '+x.toLowerCase().replace(/[’']s\b/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' '
-const notPast=/\b(should|shall|can|could|will|would|must|needs?|going to|tomorrow)\b/i
-const asksWork=t=>t.split(/(?<=[.!?\n])/).some(q=>!notPast.test(q)&&(
+// Plans and instructions are not questions about finished work. Asking politely still is.
+const polite=/^\W*(?:(?:hi|hey|hello|ok|okay|kiko|please)[\s,]+)*(?:(?:can|could|would|will) you\s+(?:please\s+)?|i (?:want|need|would like) to (?:know|see)\s+|i['’]d like to (?:know|see)\s+)/i
+const notPast=/\b(should|shall|can|could|will|would|must|needs?|going to|tomorrow|supposed to|ha(?:s|ve|d) to|ought)\b/i
+const asksWork=t=>t.split(/(?<=[.!?\n])/).map(q=>q.replace(polite,' ').replace(/\bwhat['’]?s\b/gi,'what has')).some(q=>!notPast.test(q)&&(
  /\bwhat\b[^.?!\n]*\b(?:did|has|have|had|was|were)\b[^.?!\n]*\b(?:do|done|doing|log|logged|complete|completed|finish|finished|handle|handled|work|worked|up to)\b/i.test(q)||
  /\b(?:what|everything|anything)\b[^.?!\n]*\b(?:did|logged|completed)\b(?=\s*(?:today|yesterday|on|this|last|during|so far|for|while|[.?!]|$))/i.test(q)||
- /\bwho did what\b/i.test(q)||
- /\b(?:how (?:was|did)|show|give|tell|summar\w+|what (?:happened|about))\b[^.?!\n]*\b(?:shift|visit|handover|work|activity|activities)\b/i.test(q)||
- /\b(?:when|what time|has|did)\b[^.?!\n]*\b(?:(?:finish|end|start|complet)\w*\b[^.?!\n]*\b(?:shift|visit)|hand(?:ed)? over)\b/i.test(q)||
+ /\bwho did what\b|\bdid what\b[^.!\n]*\?/i.test(q)||
+ /\b(?:how (?:was|did)|(?:show|give|tell)(?: me| us)|summar\w+|what (?:happened|about))\b[^.?!\n]*\b(?:shift|visit|handover|work|activity|activities)\b/i.test(q)||
+ /^\W*(?:when|what time|has|did)\b[^.?!\n]*\b(?:(?:finish|end|start|complet)\w*\b[^.?!\n]*\b(?:shift|visit)|hand(?:ed)? over)\b/i.test(q)||
  /\b(?:when|what time) did\b[^.?!\n]*\b(?:finish|leave)\b\s*(?:today|yesterday)?\s*[?.!]*\s*$/i.test(q)))
 function peopleAsked(d,q,x,ids,who){
  const t=plainWords(q),live=d.caregivers,has=w=>t.includes(plainWords(w)),out=new Set()
  for(const c of live)if(has(c.name))out.add(c.id)
  for(const c of live){
   const first=c.name.trim().split(/\s+/)[0]
-  if(![...out].some(id=>lookup(live,id).name.split(/\s+/)[0]===first)&&first.length>1&&!/^you$/i.test(first)&&has(first))for(const y of live)if(y.name.trim().split(/\s+/)[0].toLowerCase()===first.toLowerCase())out.add(y.id)
+  // A removed person's full name does not hide an active one with the same first name.
+  if(![...out].some(id=>!lookup(live,id).inactive&&lookup(live,id).name.split(/\s+/)[0]===first)&&first.length>1&&!/^you$/i.test(first)&&has(first))for(const y of live)if(y.name.trim().split(/\s+/)[0].toLowerCase()===first.toLowerCase())out.add(y.id)
  }
  if(out.size)return {people:[...out]}
  if(/\b(?:did|have|had) i\b|\bi (?:did|logged|finished)\b|\bmy (?:shift|visit|work)\b/i.test(q))return {people:[who.me]}
@@ -125,11 +133,16 @@ function daysAsked(q,today,x){
  const ago=/\b(\d{1,2}) days? ago\b/.exec(t);if(ago)return back(+ago[1])
  const range=/\b(?:last|past) (\d{1,2}) days\b/.exec(t),n=range?Math.min(+range[1],7):/\b(?:this|last|past) week\b/.test(t)?7:0
  if(n)return Array.from({length:n},(_,i)=>Records.offsetDay(today,i-n+1))
+ const slash=/\b(\d{1,2})[/.](\d{1,2})\b/.exec(t)
  const m=/\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/.exec(t),w=/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?\b/.exec(t)
- if(m||w){
-  const tail='-'+String(monthNames.indexOf(m?m[2]:w[1])+1).padStart(2,'0')+'-'+(m?m[1]:w[2]).padStart(2,'0'),year=+today.slice(0,4)
+ if(m||w||slash){
+  const tail='-'+String(m||w?monthNames.indexOf(m?m[2]:w[1])+1:slash[2]).padStart(2,'0')+'-'+(m?m[1]:w?w[2]:slash[1]).padStart(2,'0'),year=+today.slice(0,4)
   for(const y of [year,year-1])if(past(y+tail))return [y+tail]
+  return []
  }
+ // "On the 24th" is the last 24th that has passed.
+ const nth=/\b(\d{1,2})(?:st|nd|rd|th)\b/.exec(t)
+ if(nth){for(let i=0;i<62;i++)if(+Records.offsetDay(today,-i).slice(8)===+nth[1])return back(i);return []}
  const day=weekNames.findIndex(k=>new RegExp('\\b'+k+'\\b').test(t))
  if(day>=0)for(let i=/\blast\b/.test(t)?1:0;i<8;i++)if(new Date(Records.offsetDay(today,-i)+'T00:00:00Z').getUTCDay()===day)return back(i)
  return !/\btoday\b/.test(t)&&x?.check==='person'&&past(x.check_date)?[x.check_date]:[today]
@@ -140,9 +153,10 @@ function whoDid(d,x,q,ids,zone,who){
  if(found.none)return found.none
  if(!found.people)return ''
  const today=d.day,days=found.day?[found.day]:daysAsked(q,today,x),t=plainWords(q)
+ if(!days.length)return 'I could not read that date. Try “on 24 Dec” or “yesterday”.'
  const pets=d.animals.filter(a=>t.includes(plainWords(a.name))&&!found.people.some(id=>plainWords(lookup(d.caregivers,id).name).includes(plainWords(a.name)))),only=pets.length?new Set(pets.map(a=>a.id)):null
  const say=v=>v===today?'today':v===Records.offsetDay(today,-1)?'yesterday':'on '+new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'}).format(new Date(v+'T00:00:00Z'))
- const out=[]
+ const out=[],called=id=>lookup(d.caregivers,id).name
  for(const id of found.people)for(const day of days){
   const name=lookup(d.caregivers,id).name,work=workOf(d,id,day,zone,'',only),ends=(d.handovers||[]).filter(h=>h.person===id&&h.day===day)
   if(!work.count&&!ends.length)continue
@@ -151,8 +165,8 @@ function whoDid(d,x,q,ids,zone,who){
  }
  const period=days.length>1?'in the last '+days.length+' days':say(days[0])
  // Someone asked about by name is never left out in silence.
- const idle=found.all?[]:found.people.map(id=>lookup(d.caregivers,id).name).filter(n=>!out.some(x=>x.startsWith(n+' · ')))
+ const idle=found.all?[]:[...new Set(found.people.filter(id=>!out.length||!lookup(d.caregivers,id).inactive).map(called))].filter(n=>!out.some(x=>x.startsWith(n+' · ')))
  if(out.length)return [...out.slice(0,10),...(idle.length?[names(idle)+(idle.length>1?' have':' has')+' no care logged '+period+'.']:[])].join('\n\n')
- const subject=names(found.people.map(id=>lookup(d.caregivers,id).name))+(found.people.length>1?' have no':' has no')
+ const asked=[...new Set(found.people.map(called))],subject=names(asked)+(asked.length>1?' have no':' has no')
  return (found.all?'Nobody has':subject)+' care logged'+(only?' for '+names(pets.map(a=>a.name)):'')+' '+period+'.'
 }

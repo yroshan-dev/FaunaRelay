@@ -757,7 +757,7 @@ async function api(request,db,now,env){
   operations.push(db.prepare('INSERT INTO undo_history SELECT id,revision,?,body FROM workspaces WHERE '+guard).bind(label,...params))
   // Removing a caregiver also ends that person's access.
   for(const c of next.caregivers)if(c.inactive&&!lookup(before.caregivers,c.id)?.inactive)
-   after.push(db.prepare('DELETE FROM members WHERE workspace=? AND caregiver=? AND EXISTS(SELECT 1 FROM workspaces WHERE id=? AND revision=?)').bind(row.id,c.id,row.id,row.revision+1))
+   for(const t of ['members','presence'])after.push(db.prepare('DELETE FROM '+t+' WHERE workspace=? AND caregiver=? AND EXISTS(SELECT 1 FROM workspaces WHERE id=? AND revision=?)').bind(row.id,c.id,row.id,row.revision+1))
  }
  const body=JSON.stringify(next)
  check(encoder.encode(body).length<=750000,413)

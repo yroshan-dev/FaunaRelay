@@ -78,6 +78,7 @@ function clearGuests(){if(remote)return remote.end();for(let k in db.list)if(!k.
 function editAccount(){
  profileDraft={...account()}
  form('My profile',`<div class="center accountPhoto" id=accountPhoto>${person(profileDraft,86)}</div><label>Upload or replace photo<input type=file accept="image/jpeg,image/png,image/webp" onchange="personalPhoto(this)"><small>JPG, PNG or WebP · 8 MB max</small></label>${btn('Remove photo','personalPhoto()','soft')}<small>Preview only. Use fictional details.</small>`+field('Full name','name',profileDraft.name)+field('Email','email',profileDraft.email,true,'email')+field('Phone (optional)','phone',profileDraft.phone,false,'tel'),d=>{
+ if(/^kiko$/i.test(d.name.trim())||d.name.includes(' · '))return rejectInput($('editor').elements.name,'Use a name other than Kiko, without separators.')
  if(remote)return remote.previewProfile({...profileDraft,...d,name:d.name.trim()})
  db.user={...profileDraft,...d,name:d.name.trim()}
  for(let k in db.list)if(k.startsWith('local'))db.list[k].members[0]=db.user.name

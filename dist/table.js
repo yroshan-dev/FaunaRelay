@@ -28,6 +28,8 @@ function medicineSlots(p,i,ahead){
  const rows=ahead?cardRows(i,'medicine'):dayTasks(i,'medicine')
  const list=rows.sort((a,b)=>a.time.localeCompare(b.time)).map(t=>ahead?slot('',t.label+' '+pretty(t.time)):(x=>({...x,text:medicineName(t,card(t))+' '+x.text}))(taskSlot(t)))
  if(!ahead)for(const r of s.med)if(r.pet===i&&medOpen(r))list.unshift(r.outcome?slot('late','Dose missed'):slot('check','Not confirmed'))
+ // A dose a person confirmed counts even if it was not planned.
+ if(!ahead)for(const r of s.med)if(r.pet===i&&r.outcome==='Given'&&isToday(s.messages[r.confirmation])&&!s.tasks.some(t=>t.source===r.confirmation))list.push(slot('done','✓ '+pretty(s.messages[r.confirmation].time)))
  return list.length?list:[slot('none','–')]
 }
 // After a cleaning that is due or late, the next one is counted from today.

@@ -72,6 +72,8 @@ const Records=(()=>{
  const fullKind=k=>k==='employee'||k==='family'
  // Who may confirm medicine: the owner, people with full access, and names nobody has joined as.
  const reviewers=(list,joined,demo)=>list.filter((c,i)=>!c.inactive&&(!i||(joined.includes(c.id)?!!c.full:demo||!joined.length)))
+ // Someone who was removed and joined again has the same name twice. The active one speaks.
+ const memberNamed=(v,name)=>{const i=v.members.findIndex((n,j)=>n===name&&!v.inactive[j]);return i<0?v.members.indexOf(name):i}
  const collections=['caregivers','animals','medical','routines','messages','tasks','reports','repeats']
  function encode(v){
   v.memberIds??=[]
@@ -90,7 +92,7 @@ const Records=(()=>{
   const ref=(list,i)=>list[i]?.id??null
   const messages=v.messages.map(m=>{
    m.uid??=uid()
-   if(m.authorId===undefined)m.authorId=ref(caregivers,v.members.indexOf(m.by))
+   if(m.authorId===undefined)m.authorId=ref(caregivers,memberNamed(v,m.by))
    return {id:m.uid,author:m.authorId,by:m.by,text:m.text,time:m.time,importDay:m.importDay||'',evidence:m.evidence||'',distinction:m.distinction||''}
   })
   const routines=(v.routines||[]).map(r=>({id:r.uid??=uid(),animal:ref(animals,r.pet),owner:ref(caregivers,r.owner),kind:r.kind,label:r.label,detail:r.detail||'',type:r.type||'',
@@ -140,5 +142,5 @@ const Records=(()=>{
   for(const group of ['block','triedMeal','triedMed'])if(before[group]!==after[group])changes.push({group,value:after[group]})
   return changes
  }
- return {uid,local,offsetDay,utc,days,wild,cleaningJob,cleaning,cleaningText,taskLabel,gaps,gapName,describe,outcomes,accessKinds,fullKind,reviewers,stayDays,stayEnded,count,collections,encode,view,diff}
+ return {uid,local,offsetDay,utc,days,wild,cleaningJob,cleaning,cleaningText,taskLabel,gaps,gapName,describe,outcomes,accessKinds,fullKind,memberNamed,reviewers,stayDays,stayEnded,count,collections,encode,view,diff}
 })()

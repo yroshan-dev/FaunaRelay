@@ -106,5 +106,31 @@ assert.match((await emily({op:'ask',id:shelter.id,question:'What did the last sh
 assert.match((await emily({op:'ask',id:shelter.id,question:'What did the shift lead do today?'})).answer,/^Sarah Mitchell /)
 assert.match((await emily({op:'ask',id:shelter.id,question:'What did the shift employee do today?'})).answer,/ · Today/)
 assert.equal((await emily({op:'ask',id:shelter.id,question:'What did the trainer do today?'})).answer,'Nobody has joined as a trainer yet.')
+// 8. Found in the final check. Someone removed in Household who joins again under the same name can still chat and log.
+globalThis.fetch=async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(model())}]}}]}))
+row=await emily(change(await read(emily),v=>{v.inactive[v.memberIds.indexOf(p.me)]=true}));await priya({op:'read',id},404)
+assert.equal(DB.sql.prepare('SELECT count(*) n FROM presence WHERE caregiver=?').get(p.me).n,0)
+const again=await priya({op:'join',token,name:'Priya'});assert(again.me!==p.me&&!again.full)
+const wrote=await priya(change(await read(priya),(v,me)=>v.messages.push({by:me,text:'Hello again',time:'00:01'})));assert.equal(wrote.data.messages.at(-1).author,again.me)
+// Cleaning marked as done early keeps its person and time, after a rename and after the next cleaning.
+row=await emily(change(await read(emily),v=>v.routines.push({pet:1,owner:0,kind:'cleaning',label:'Clean hutch',time:'',detail:'',type:'',every:7,last:codec.offsetDay(row.day,-2),by:'',stopped:false})))
+const hutch=async(who,extra)=>who(change(await read(who),(v,me)=>{Object.assign(v.routines.find(x=>x.label==='Clean hutch'),{last:extra.day,by:me});v.messages.push({by:me,text:'Clean hutch completed for Mochi.',time:extra.time})}))
+await hutch(priya,{day:row.day,time:'00:02'});now+=minute;await priya({op:'finish',id,person:again.me})
+now+=minute;await emily(change(await read(emily),v=>{v.routines.find(x=>x.label==='Clean hutch').every=5}))
+assert.equal((await priya({op:'finish',id,person:again.me,preview:true})).nothing,true,'an edited card is not new work')
+await emily(change(await read(emily),v=>{v.members[v.memberIds.indexOf(again.me)]='Priya Rao'}))
+assert.match(await ask(emily,'What did Priya do today?'),/^Priya Rao · Today\n• Clean hutch: Mochi · 12:02 AM\nFinished the visit/)
+const dayOfHutch=row.day;now+=24*60*minute;await emily({op:'load'});await hutch(emily,{day:codec.offsetDay(dayOfHutch,1),time:'00:02'})
+assert.match(await ask(emily,'What did Priya do yesterday?'),/Clean hutch: Mochi · 12:02 AM/)
+// Plans, instructions and other people's visits never make Kiko post someone's work.
+const post=async text=>{const m=await emily(change(await read(emily),(v,me)=>v.messages.push({by:me,text,time:'00:03'})));model=()=>({answer:''});now+=1000;const k=await emily({op:'kiko',id,message:m.data.messages.at(-1).id});return k.row?.data.messages.at(-1).text||''}
+for(const q of ['Tell Priya the visit is at 5 PM','Give Cooper his walk before the vet visit, Priya','Show Priya the work schedule','What has to be done today, Priya?','What was Priya supposed to do?','Priya finished the shift early, please feed Mochi'])assert(!/· Today|no care logged/.test(await post(q)),q)
+for(const q of ['Can you tell me what Priya did yesterday?','What’s Priya done yesterday?','Priya did what yesterday?'])assert.match(await ask(emily,q),/^Priya Rao · Yesterday/,q)
+// A date it cannot read is said, and a short date is the last one that has passed.
+assert.match(await ask(emily,'What did Priya do on 30 Feb?'),/^I could not read that date/)
+for(const q of ['What did Ravi do on the 26th?','What did Ravi do on 26/12?'])assert.match(await ask(emily,q),/^Ravi · 26 Dec\n• Morning walk: Cooper/,q)
+// The app writes its own "logged" lines, but a warning from Kiko is never cut.
+const warn=async(text,answer)=>{const m=await emily(change(await read(emily),(v,me)=>v.messages.push({by:me,text,time:'00:04'})));model=()=>({answer});return (await emily({op:'kiko',id,message:m.data.messages.at(-1).id})).row.data.messages.at(-1).text}
+assert.equal(await warn('Cooper ate some chocolate, is that bad?','⚠ Chocolate can kill dogs. Call a vet now.'),'⚠ Chocolate can kill dogs. Call a vet now.')
 console.error=errors
 console.log('Handover: note, repeats, permissions, who did what, dates, undo and demos passed')

@@ -708,7 +708,7 @@ function applyKiko(d,plan,ids,message,who,zone,now,records=''){
  // The backup sometimes repeats a statement in its own words, and can get a name wrong.
  const chatty=plan.backup&&!message.text.includes('?')&&!isAsk(message.text)&&!/\?\s*$/.test(clip(plan.answer,600))&&!asksDose(message.text)
  // The app writes what was logged. The model sometimes copies those lines from the chat.
- const own=clip(plan.answer,600).replace(/\s*[✓⚠][^\n✓⚠.!?]*[.!?]?/g,'').trim()
+ const own=clip(plan.answer,600).replace(/\s*✓[^\n✓⚠.!?]*[.!?]?|\s*⚠️? Alert raised for[^\n✓⚠.!?]*[.!?]?/g,'').trim()
  const answer=chatty?'':safeAnswer(own,message.text,records)
   .split(/(?<=[.!?])\s+/).filter((x,i,l)=>!plan.backup||l.length<2||!plan.lists_pending||/\b(vet|medicine)\b/i.test(x)).join(' ')
  const checked=careCheck(d,plan,message.text,ids,zone,now,who),waiting=checked||pendingList(d,plan)
