@@ -43,12 +43,10 @@ assert.equal(note.text,`Priya finished the visit · 11:33 AM
 
 Done (2)
 • Breakfast: Cooper at 8:05 AM and Mochi at 8:20 AM
-• Medicine reported: “I gave Cooper his Apoquel tablet. Mochi is limping.” · not confirmed yet
-• Health concern raised: Mochi, Limping
 
 Needs checking
-• Medicine not confirmed: “I gave Cooper his Apoquel tablet. Mochi is limping.”
 • Health concern: Mochi, Limping
+• Medicine not confirmed: “I gave Cooper his Apoquel tablet.”
 
 Still open (1)
 • Dinner: Mochi · 7:00 PM`)
@@ -67,7 +65,7 @@ const ask=async(who,question,x={})=>{model=()=>({answer:'Priya took Cooper to th
 const all=`Priya · Today
 • Breakfast: Cooper at 8:05 AM and Mochi at 8:20 AM
 • Dinner: Mochi · 11:34 AM
-• Medicine reported: “I gave Cooper his Apoquel tablet. Mochi is limping.” · not confirmed yet
+• Medicine reported: “I gave Cooper his Apoquel tablet.” · not confirmed yet
 • Health concern raised: Mochi, Limping
 Finished the visit at 11:33 AM.`
 for(const q of ['What did Priya do today?','what did priya do','What has Priya done so far?','What was done by Priya today?','Tell me everything Priya did today','How was Priya’s visit?','Show me Priya\'s work','When did Priya finish her visit?','what all did Priya log?'])assert.equal(await ask(emily,q),all,q)

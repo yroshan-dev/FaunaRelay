@@ -1,5 +1,10 @@
 // Who did what, and handing over. Everything here is read from saved records, never from the model.
 const oneLine=(x,n)=>clip(x,n).replace(/\s+/g,' ')
+// Only the part of a message that is about medicine.
+function doseWords(text){
+ const parts=(text||'').split(/(?<=[.!?])\s+|\n+/),about=parts.filter(x=>medication(x)||drug.test(x)),said=oneLine((about.length?about:parts).join(' '),400)
+ return said.length>90?said.slice(0,90).replace(/\s+\S*$/,'')+'…':said
+}
 const isVisitor=(d,who,id)=>!!d.info.sitter||!d.info.centre&&id!==d.caregivers[0].id&&who.joined.includes(id)&&!lookup(d.caregivers,id)?.full
 const finishLabel=(d,who,id)=>d.info.centre?'Finish my shift':isVisitor(d,who,id)?'Finish my visit':'Hand over'
 const finishWords=(d,who,id)=>d.info.centre?'finished the shift':isVisitor(d,who,id)?'finished the visit':'handed over'
@@ -13,21 +18,22 @@ function workOf(d,id,day,zone,since='',only=null){
  // "Mark as done" on a card that was not due leaves only the card's last date.
  for(const r of d.routines)if(r.kind==='cleaning'&&r.last===day&&r.by===person.name&&about(r.animal)&&fresh(r.updatedAt)
   &&!d.tasks.some(t=>t.routine===r.id&&t.day===day&&t.done))done.push({label:r.label,pet:pet(r.animal),time:''})
- const also=[]
+ // "waiting" is what still needs someone. A handover lists it under Needs checking, never as done.
+ const also=[],waiting=[]
  for(const r of d.reports){
   const m=said(r.message),c=said(r.confirmation)
   if(r.outcome==='Linked to existing record'||!about(r.animal))continue
-  if(mine(m)&&fresh(m.createdAt))also.push('Medicine reported: “'+oneLine(m.text,140)+'” · '+(r.outcome==='Given'?'confirmed by '+c.by:r.outcome?'not given, checked by '+c.by:'not confirmed yet'))
+  if(mine(m)&&fresh(m.createdAt))(r.outcome?also:waiting).push('Medicine reported: “'+doseWords(m.text)+'” · '+(r.outcome==='Given'?'confirmed by '+c.by:r.outcome?'not given, checked by '+c.by:'not confirmed yet'))
   if(r.outcome&&mine(c)&&fresh(c.createdAt)&&!d.tasks.some(t=>t.source===c.id))also.push('Checked '+pet(r.animal)+'’s medicine: '+r.outcome.toLowerCase())
  }
  for(const c of d.concerns||[]){
   const m=said(c.message),end=said(c.closedBy)
   if(!about(c.animal))continue
-  if(mine(m)&&fresh(c.createdAt||m.createdAt))also.push('Health concern raised: '+pet(c.animal)+', '+c.what)
+  if(mine(m)&&fresh(c.createdAt||m.createdAt))(c.open?waiting:also).push('Health concern raised: '+pet(c.animal)+', '+c.what)
   if(mine(end)&&fresh(end.createdAt))also.push('Health concern checked: '+pet(c.animal)+', '+c.what)
  }
  for(const r of d.medical)if(r.author===id&&about(r.animal)&&fresh(r.createdAt)&&Records.local(zone,r.createdAt).slice(0,10)===day)also.push('Added to '+pet(r.animal)+'’s history: '+r.title+' ('+r.category.toLowerCase()+')')
- return {done,also,count:done.length+also.length}
+ return {done,also,waiting,count:done.length+also.length+waiting.length}
 }
 function doneLines(done){
  const groups=new Map()
@@ -38,11 +44,12 @@ function doneLines(done){
   return '• '+list[0].label+': '+(times.length>1&&list.length<4?names(list.map(x=>x.pet+(x.time?' at '+spoken(x.time):''))):names(pets)+at)
  })
 }
-function toCheck(d){
+function toCheck(d,id){
+ const own=x=>+(lookup(d.messages,x.message)?.author===id),first=list=>[...list].sort((a,b)=>own(b)-own(a))
  const pet=x=>lookup(d.animals,x)?.name||'an animal'
- const list=[...d.reports.filter(r=>!r.outcome).map(r=>'Medicine not confirmed: “'+oneLine(lookup(d.messages,r.message)?.text,140)+'”'),
+ const list=[...first((d.concerns||[]).filter(c=>c.open)).sort((a,b)=>!!b.urgent-!!a.urgent).map(c=>(c.urgent?'Urgent: ':'Health concern: ')+pet(c.animal)+', '+c.what),
+  ...first(d.reports.filter(r=>!r.outcome)).map(r=>'Medicine not confirmed: “'+doseWords(lookup(d.messages,r.message)?.text)+'”'),
   ...d.reports.filter(r=>r.outcome==='Not given'&&!r.followUp).map(r=>'Missed medicine: '+pet(r.animal)),
-  ...(d.concerns||[]).filter(c=>c.open).map(c=>(c.urgent?'Urgent: ':'Health concern: ')+pet(c.animal)+', '+c.what),
   ...lateCleaning(d).map(r=>'Cleaning overdue: '+r.label+' for '+pet(r.animal)),
   ...(d.proposals||[]).filter(p=>p.open).map(p=>'Waiting for approval: '+(p.kind==='animal'?'profile for '+p.fields.name:p.fields.title+' for '+pet(p.animal)))]
  return [...list.slice(0,6).map(x=>'• '+x),...(list.length>6?['• '+(list.length-6)+' more in Alerts and Chat']:[])]
@@ -58,7 +65,7 @@ const lastHandover=(d,id,day=d.day)=>(d.handovers||[]).filter(h=>h.person===id&&
 // The message a person posts when they finish. The preview uses the same words.
 function handoverNote(d,who,id,zone,now){
  const person=lookup(d.caregivers,id),last=lastHandover(d,id),time=Records.local(zone,now).slice(11,16),work=workOf(d,id,d.day,zone,last?.at)
- const open=d.tasks.filter(t=>t.day===d.day&&!t.done&&!t.cancelled&&present(d,t.animal)),check=toCheck(d)
+ const open=d.tasks.filter(t=>t.day===d.day&&!t.done&&!t.cancelled&&present(d,t.animal)),check=toCheck(d,id)
  const text=[[person.name+' '+finishWords(d,who,id)+' · '+spoken(time)],
   [(last?'Done since '+spoken(last.time):'Done')+(work.done.length?' ('+work.done.length+')':''),...(work.done.length?doneLines(work.done):['• No care logged']),...work.also.map(x=>'• '+x)],
   check.length?['Needs checking',...check]:[],
@@ -139,7 +146,7 @@ function whoDid(d,x,q,ids,zone,who){
  for(const id of found.people)for(const day of days){
   const name=lookup(d.caregivers,id).name,work=workOf(d,id,day,zone,'',only),ends=(d.handovers||[]).filter(h=>h.person===id&&h.day===day)
   if(!work.count&&!ends.length)continue
-  out.push([name+' · '+tidy(say(day).replace(/^on /,'')),...(work.done.length?doneLines(work.done):['• No finished care logged'+(only?' for '+names(pets.map(a=>a.name)):'')]),...work.also.map(v=>'• '+v),
+  out.push([name+' · '+tidy(say(day).replace(/^on /,'')),...(work.done.length?doneLines(work.done):['• No finished care logged'+(only?' for '+names(pets.map(a=>a.name)):'')]),...[...work.also,...work.waiting].map(v=>'• '+v),
    ...(ends.length?[tidy((ends.at(-1).words||'handed over')+' at '+spoken(ends.at(-1).time)+'.')]:[])].join('\n'))
  }
  if(out.length)return out.slice(0,10).join('\n\n')
