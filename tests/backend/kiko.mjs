@@ -1034,6 +1034,10 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   }))
   assert.equal(r.said.text, '✓ Dinner logged for Bella.')
   assert.equal(r.row.data.tasks.length, count)
+  // With every meal done, being fed again is never saved as an extra meal.
+  r = await say('I fed Bella', (c) => ({ done: [{ animal: c.animal('Bella'), task: '', what: 'Fed' }] }))
+  assert.match(r.said.text, /^Bella already had dinner logged by .* Check before feeding again\.$/)
+  assert.equal(r.row.data.tasks.length, count)
   r = await say('Remind James to brush Bella at 6pm', (c) => ({
     plan: [{ animal: c.animal('Bella'), what: 'Brush Bella', time: '18:00', caregiver: '' }],
   }))

@@ -253,6 +253,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
         skipped.add('Which meal did ' + a.name + ' have?')
         continue
       }
+      // Every planned meal is done, so another "fed" is a possible repeat, not a new meal.
+      else t = meals.filter((t) => t.done).at(-1)
     }
     if (!t && /\bwalk/i.test(what)) {
       const gap = (t) =>

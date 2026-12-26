@@ -11,6 +11,7 @@
 - The chat box keeps the keyboard and what you type while a message is saved.
 - Writing "I did not feed Luna" opens her meal again, if you were the one who logged it.
 - Kiko asks which animal is meant when nobody has that name, matches Hindi meal words to the planned meal, and never claims to have saved something it did not.
+- When every meal is done, Kiko warns about a repeat instead of adding a meal.
 - Remove photo works in the profile form.
 - The site cannot be shown inside another website.
 - Kiko says when a PDF was too long to read in full.
