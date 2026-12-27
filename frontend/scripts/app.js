@@ -774,6 +774,15 @@ function select(title, key, opts, index = 0) {
 function form(title, body, submit, label = 'Save') {
   box(title, `<form id=editor>${body}<button class="primary full">${label}</button></form>`)
   $('editor').addEventListener('input', (e) => (e.currentTarget.dirty = true))
+  // The browser points at the first empty field. The heading must not cover it.
+  $('editor').addEventListener(
+    'invalid',
+    (e) => {
+      if (e.currentTarget.querySelector(':invalid:not(fieldset)') === e.target)
+        e.target.scrollIntoView?.({ block: 'center' })
+    },
+    true
+  )
   $('editor').onsubmit = (e) => {
     e.preventDefault()
     if (e.target.busy || Object.keys(e.target.conflicts || {}).length) return
@@ -1014,7 +1023,7 @@ function animals() {
     filter === ':archived'
       ? gone
       : sortPets(filter === ':attention' ? urgent : live.filter((i) => !filter || s.pets[i].type === filter))
-  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div>${live.length ? `<div class=stats>${stat(s.centre ? 'In care' : 'Pets', live.length) + stat('Need attention', urgent.length) + (s.centre ? stat('Leaving this week', leaving) : '')}</div>` : ''}<div class=tools>${btn('All', "filter='';render()", filter ? '' : 'active') + (urgent.length || filter === ':attention' ? btn('Needs attention', "filter=':attention';render()", filter === ':attention' ? 'active' : '') : '') + groups.map((g) => btn(esc(g) + ' · ' + live.filter((i) => s.pets[i].type === g).length, `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('') + (gone.length ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '')}</div><input style="width:100%" type=search placeholder="Search by name, ID${s.centre ? ', tag' : ''} or species" aria-label="Search animals" value="${esc(petFind)}" oninput="findPets(this.value)"><div class="spread registryBar"><p id=matches>${registryCount(list.length)}</p>${live.length > 1 && filter !== ':archived' ? sortField() : ''}<div class="planViews viewSwitch" role=group aria-label="Layout">${[
+  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div>${live.length ? `<div class=stats>${stat(s.centre ? 'In care' : 'Pets', live.length) + stat(urgent.length === 1 ? 'Needs attention' : 'Need attention', urgent.length) + (s.centre ? stat('Leaving this week', leaving) : '')}</div>` : ''}<div class=tools>${btn('All', "filter='';render()", filter ? '' : 'active') + (urgent.length || filter === ':attention' ? btn('Needs attention', "filter=':attention';render()", filter === ':attention' ? 'active' : '') : '') + groups.map((g) => btn(esc(g) + ' · ' + live.filter((i) => s.pets[i].type === g).length, `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('') + (gone.length ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '')}</div><input style="width:100%" type=search placeholder="Search by name, ID${s.centre ? ', tag' : ''} or species" aria-label="Search animals" value="${esc(petFind)}" oninput="findPets(this.value)"><div class="spread registryBar"><p id=matches>${registryCount(list.length)}</p>${live.length > 1 && filter !== ':archived' ? sortField() : ''}<div class="planViews viewSwitch" role=group aria-label="Layout">${[
     ['grid', 'Grid'],
     ['list', 'List'],
   ]
@@ -1620,7 +1629,7 @@ function pretty(v) {
   return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' PM' : ' AM')
 }
 function taskItem(t) {
-  return `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? s.messages[t.source]?.by : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain', 'Edit ' + esc(t.label) + ' for ' + esc(s.pets[t.pet].name)) : '')}</div>`
+  return `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? saidBy(s.messages[t.source]) : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain', 'Edit ' + esc(t.label) + ' for ' + esc(s.pets[t.pet].name)) : '')}</div>`
 }
 function tasks(view) {
   let list = filtered(view)
@@ -2251,7 +2260,24 @@ function joinedList() {
 }
 // After "Turn off link", only a person can make a new one. Opening this window does not.
 let linkOff = ''
+// Other people need to know who "You" is before they join.
+function nameBeforeInvite(create) {
+  form(
+    'What’s your name?',
+    '<p>The people you invite will see it next to your messages and care.</p>' +
+      field('Your name', 'name') +
+      '<input type=hidden name=duty>',
+    (d) => {
+      update(() => (s.members[0] = d.name.trim()))
+      inviteBox(create)
+    },
+    'Continue'
+  )
+  $('editor').memberIndex = 0
+}
 function inviteBox(create = false) {
+  if (remote.defer(() => inviteBox(create))) return
+  if (s.members[0] === 'You') return nameBeforeInvite(create)
   if (linkOff && linkOff === scope && !create)
     return box(
       'Invite your ' + (s.centre ? 'team' : 'family'),
@@ -2334,8 +2360,7 @@ function joinScreen() {
     '</div><h1>Join ' +
     esc(v.name) +
     '</h1><p>' +
-    esc(v.host) +
-    ' invited you to the ' +
+    (v.host === 'You' ? 'You’re invited to the ' : esc(v.host) + ' invited you to the ') +
     (v.centre ? 'team' : 'family') +
     ' chat. You can see the care cards, chat and log care. No account needed.</p><section><form class=send onsubmit="event.preventDefault();joinAs(this)"><input name=who required maxlength=60 aria-label="Your name" placeholder="Your name" autocomplete="off"><button class=primary>Join chat</button></form>' +
     (open.length
@@ -2417,7 +2442,7 @@ function confirmRemoval(i) {
 
 function bubble(m) {
   return m
-    ? `<div class="bubble ${m.by === s.members[chatRole] ? 'mine' : m.by === 'Kiko' ? 'fromKiko' : ''}"><small>${esc(m.by)} · ${esc(pretty(m.time))}</small><div>${esc(m.text)}</div></div>`
+    ? `<div class="bubble ${m.by !== 'Kiko' && wrote(m, chatRole) ? 'mine' : m.by === 'Kiko' ? 'fromKiko' : ''}"><small>${esc(saidBy(m))} · ${esc(pretty(m.time))}</small><div>${esc(m.text)}</div></div>`
     : ''
 }
 // Drafts from Kiko stay under its message until a person saves or dismisses them.
@@ -2508,14 +2533,14 @@ function concernWarnings(p) {
 function summaryRows(list) {
   const groups = new Map()
   for (let t of list) {
-    let who = t.done ? s.messages[t.source].by : s.members[t.owner],
+    let who = t.done ? saidBy(s.messages[t.source]) : s.members[t.owner],
       key = JSON.stringify([who, t.label])
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(t)
   }
   return [...groups.values()].map((group) => {
     let t = group[0],
-      who = t.done ? s.messages[t.source].by : s.members[t.owner]
+      who = t.done ? saidBy(s.messages[t.source]) : s.members[t.owner]
     let times = [...new Set(group.map((a) => pretty(taskTime(a))))]
     if (group.length < 3)
       return group.map((a) => [pretty(taskTime(a)), s.pets[a.pet].name, a.label, who].join(' · ')).join('\n')
@@ -2622,11 +2647,11 @@ function brief() {
   if (s.block != null)
     lines.push(
       'Block A · ' + blockTasks().filter((t) => t.done).length + '/12 dogs fed',
-      s.block === 3
-        ? 'Review 11 possible repeat meals'
+      ...(s.block === 3
+        ? ['Review 11 possible repeat meals']
         : s.block === 2
-          ? 'Only Max confirmed'
-          : 'Check breakfast with Sarah'
+          ? []
+          : ['Check breakfast with Sarah'])
     )
   for (let c of s.concerns || [])
     lines.push(
@@ -2635,7 +2660,7 @@ function brief() {
         ' · ' +
         c.what +
         ' · Reported by ' +
-        s.messages[c.msg].by
+        saidBy(s.messages[c.msg])
     )
   for (let r of s.repeats || []) if (!r.closed) lines.push(s.messages[r.id].text)
   for (let r of s.med) {
@@ -2652,7 +2677,12 @@ function brief() {
   }
   const health = healthToKnow()
   if (health.length) lines.push('\nHealth to know', ...health)
-  lines.push('\nStill open', ...summaryRows(open), '\nCompleted care', ...summaryRows(done))
+  lines.push(
+    '\nStill open',
+    ...(open.length ? summaryRows(open) : ['Nothing left to do today']),
+    '\nCompleted care',
+    ...(done.length ? summaryRows(done) : ['Nothing logged yet today'])
+  )
 
   const cards = s.pets.flatMap((p, i) =>
     p.archived
@@ -2672,7 +2702,8 @@ function brief() {
         )
   )
   if (cards.length) lines.push('\nCare cards', ...cards)
-  lines.push('\nCare notes', ...s.pets.filter((p) => p.notes).map((p) => p.name + ' · ' + p.notes))
+  const notes = s.pets.filter((p) => p.notes && !p.archived).map((p) => p.name + ' · ' + p.notes)
+  if (notes.length) lines.push('\nCare notes', ...notes)
   box(
     s.centre ? 'Shift handover' : 'Sitter brief',
     '<div class=tools>' +
@@ -3319,11 +3350,13 @@ function ask(q, simple = false) {
         list
           .map(
             (t) =>
-              `<p>${esc(s.pets[t.pet].name + ' · ' + t.label + ' · ' + (t.done ? s.messages[t.source]?.by : s.members[t.owner]))} · ${esc(pretty(taskTime(t)))}</p>`
+              `<p>${esc(s.pets[t.pet].name + ' · ' + t.label + ' · ' + (t.done ? saidBy(s.messages[t.source]) : s.members[t.owner]))} · ${esc(pretty(taskTime(t)))}</p>`
           )
           .join('') +
         btn('View source', 'sources()') +
-        (list.length ? '' : '<p>No matching records.</p>')
+        (list.length
+          ? ''
+          : `<p>${feed ? 'No meals are logged today yet.' : 'Nothing is left to do today.'}</p>`)
       : '<p>Try one of the sample questions above.</p>'
   let question =
     new Map([

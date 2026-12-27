@@ -213,6 +213,7 @@ function draftFields(x, name, today, text, unnamed = false) {
     notes: clip(x.notes, 1000),
   }
   for (const k of ['breed', 'age', 'color']) f[k] = clip(x[k], 120)
+  f.breed = tidy(f.breed)
   const allergies = clip(x.allergies, 200)
   return ground(
     {

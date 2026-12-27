@@ -180,6 +180,8 @@ function accessGuide() {
   )
 }
 // One person: what they have to do, what they did and which animals they look after today.
+// An owner starts as "You". Records written before they gave a name show the name they use now.
+const saidBy = (m) => (m?.by === 'You' && m.authorId && wrote(m, 0) ? s.members[0] : m?.by)
 const wrote = (m, i) => (m.authorId ? m.authorId === s.memberIds?.[i] : m.by === s.members[i])
 function personPage(i) {
   if (remote?.defer(() => personPage(i))) return

@@ -899,6 +899,12 @@ function cleanIntake(x, today, text = '') {
   const out = {}
   for (const k of ['name', 'breed', 'age', 'color', 'reason']) out[k] = clip(x[k], 120)
   out.name = tidy(out.name)
+  out.breed = tidy(out.breed)
+  // "3-year-old" reads as "3 years" on a profile.
+  out.age = out.age.replace(
+    /^(\d+(?:\.\d+)?)[- ](year|month|week|day)s?[- ]old$/i,
+    (_, n, unit) => n + ' ' + unit.toLowerCase() + (+n === 1 ? '' : 's')
+  )
   out.species = species.includes(x.species) ? x.species : ''
   out.sex = ['Female', 'Male'].includes(x.sex) ? x.sex : ''
   out.days = /^\d{1,5}$/.test(String(x.days ?? '').trim()) ? String(x.days).trim() : ''

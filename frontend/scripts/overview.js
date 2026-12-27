@@ -180,7 +180,7 @@ function dayCare(i, n) {
         .filter((t) => t.pet === i)
         .map((t) => ({
           ...t,
-          by: t.done ? s.messages[t.source]?.by : s.members[t.owner],
+          by: t.done ? saidBy(s.messages[t.source]) : s.members[t.owner],
           at: t.done ? taskTime(t) : '',
           state: t.done ? 'done' : isLate(t) ? 'late' : 'wait',
         }))
@@ -617,7 +617,12 @@ function dailyBrief() {
     all.length
       ? count() === all.length
         ? 'All ' + all.length + ' planned tasks are logged today.'
-        : count() + ' of ' + all.length + ' planned tasks are logged today.'
+        : count() +
+          ' of ' +
+          all.length +
+          ' planned tasks ' +
+          (count() === 1 ? 'is' : 'are') +
+          ' logged today.'
       : 'Nothing is planned for today yet.'
   )
   if (s.block === 0)
@@ -699,6 +704,6 @@ function savedLine(m) {
           '</span>'
       )
   return out.length
-    ? '<div class="savedLine ' + (m.by === s.members[chatRole] ? 'mine' : '') + '">' + out.join('') + '</div>'
+    ? '<div class="savedLine ' + (wrote(m, chatRole) ? 'mine' : '') + '">' + out.join('') + '</div>'
     : ''
 }

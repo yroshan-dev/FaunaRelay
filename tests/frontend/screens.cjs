@@ -127,6 +127,13 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   assert.deepEqual(words(0,0,medicineSlots),['check:Not confirmed']);s.med.pop();s.messages.pop()
  }
  if(key==='family2')checkReports()
+ // The handover has no empty headings, and never doubts Max once all 12 dogs are fed.
+ {const kept=structuredClone(s);s.tasks=[];for(const p of s.pets)p.notes='';if(s.block!=null)s.block=2;brief()
+  assert.match(modal.innerHTML,/Nothing left to do today.*Nothing logged yet today/s);assert(!/Care notes|Only Max/.test(modal.innerHTML),key);Object.assign(s,kept)}
+ // Someone who started as "You" is shown by name, also on earlier messages.
+ {const kept=structuredClone(s);s.memberIds=s.members.map((_,i)=>'m'+i);s.members[0]='Maya Rao'
+  assert.match(bubble({by:'You',authorId:'m0',text:'Hi',time:'08:00'}),/mine.*Maya Rao/);assert.match(bubble({by:'Bo · Imported',authorId:null,text:'Hi',time:'08:00'}),/Bo · Imported/)
+  Object.assign(s,kept);delete s.memberIds}
  brief()
  // Vaccine dates on the demo cards belong in the brief. Without any, the heading stays away.
  if(key!=='shelter')assert.equal(modal.innerHTML.includes('Health to know'),s.pets.some(p=>(p.health||[]).some(r=>r.follow)),key)

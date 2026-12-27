@@ -147,6 +147,7 @@ const Relay = (() => {
           tab = stateBefore.tab || 0
           page = 'space'
           render()
+          readUnread()
         } else if (location.hash === '#shelter') {
           env = 'demo'
           open('shelter', 0)
@@ -544,10 +545,43 @@ const Relay = (() => {
   // Kiko reads messages one at a time, in the order they were sent, so a short second
   // message never overtakes the one it belongs to. The chat stays usable while it thinks.
   let reads = Promise.resolve()
-  function read(message) {
-    const key = scope
-    if (ai && message?.uid && snapshots.has(key))
-      reads = reads.then(() => readOne(key, message)).catch(() => {})
+  function read(message, key = scope) {
+    if (!ai || !message?.uid || !snapshots.has(key)) return
+    const id = snapshots.get(key).id
+    keepUnread([
+      ...unread().filter((x) => x.message !== message.uid),
+      { id, message: message.uid, at: Date.now() },
+    ])
+    reads = reads
+      .then(() => readOne(key, message))
+      .catch(() => {})
+      .then(() => leaving || keepUnread(unread().filter((x) => x.message !== message.uid)))
+  }
+  // A refresh can stop Kiko halfway. This tab remembers what is still unread, so the
+  // message is read once the page is back. The server never handles one twice.
+  let leaving = false
+  addEventListener('pagehide', () => (leaving = true))
+  addEventListener('pageshow', () => (leaving = false))
+  function unread() {
+    try {
+      const list = JSON.parse(sessionStorage.getItem('frUnread') || '[]')
+      return Array.isArray(list) ? list : []
+    } catch {
+      return []
+    }
+  }
+  function keepUnread(list) {
+    try {
+      sessionStorage.setItem('frUnread', JSON.stringify(list))
+    } catch {}
+  }
+  function readUnread() {
+    const list = unread().filter((x) => Date.now() - x.at < 540000)
+    keepUnread([])
+    for (const x of list) {
+      const key = [...snapshots.keys()].find((k) => snapshots.get(k).id === x.id)
+      if (key) read({ uid: x.message }, key)
+    }
   }
   async function readOne(key, message) {
     const row = snapshots.get(key)

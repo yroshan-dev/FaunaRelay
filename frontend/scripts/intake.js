@@ -112,7 +112,7 @@ function extract(text) {
       /\b(golden retriever|labrador(?: retriever)?|german shepherd|beagle|poodle|husky|persian|siamese|tabby|ragdoll|african grey|holland lop|bearded dragon|russian tortoise)\b/i
     )
     if (breed) {
-      put('breed', breed[1])
+      put('breed', breed[1][0].toUpperCase() + breed[1].slice(1))
       put(
         'type',
         [
@@ -354,8 +354,13 @@ function fillAll(entries, src, records = [], care = null) {
     ? 'Review ' + [...seen].join(', ').toLowerCase() + '. Check for missing details.'
     : 'Kiko found no matching fields. Try labeled lines like “Name: Olive” or fill in manually.'
   // Anything that would stop the save is said now, not at the end of the form.
-  const need = seen.size && $('careIntake') ? collectCare(f).error : null
-  if (need) $('result').textContent += ' Before you save: ' + need[1]
+  const need = []
+  if (seen.size && $('careIntake')) {
+    if (f.elements.name.required && !f.elements.name.value.trim()) need.push('Add a name.')
+    const missing = collectCare(f).error
+    if (missing) need.push(missing[1])
+  }
+  if (need.length) $('result').textContent += ' Before you save: ' + need.join(' ')
   drawChoices()
 }
 async function readRecord(file) {

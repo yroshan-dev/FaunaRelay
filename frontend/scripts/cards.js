@@ -29,7 +29,7 @@ function dailyRow(r, p) {
       ? 'Paused'
       : 'Not in today’s plan'
     : done
-      ? '✓ ' + pretty(taskTime(t)) + ' · ' + (s.messages[t.source]?.by || '')
+      ? '✓ ' + pretty(taskTime(t)) + ' · ' + (saidBy(s.messages[t.source]) || '')
       : (t.time < clock() ? 'Not logged yet · ' : 'Waiting · ') + s.members[t.owner]
   return (
     '<div class="item' +
@@ -988,7 +988,7 @@ function sheetData(i) {
     s.messages[n]
       ? [
           '“' + s.messages[n].text + '”',
-          s.messages[n].by +
+          saidBy(s.messages[n]) +
             ' · ' +
             (s.messages[n].day ? healthDate(s.messages[n].day) + ', ' : '') +
             pretty(s.messages[n].time),
@@ -1020,7 +1020,9 @@ function sheetData(i) {
       .filter((c) => c.pet === i)
       .map((c) => ({
         label: (c.urgent ? 'Urgent · ' : 'Health concern · ') + c.what,
-        lines: c.urgent ? ['Call a vet now.'] : ['Reported by ' + (s.messages[c.msg]?.by || 'a caregiver')],
+        lines: c.urgent
+          ? ['Call a vet now.']
+          : ['Reported by ' + (saidBy(s.messages[c.msg]) || 'a caregiver')],
       })),
     ...med.filter(medOpen).map((r) => ({
       label: r.outcome ? 'Dose missed, no follow-up yet' : 'Medication unconfirmed',
@@ -1139,7 +1141,7 @@ function sheetData(i) {
         right: pretty(taskTime(t)),
         lines: [
           t.done
-            ? 'Done by ' + (s.messages[t.source]?.by || '')
+            ? 'Done by ' + (saidBy(s.messages[t.source]) || '')
             : p.archived
               ? 'Paused'
               : t.time < clock()

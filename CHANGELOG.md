@@ -44,6 +44,11 @@ Statuses and summaries come from the saved records with fixed rules, not from th
 - A follow-up that is done stays done, and the PDF shows it.
 - Planner drops a filter for someone who was removed. Escape and the close button ask before discarding text. "Leaving this week" leaves out passed dates.
 - A person's page counts care marked on cards, and never the work of someone else with the same name.
+- If you refresh while Kiko is reading a message, Kiko reads it once the page is back.
+- An empty required field is never hidden behind the window's heading, and Kiko says when the name is missing before you save.
+- Before you invite people to your own workspace, FaunaRelay asks for your name, so nobody sees messages from "You". Your earlier messages show the new name too.
+- The handover says when nothing is left or logged, instead of showing empty headings, and no longer adds "Only Max confirmed" when all 12 dogs are fed.
+- Small wording fixes: "1 of 5 planned tasks is logged", "Beagle", "3 years", and clearer answers from Kiko when no meal is logged.
 
 ## 1.1.2 – 26 December 2026
 

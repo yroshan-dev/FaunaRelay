@@ -594,6 +594,18 @@ const read = (await me({ op: 'intake', id: two.id, text: 'Olive' })).fields
 assert.equal(read.arrived, '2026-12-14')
 assert.equal(read.records.length, 1)
 assert(!read.care)
+// The breed starts with a capital letter, and an age in words reads well on a profile.
+for (const [age, want] of [
+  ['3-year-old', '3 years'],
+  ['1 year old', '1 year'],
+  ['8 weeks old', '8 weeks'],
+  ['adult', 'adult'],
+]) {
+  model = () => ({ name: 'Biscuit', species: 'Dog', breed: 'beagle', age, records: [], vaccines: [] })
+  now += 60000
+  const { fields } = await me({ op: 'intake', id: two.id, text: 'Biscuit is a beagle, ' + age })
+  assert.deepEqual([fields.breed, fields.age], ['Beagle', want])
+}
 // 10b. A vaccine date the model leaves out is read from the person's own words, never guessed.
 const shot = (title, date = '', follow = '') => [title, date, follow]
 const readShots = async (text, vaccines, records = []) => {
