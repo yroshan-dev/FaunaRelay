@@ -77,3 +77,7 @@ The browser runs plain HTML, CSS and JavaScript. A Cloudflare Worker handles req
 | [tools](tools/)       | Build scripts and local server                                                      |
 
 [Features and access rules](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Asset and library credits](docs/CREDITS.md)
+
+## License
+
+The code is under the [MIT License](LICENSE). Photos, fonts and bundled libraries keep their own licenses, listed in [Credits](docs/CREDITS.md).
