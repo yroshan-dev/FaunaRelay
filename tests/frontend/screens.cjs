@@ -35,6 +35,8 @@ function checkReports(){
  // The search tools have a fixed place, so the message box never moves when they appear.
  nav(3);const shape=()=>app.innerHTML.replace(/<details class="fold chatTools".*?<.details>/s,'').match(/<div class=chatToolsSlot><.div><div id=feed/)
  assert(shape());s.messages.push({by:s.members[1],text:'Hi',time:'08:00'});render();assert(shape()&&app.innerHTML.includes('chatTools"'));back()
+ // The chat keeps the same place on the page before and after someone joins.
+ assert.match(app.innerHTML,/<div class=sharedSlot>.*?<.div><div class="columns chatColumns">/s);assert.equal(followName('Ear follow-up'),'Ear follow-up')
  // Reported medicine waits for a person. It is never called "not logged".
  clock=()=>'23:30';s.tasks.push(task(0,'Apoquel tablet','08:00',0));assert(lateGroups(activeTasks()).some(g=>g.label==='Apoquel tablet'))
  s.messages.push({by:s.members[1],text:'I think Cooper had it',time:'09:00'});s.med.push({id:s.messages.length-1,pet:0,author:1})

@@ -87,13 +87,14 @@ function vetVisits(p) {
     ].filter((x) => x[1]),
   }
 }
+const followName = (title) => (/follow-?up$/i.test(title.trim()) ? title : title + ' follow-up')
 // Vaccines and follow-ups due soon, or whose date has passed.
 const dueSoon = (p, within = 7) =>
   [
     ...vaccineDates(p)
       .filter((v) => v.next)
       .map((v) => ({ ...v, title: v.title + ' vaccine' })),
-    ...followUps(p).map((v) => ({ ...v, title: v.title + ' follow-up' })),
+    ...followUps(p).map((v) => ({ ...v, title: followName(v.title) })),
   ]
     .filter((v) => v.left <= within)
     .sort((a, b) => a.left - b.left)
@@ -415,7 +416,7 @@ function careSummary(i) {
   const soon = vaccineDates(p).find((v) => v.next && v.left >= 0)
   if (soon) out.push('The next recorded ' + soon.title + ' vaccine is ' + leftText(soon.left) + '.')
   const follow = followUps(p).find((v) => v.left >= 0)
-  if (follow) out.push('The ' + follow.title + ' follow-up is ' + leftText(follow.left) + '.')
+  if (follow) out.push('The ' + followName(follow.title) + ' is ' + leftText(follow.left) + '.')
   const next = cardRows(i, 'cleaning')
     .map((r) => ({ r, c: Records.cleaning(r, localDay()) }))
     .filter((x) => x.c.late <= 0)
@@ -458,7 +459,7 @@ function glanceRows(i) {
     ],
   }))
   const follow = followUps(p).map((x) => ({
-    title: x.title + ' follow-up',
+    title: followName(x.title),
     big: x.left < 0 ? 'Date passed' : tidyWord(leftText(x.left)),
     level: x.left < 0 ? 'check' : x.left <= 7 ? 'due' : '',
     lines: [healthDate(x.next) + (x.left < 0 ? ' · Check whether completed' : '')],

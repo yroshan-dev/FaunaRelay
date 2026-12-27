@@ -566,7 +566,19 @@ function refresh() {
   const stick = !feed || feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60
   const next = document.createElement('div')
   next.innerHTML = screens()
+  const note = document.querySelector('#app input[name=note]'),
+    typing = note && document.activeElement === note,
+    cursor = note?.selectionStart
   patch(app, next)
+  // Whatever else changes on the page, a half-typed message is never lost.
+  const box = document.querySelector('#app input[name=note]')
+  if (note && box && box !== note) {
+    box.value = note.value
+    if (typing) {
+      box.focus()
+      box.setSelectionRange(cursor, cursor)
+    }
+  }
   const role = document.querySelector('#app select[name=role]')
   if (role && document.activeElement !== role) role.value = String(chatRole)
   if (search?.isConnected && search.value) searchAgain(search)
