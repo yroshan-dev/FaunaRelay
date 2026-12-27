@@ -3000,6 +3000,7 @@ function record(by, text, time, importDay) {
   }
 }
 function readBack(m) {
+  remote?.expect(m)
   if (remote?.defer(() => readBack(m))) return
   remote?.read(m)
 }
@@ -3276,6 +3277,7 @@ function sendAsk(i) {
     nav(3)
     remote.read(sent)
   }
+  if (sent) remote.expect(sent)
   if (sent) show()
 }
 // Opens the profile Kiko drafted from a request here. Saving it stays the person's choice.

@@ -12,12 +12,15 @@ const Relay = (() => {
   const snapshots = new Map()
   const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   async function api(payload, wait = 20000) {
+    const body = JSON.stringify(payload)
     const response = await fetch('/api', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Fauna': '1' },
-      body: JSON.stringify(payload),
+      body,
+      // A small change is still saved when the page is closed or refreshed right after it.
+      keepalive: payload.op === 'change' && body.length < 15000,
       signal: AbortSignal.timeout(wait),
     })
     if (!response.ok) throw Object.assign(new Error('save'), { status: response.status })
@@ -547,11 +550,7 @@ const Relay = (() => {
   let reads = Promise.resolve()
   function read(message, key = scope) {
     if (!ai || !message?.uid || !snapshots.has(key)) return
-    const id = snapshots.get(key).id
-    keepUnread([
-      ...unread().filter((x) => x.message !== message.uid),
-      { id, message: message.uid, at: Date.now() },
-    ])
+    expect(message, key)
     reads = reads
       .then(() => readOne(key, message))
       .catch(() => {})
@@ -575,14 +574,27 @@ const Relay = (() => {
       sessionStorage.setItem('frUnread', JSON.stringify(list))
     } catch {}
   }
-  function readUnread() {
-    const list = unread().filter((x) => Date.now() - x.at < 540000)
-    keepUnread([])
-    for (const x of list) {
-      const key = [...snapshots.keys()].find((k) => snapshots.get(k).id === x.id)
-      if (key) read({ uid: x.message }, key)
-    }
+  // Called as soon as a message is sent, because a refresh can come before it is saved.
+  function expect(message, key = scope) {
+    if (!ai || !message?.uid || !snapshots.has(key)) return
+    const list = unread()
+    if (!list.some((x) => x.message === message.uid))
+      keepUnread([...list, { id: snapshots.get(key).id, message: message.uid, at: Date.now() }])
   }
+  function readUnread(tries = 0, only = null) {
+    keepUnread(unread().filter((x) => Date.now() - x.at < 540000))
+    const late = []
+    for (const x of unread().filter((x) => !only || only.includes(x.message))) {
+      const key = [...snapshots.keys()].find((k) => snapshots.get(k).id === x.id)
+      if (key && saved(key, x.message)) read({ uid: x.message }, key)
+      else late.push(x.message)
+    }
+    // A message that was still on its way arrives with one of the next updates.
+    if (!late.length) return
+    if (tries < 4) setTimeout(() => readUnread(tries + 1, late), 3000)
+    else keepUnread(unread().filter((x) => !late.includes(x.message)))
+  }
+  const saved = (key, uid) => snapshots.get(key).data.messages.some((m) => m.id === uid)
   async function readOne(key, message) {
     const row = snapshots.get(key)
     if (!row) return
@@ -820,6 +832,7 @@ const Relay = (() => {
       quiet = 0
     },
     read,
+    expect,
     ask,
     intake,
     intakeLimit,
