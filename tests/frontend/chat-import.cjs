@@ -37,7 +37,7 @@ const context = vm.createContext({
   structuredClone,
 })
 const run = (src) => vm.runInContext(src, context)
-for (let name of ['records', 'intake', 'experience', 'cards', 'table', 'app'])
+for (let name of ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app'])
   run(fs.readFileSync(path.join(__dirname, '../../dist/client/' + name + '.js'), 'utf8'))
 run("enterMode('demo');start('shelter');nav(3)")
 function paste(v) {

@@ -92,7 +92,13 @@ function setRoutine(r, old, d) {
   text(r.detail, 300, true)
   text(r.type, 40, true)
   text(r.by, 120, true)
-  if (old) r.since = old.since
+  if (old) {
+    r.since = old.since
+    // The date before is kept, so cleaning marked on the card stays in the history.
+    const past = old.past || []
+    if (old.last && r.last !== old.last) r.past = [...past, { last: old.last, by: old.by }].slice(-10)
+    else if (past.length) r.past = past
+  }
   if (r.kind === 'cleaning') {
     check(
       Number.isInteger(r.every) &&
@@ -116,8 +122,20 @@ function setRoutine(r, old, d) {
   if (['walk', 'cleaning'].includes(r.kind)) check(!medication(r.label) && !meal(r.label))
 }
 function addMedicalRecord(r, old, d, who) {
-  fields(r, 'id animal category date title clinic details follow by')
-  check(!old && lookup(d.animals, r.animal) && !lookup(d.animals, r.animal).archived)
+  fields(r, 'id animal category date title clinic details follow by urgency')
+  check(
+    r.urgency === undefined ||
+      (r.category === 'Veterinary visit' && ['Routine', 'Urgent', 'Emergency'].includes(r.urgency))
+  )
+  // A saved record stays as it is. Only the type of a vet visit can be corrected.
+  if (old) {
+    for (const k of ['animal', 'category', 'date', 'title', 'clinic', 'details', 'follow', 'by'])
+      check((r[k] || '') === (old[k] || ''))
+    check(r.category === 'Veterinary visit' && !lookup(d.animals, r.animal)?.archived)
+    if (old.author) r.author = old.author
+    return
+  }
+  check(lookup(d.animals, r.animal) && !lookup(d.animals, r.animal).archived)
   check(
     ['Veterinary visit', 'Vaccination', 'Allergy', 'Condition', 'Procedure', 'Lab result', 'Other'].includes(
       r.category

@@ -422,7 +422,7 @@ function appGuide(d, who) {
               '. ' +
               (centre ? 'Animals that left' : 'Archived profiles') +
               ' can be restored. Profiles cannot be deleted.',
-            'Care cards for meals, medicine, vaccines, cleaning and walks: open the profile and tap "+ Add meal", "+ Add medicine", "+ Add vaccine", "+ Add cleaning" or "+ Add walk". They can also be filled in while adding a new profile. Meals, medicine and walks return every day and show in Planner. Cleaning returns when it is due. Tap "Edit" on a card to change it, or "Not known" if nobody knows.',
+            'A profile has four sections: Overview, Medical, Routine and Documents. Care cards: tap "+ Add meal", "+ Add medicine", "+ Add cleaning" or "+ Add walk" under Routine, and "+ Add vaccine" under Medical. They can also be filled in while adding a new profile. Meals, medicine and walks return every day and show in Planner. Cleaning returns when it is due. Tap "Edit" on a card to change it, or "Not known" if nobody knows.',
             'Cleaning that is due shows a notice on its card. More than 2 days late, or 1 missed day for a daily job, shows in Alerts. Tap "Mark as done" after cleaning.',
             ...(centre
               ? [
@@ -430,7 +430,7 @@ function appGuide(d, who) {
                   'Arrival date and expected end date are in "Edit profile". When an animal leaves, open its profile and tap "Leaving the shelter", then choose the date and reason. The history is kept.',
                 ]
               : []),
-            'Add an allergy or vet visit: open the profile and tap "+ Add record", or say it in Chat and tap "Add to medical history" under Kiko\'s reply.',
+            'Add an allergy or vet visit: open the profile, choose Medical and tap "+ Add record", or say it in Chat and tap "Add to medical history" under Kiko\'s reply.',
             'PDFs: up to 8 MB and 20 pages, with real text. Scanned pages must be typed in. Check the details before tapping "Save profile".',
           ]),
       'Log finished care: say in Chat who was fed or cared for, or tap "Log" beside the task in Planner.',
@@ -441,7 +441,7 @@ function appGuide(d, who) {
           ]),
       'See everything at once: open Planner and tap "Table". It has a row for each ' +
         pet +
-        ' with meals, medicine, cleaning and vaccines, for today and the next 6 days. Finished care shows there by itself. Tap a row for full details. Tap "List" to go back.',
+        ' with meals, medicine, cleaning and vaccines, for today and the next 6 days. Finished care shows there by itself. Tap a row for full details. Tap "Overview" for today by type of care, or "List" for today\'s tasks.',
       'Medicine: Kiko never marks medicine as given. ' +
         (sitter
           ? 'Say what happened in Chat. ' + (visiting ? 'The owner' : boss) + ' must confirm it.'
@@ -473,7 +473,7 @@ function appGuide(d, who) {
         finishLabel(d, who, who.me) +
         '". It posts what this person did, what is still open and what needs checking in Chat, with the time. It does not count hours worked.',
       'Who did what: ask in Chat or Ask Kiko what someone did, today or on an earlier day.',
-      'Care card PDF: open an animal and tap "Download care card". It has the whole card: meals, medicine, vaccines, cleaning, walks, allergies, medical history and today\'s tasks.',
+      'Care report PDF: open an animal and tap "Care report · PDF". It has the whole card: a summary, the past 7 days, meals, medicine, vaccines, cleaning, walks, allergies, medical history and today\'s tasks.',
       'Light or dark mode: User profile, then Settings. "Switch workspace" opens or creates another workspace.',
       'Workspaces are kept for 7 days after their owner last opened FaunaRelay. Uploaded photos and files clear on refresh. Accounts are only a preview for now, so nothing needs a login.',
       'NOT AVAILABLE in this app: reminders or notifications on a phone or by email, one-time tasks for another day, voice messages or photos in Chat, and exporting care records to Excel.',

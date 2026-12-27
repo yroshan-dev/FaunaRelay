@@ -1,7 +1,7 @@
 // The planner as a table: one row for each animal, today and the next six days.
 // It has no records of its own. Everything is read from the same cards and tasks
 // as the rest of the app, so a logged task shows here at once.
-let planView = 'list',
+let planView = 'summary',
   planDay = 0,
   planType = ''
 const shortDate = (v) =>
@@ -268,6 +268,7 @@ function planSwitch() {
   return (
     '<div class=planViews role=group aria-label="Planner view">' +
     [
+      ['summary', 'Overview'],
       ['list', 'List'],
       ['table', 'Table'],
     ]

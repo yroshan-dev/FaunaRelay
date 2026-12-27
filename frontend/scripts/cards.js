@@ -87,18 +87,21 @@ function vaccineRow(r) {
     '</div></div>'
   )
 }
-function careCards(i) {
+// "only" picks the cards for one part of the profile.
+function careCards(i, only) {
   const p = s.pets[i],
     edit = canEditCards(p),
     skipped = (p.skip || '').split(' ')
   const card = (title, rows, none, kind, key) =>
-    '<section class=careCard><div class=spread><h3>' +
-    title +
-    '</h3>' +
-    (edit ? btn('+ Add ' + kind, "addCard('" + kind + "'," + i + ')', 'soft') : '') +
-    '</div>' +
-    (rows.join('') || '<small>' + (key && skipped.includes(key) ? 'Not known' : none) + '</small>') +
-    '</section>'
+    only && !only.includes(title)
+      ? ''
+      : '<section class=careCard><div class=spread><h3>' +
+        title +
+        '</h3>' +
+        (edit ? btn('+ Add ' + kind, "addCard('" + kind + "'," + i + ')', 'soft') : '') +
+        '</div>' +
+        (rows.join('') || '<small>' + (key && skipped.includes(key) ? 'Not known' : none) + '</small>') +
+        '</section>'
   const walks = cardRows(i, 'walk')
   return (
     '<div class=careCards>' +
@@ -132,7 +135,7 @@ function careCards(i) {
           'walk'
         )) +
     '</div>' +
-    (edit && p.i !== 0 && !walks.length && !Records.wild(p.i)
+    (edit && (!only || only.includes('Walks')) && p.i !== 0 && !walks.length && !Records.wild(p.i)
       ? btn('+ Add walk', "addCard('walk'," + i + ')', 'plain')
       : '')
   )
@@ -842,6 +845,20 @@ function seedVaccine(pet, title, ago, next) {
     follow: next ? localDay(next) : '',
   })
 }
+function seedVisit(pet, title, ago, urgency, details, next) {
+  ;(s.pets[pet].health ??= []).push({
+    category: 'Veterinary visit',
+    title,
+    date: localDay(-ago),
+    ago,
+    ...(next ? { next } : {}),
+    clinic: 'Demo vet clinic',
+    by: s.members[0],
+    details,
+    follow: next ? localDay(next) : '',
+    ...(urgency ? { urgency } : {}),
+  })
+}
 function seedClean(pet, label, every, ago, by) {
   seedCard(pet, 'cleaning', label, '', { every, ago, last: localDay(-ago), by: s.members[by], owner: by })
 }
@@ -870,6 +887,10 @@ function seedFamily(variant) {
     })
     seedVaccine(0, 'Rabies', 150, 215)
     seedVaccine(1, 'Rabies', 340, 25)
+    seedVisit(0, 'Yearly check', 64, 'Routine', 'Weight and teeth checked.')
+    seedVisit(1, 'Ear infection', 9, 'Urgent', 'Ear drops started.', 5)
+    seedVisit(1, 'Yearly check', 190, 'Routine', '')
+    seedVisit(2, 'Swallowed a ribbon', 130, 'Emergency', 'Kept overnight, then sent home.')
     return
   }
   meals(0, '07:15', '18:00', seedFood[0])
@@ -877,6 +898,10 @@ function seedFamily(variant) {
   seedCard(0, 'walk', 'Evening walk', '19:00', { owner: 2 })
   seedClean(0, 'Wash bedding and bowls', 7, 7, 1)
   seedVaccine(0, 'Rabies', 200, 165)
+  seedVaccine(0, 'Kennel cough', 362, 3)
+  seedVisit(0, 'Yearly check', 42, 'Routine', 'Weight and teeth checked.')
+  seedVisit(0, 'Upset stomach', 118, 'Urgent', 'Bland food for three days.')
+  seedVisit(0, 'Cut paw', 210, 'Emergency', 'Cleaned and bandaged.')
   if (!variant) return
   for (const i of [1, 2, 3]) meals(i, '08:00', '18:00', seedFood[i])
   meals(4, '10:30', '', seedFood[4])
@@ -887,6 +912,8 @@ function seedFamily(variant) {
   seedClean(4, 'Clean enclosure', 7, 11, 1)
   seedClean(5, 'Clean enclosure', 14, 6, 0)
   seedVaccine(1, 'Rabies', 150, 215)
+  seedVisit(1, 'Yearly check', 64, 'Routine', '')
+  seedVisit(5, 'Shell check', 80, 'Routine', 'Shell and weight checked.', 12)
   for (const i of [2, 4, 5]) s.pets[i].skip = 'vaccines'
 }
 function seedCentre(wild) {
@@ -1022,6 +1049,7 @@ function sheetData(i) {
             .join('; '),
     ].filter(Boolean),
     alerts,
+    glance: glancePdf(i),
     notes: p.notes || '',
     allergies: health
       .filter((r) => r.category === 'Allergy')
@@ -1073,7 +1101,12 @@ function sheetData(i) {
             label: r.title,
             right: healthDate(r.date),
             lines: [
-              r.category + ' · ' + r.clinic + ' · Entered by ' + r.by,
+              r.category +
+                (r.urgency ? ' (' + r.urgency.toLowerCase() + ')' : '') +
+                ' · ' +
+                r.clinic +
+                ' · Entered by ' +
+                r.by,
               ...(r.details ? [r.details] : []),
               ...follow(r),
             ],
@@ -1115,43 +1148,55 @@ function sheetData(i) {
     ],
   }
 }
-async function downloadCards(list, button) {
+function downloadCards(list, button) {
   const one = list.length === 1,
-    name = one ? s.pets[list[0]].name : s.name,
-    before = button?.innerHTML
+    pet = s.pets[list[0]]
+  return savePdf(
+    () => list.map(sheetData),
+    one ? pet.name : s.name,
+    'care report' + (one ? '' : 's'),
+    button,
+    one ? 'FR-' + String(list[0] + 1).padStart(4, '0') : ''
+  )
+}
+function downloadPlan(button) {
+  return savePdf(() => [planReport()], s.name, 'planner report', button)
+}
+async function savePdf(cards, name, what, button, id = '') {
+  const before = button?.innerHTML
   if (button) {
     button.disabled = true
     button.textContent = 'Making the PDF…'
   }
   try {
-    const file = await Sheet.make(list.map(sheetData), {
+    const file = await Sheet.make(cards(), {
       space: s.name,
       date: healthDate(localDay()),
       time: pretty(clock()),
-      title: name + ' · FaunaRelay care card' + (one ? '' : 's'),
+      title: name + ' · FaunaRelay ' + what,
       site: location.host,
       url: location.origin + '/',
       note:
         (s.demo ? 'Fictional demo record. ' : '') +
-        'This card is a summary. For symptoms, treatment or doses, contact a vet.',
+        'This is a summary, not a veterinary certificate. For symptoms, treatment or doses, contact a vet.',
     })
     const url = URL.createObjectURL(file),
       a = document.createElement('a')
     a.href = url
-    a.download =
-      (name
+    const safe =
+      name
         .replace(/[^\p{L}\p{M}\p{N} ._-]/gu, ' ')
-        .replace(/ +/g, ' ')
         .trim()
-        .slice(0, 60) || 'Pet') +
-      ' - FaunaRelay care card' +
-      (one ? '' : 's') +
+        .replace(/ +/g, '-')
+        .slice(0, 60) || 'Pet'
+    a.download =
+      ['FaunaRelay', safe, id, tidyWord(what).replace(/ /g, '-'), localDay()].filter(Boolean).join('-') +
       '.pdf'
     document.body.append(a)
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 60000)
-    toast('Care card' + (one ? '' : 's') + ' saved as a PDF')
+    toast(tidyWord(what) + ' saved as a PDF')
   } catch (e) {
     console.error('pdf', e?.message)
     toast('The PDF could not be made. Try again.')

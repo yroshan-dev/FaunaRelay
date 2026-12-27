@@ -26,7 +26,7 @@ const document = {
   localStorage = {},
   Crew = { art: (i) => '<avatar>' + i + '</avatar>' }
 eval(
-  ['records', 'intake', 'experience', 'cards', 'table', 'app']
+  ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app']
     .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
     .join('\n') +
     `
@@ -45,6 +45,14 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   assert(card.name&&card.facts.length&&card.guide.length===3&&card.care.length>=4,key)
   assert(!/undefined|NaN|object Object|Invalid/.test(JSON.stringify(card)),key+' '+card.name)
  }
+ // Every new screen reads the same status, and nothing on it is broken.
+ for(const [i,p] of s.pets.entries()){
+  for(const part of ['overview','medical','routine','documents']){profile(i,part);assert(!/undefined|NaN|object Object|Invalid/.test(modal.innerHTML),key+' '+p.name+' '+part)}
+  const c=careStatus(i);assert(c.done<=c.total&&!/healthy|missed/i.test(c.label),c.label)
+ }
+ for(const view of ['grid','list']){petView=view;nav(1);assert(!/undefined|NaN|Invalid/.test(app.innerHTML),key+view)}petView=''
+ planView='summary';nav(2);assert.match(app.innerHTML,/Everyone.*Mine.*Tasks today/s);assert(!/undefined|NaN|Invalid/.test(app.innerHTML+JSON.stringify(planReport())),key)
+ assert.equal(planReport().sections.flatMap(x=>x[1]).filter(r=>/logged|planned/.test(r.right||'')).length,currentPets().length+Object.keys(careKinds).filter(k=>activeTasks().some(t=>careKind(t)===k)).length)
  // The planner table has a row for every animal on each of the 7 days, with nothing broken.
  nav(2);planView='table'
  for(planDay=0;planDay<7;planDay++){
@@ -53,6 +61,14 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
  }
  planDay=0;planView='list'
  if(key==='family2'){
+  // Care that nobody logged by its time is "not logged". Before its time it is still to do.
+  const time=clock;clock=()=>'07:30';assert.equal(careStatus(1).level,'');assert.equal(careStatus(4).level,'check')
+  clock=()=>'23:00';assert.match(careStatus(1).label,/not logged$/);assert(needsAttention(1));clock=time
+  // A follow-up closes when a later vet visit is recorded.
+  {const p=s.pets[0],real=p.health;p.health=[{category:'Condition',title:'Limp',date:localDay(-5),follow:localDay(-1)}];assert.equal(followUps(p).length,1)
+   p.health.push({category:'Veterinary visit',title:'Check',date:localDay(),follow:''});assert.equal(followUps(p).length,0);p.health=real}
+  // A message shows what it saved, taken from the records.
+  const fed=s.tasks.find(t=>t.done);assert.match(savedLine(s.messages[fed.source]),/Saved: Cooper · Breakfast/);assert.equal(savedLine({by:'x'}),'')
   const words=(i,ahead,f)=>f(s.pets[i],i,ahead).map(x=>x.kind+':'+x.text.replaceAll('\u00a0',' '))
   assert.deepEqual(words(0,0,mealSlots)[0],'done:✓ 7:15 AM')
   assert.deepEqual(words(0,1,mealSlots),[':7:15 AM',':6:00 PM'])
@@ -185,7 +201,7 @@ console.log('Workspace, intake, medication matching, duplicate warnings and iden
 
 // Inside a form, a button's own id hides a function of the same name, so the two must differ.
 {
-  const all = ['records', 'intake', 'experience', 'cards', 'table', 'app']
+  const all = ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app']
     .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
     .join('\n')
   const called = new Set([...all.matchAll(/onclick="(\w+)\(/g)].map((m) => m[1]))

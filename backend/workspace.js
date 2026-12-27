@@ -67,7 +67,79 @@ function makeWorkspace(slot, input, zone, now) {
       if (lookup(data.animals, t.animal).i === 0 && meal(t.label) === 'breakfast') t.blockA = true
   }
   for (const r of data.routines) syncRoutine(data, r, zone, now)
+  if (/^family\d$/.test(slot)) data.history = demoHistory(data)
   return refreshAlerts(data, now)
+}
+// A new demo has no past, so the family demos get six fictional days. They are kept apart
+// from the real tasks and messages: they only show in the seven-day history.
+function demoHistory(d) {
+  const out = [],
+    name = (id) => lookup(d.caregivers, id)?.name || ''
+  const add = (r, back, more) => {
+    const [h, m] = r.time.split(':').map(Number),
+      at = h * 60 + m + ((back * 7 + out.length * 5) % 19)
+    out.push({
+      id: uuid(),
+      animal: r.animal,
+      label: r.label,
+      time: r.time,
+      day: Records.offsetDay(d.day, -back),
+      by: name(r.owner),
+      at: String(Math.floor(at / 60)).padStart(2, '0') + ':' + String(at % 60).padStart(2, '0'),
+      done: true,
+      routine: r.kind ? r.id : '',
+      ...more,
+    })
+  }
+  const daily = [
+    ...d.routines.filter((r) => r.kind !== 'cleaning').map((r) => ({ ...r, label: Records.taskLabel(r) })),
+    ...d.tasks.filter((t) => !t.routine),
+  ]
+  for (let back = 6; back; back--) {
+    const day = Records.offsetDay(d.day, -back)
+    for (const r of daily)
+      add(
+        r,
+        back,
+        r.kind === 'medicine' && back === 2
+          ? { done: false, missed: true }
+          : (r.label === 'Evening walk' && back === 3) || (r.label === 'Playtime' && back === 4)
+            ? { done: false }
+            : {}
+      )
+    for (const r of d.routines.filter((r) => r.kind === 'cleaning' && r.last)) {
+      const gap = Records.days(r.last, day),
+        row = { ...r, time: r.time || '10:00', owner: r.owner }
+      if (gap <= 0 && gap % r.every === 0) add(row, back)
+      else if (gap >= r.every) add(row, back, { done: false })
+    }
+  }
+  return out
+}
+// Saved care from the six days before today. Only the seven-day history reads it.
+function pastCare(d, day) {
+  const from = Records.offsetDay(day, -6),
+    inside = (x) => x.day >= from && x.day < day
+  return [
+    ...(d.history || []).filter(inside),
+    ...d.tasks
+      .filter((t) => inside(t) && !t.cancelled)
+      .map((t) => {
+        const m = t.done && lookup(d.messages, t.source)
+        return {
+          id: t.id,
+          animal: t.animal,
+          label: t.label,
+          time: t.time,
+          day: t.day,
+          done: t.done,
+          by: m ? m.by : lookup(d.caregivers, t.owner)?.name || '',
+          at: m ? m.time : '',
+          routine: t.routine || '',
+          message: t.source,
+        }
+      }),
+  ]
 }
 function stamp(group, r, zone, day, now) {
   r.createdAt ??= now
@@ -215,6 +287,8 @@ function roll(d, day) {
 function view(row, now) {
   const day = Records.local(row.zone, now).slice(0, 10)
   const data = refreshAlerts(roll(openBody(row.body), day), now)
+  data.past = pastCare(data, day)
+  delete data.history
   data.tasks = data.tasks.filter((x) => x.day === day)
   data.handovers = (data.handovers || []).filter((x) => x.day === day)
   const who = actor(row, data)

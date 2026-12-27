@@ -36,7 +36,9 @@ let s,
   kind = false,
   chatRole = 0,
   query = '',
-  prev = null
+  prev = null,
+  lastPart = null,
+  petView = ''
 const remote = typeof Relay !== 'undefined' ? Relay : null
 try {
   document.body.classList.toggle('dark', localStorage.faunaTheme === 'dark')
@@ -63,10 +65,27 @@ function toast(x, stay = 3400) {
   node.textContent = x
   timer = setTimeout(() => (node.textContent = ''), stay)
 }
-function dismiss() {
-  if ($('editor')?.dirty && !confirm('Discard unsaved changes?')) return
+// Text typed into Ask Kiko or the import box is not a form, but it should not vanish either.
+const typedText = () => !!$('modal').querySelector?.('.send input:not([type=hidden]), #paste')?.value?.trim()
+function dismiss(away) {
+  if (($('editor')?.dirty || (away && typedText())) && !confirm('Discard unsaved changes?')) return
+  lastPart = null
   closeBox()
 }
+// Clicking beside a window closes it. The press must start and end outside, so selecting
+// text and letting go beside the window does not close it.
+let pressedAway = false
+const besideBox = (e) => {
+  if (e.target !== $('modal')) return false
+  const r = $('modal').getBoundingClientRect()
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+}
+$('modal').addEventListener?.('pointerdown', (e) => (pressedAway = besideBox(e)))
+$('modal').addEventListener?.('click', (e) => {
+  const away = pressedAway && besideBox(e)
+  pressedAway = false
+  if (away) dismiss(true)
+})
 $('modal').addEventListener?.('cancel', (e) => {
   e.preventDefault()
   dismiss()
@@ -75,10 +94,12 @@ function closeBox() {
   $('modal').close()
   $('modal').innerHTML = ''
 }
-function box(title, body) {
-  if (remote?.defer(() => box(title, body))) return
+// Every window has the same header, which stays in view while its content scrolls.
+function box(title, body, look = '') {
+  if (remote?.defer(() => box(title, body, look))) return
+  $('modal').className = look
   $('modal').innerHTML =
-    `<div class="spread loginRow">${brand()}${btn('✕', 'dismiss()', 'plain', 'Close dialog')}</div><h2>${title}</h2><div class=dialogBody>${body}</div><div id=feedback role=status></div>`
+    `<div class=boxHead><div class="spread loginRow">${brand()}${btn('✕', 'dismiss()', 'plain', 'Close dialog')}</div><h2>${title}</h2></div><div class=dialogBody>${body}</div><div id=feedback role=status></div>`
   if (!$('modal').open) $('modal').showModal()
   $('modal').scrollTop = 0
 }
@@ -478,6 +499,7 @@ function nav(n) {
   tab = n
   filter = ''
   planDay = 0
+  planMine = false
   go('space')
 }
 function sitter() {
@@ -799,12 +821,46 @@ function warnings() {
 }
 function home() {
   let a = currentPets(),
-    n = activeTasks().length
-  return `<div class=spread><h1>${s.centre ? 'Centre overview' : s.sitter ? 'Sitter visit' : s.demo ? 'Hello, ' + esc(s.members[chatRole].split(' ')[0]) : 'Your pet room'}</h1><div class=row>${btn(s.centre ? 'Shift handover' : 'Sitter brief', 'brief()', 'soft briefBtn') + btn('Take a tour', 'startTour()', 'plain')}</div></div><div class=stats>${stat(s.centre ? 'Animals' : 'Pets', a.length) + stat('Caregivers', activeMembers().length) + stat('Tasks done', count() + '/' + n) + stat('Alerts', alerts())}</div><div class="columns overview"><div>${yard(s.centre ? (+s.kind === 2 ? 'wild' : 'centre') : 'home', a, true)}${!a.length && !limited() ? btn(s.centre ? 'Add your first animal' : 'Add your first pet', 'chooseAnimal()', 'primary full') : ''}${s.centre && a.length ? population() : ''}<div class=tools>${btn('View ' + (s.centre ? 'animals' : 'pets'), 'nav(1)') + (!limited() && a.length ? btn('+ Add ' + (s.centre ? 'animal' : 'pet'), 'chooseAnimal()') : '') + btn('Open chat', 'nav(3)')}</div><section><div class=spread><h2>Latest updates</h2>${btn('Reply', 'nav(3)', 'plain')}</div>${ordered().slice(-2).map(bubble).join('') || '<p>No updates yet.</p>'}</section></div><div>${warnings()}<section><div class=spread><h2>Today’s care</h2>${limited() ? '' : btn('+ Task', 'newTask()', 'plain')}</div><progress max="${n || 1}" value="${count()}"></progress>${tasks('home')}${btn('Open planner', 'nav(2)', 'soft full')}</section></div></div>`
+    n = activeTasks().length,
+    due = dueNotice(),
+    alert = warnings() + lateNotice(activeTasks())
+  const today =
+    '<section><div class=spread><h2>' +
+    (s.sitter ? 'Today’s care' : 'Coming up today') +
+    '</h2>' +
+    (limited() ? '' : btn('+ Task', 'newTask()', 'plain')) +
+    `</div><progress max="${n || 1}" value="${count()}"></progress>` +
+    tasks('home') +
+    btn('Open planner', 'nav(2)', 'soft full') +
+    '</section>'
+  const attention = s.sitter
+    ? warnings()
+    : '<section class=attention><h2>Needs attention</h2>' +
+      (alert || '<p>No open alerts, and nothing planned is waiting to be logged.</p>') +
+      (due ? '<h3>Due this week</h3>' + due : '') +
+      '</section>'
+  return `<div class=spread><h1>${s.centre ? 'Centre overview' : s.sitter ? 'Sitter visit' : s.demo ? 'Hello, ' + esc(s.members[chatRole].split(' ')[0]) : 'Your pet room'}</h1><div class=row>${btn(s.centre ? 'Shift handover' : 'Sitter brief', 'brief()', 'soft briefBtn') + btn('Take a tour', 'startTour()', 'plain')}</div></div><div class=stats>${stat(s.centre ? 'Animals' : 'Pets', a.length) + stat('Caregivers', activeMembers().length) + stat('Tasks done', count() + '/' + n) + stat('Alerts', alerts())}</div><div class="columns homeColumns"><div>${(a.length ? attention : '') + (s.sitter ? '' : kikoSays('Kiko’s daily brief', dailyBrief())) + (a.length ? today : '')}</div><div>${yard(s.centre ? (+s.kind === 2 ? 'wild' : 'centre') : 'home', a, true)}${!a.length && !limited() ? btn(s.centre ? 'Add your first animal' : 'Add your first pet', 'chooseAnimal()', 'primary full') : ''}<div class=tools>${btn('View ' + (s.centre ? 'animals' : 'pets'), 'nav(1)') + (!limited() && a.length ? btn('+ Add ' + (s.centre ? 'animal' : 'pet'), 'chooseAnimal()') : '') + btn('Open chat', 'nav(3)')}</div>${a.length && !s.sitter ? (s.centre ? population() : petList()) : ''}<section><div class=spread><h2>Latest updates</h2>${btn('Reply', 'nav(3)', 'plain')}</div>${ordered().slice(-2).map(bubble).join('') || '<p>No updates yet.</p>'}</section></div></div>`
+}
+// Each pet with today's progress. Large families see the ones that need attention first.
+function petList() {
+  const list = byStatus(s.pets.map((p, i) => i).filter((i) => !s.pets[i].archived))
+  return `<section><h2>Your pets</h2>${list
+    .slice(0, 6)
+    .map((i) => {
+      const c = careStatus(i)
+      return `<div class="item petLine">${picture(s.pets[i], 44)}<div class=grow><b>${esc(s.pets[i].name)}</b><small>${careCount(c)}</small>${statusChip(c)}</div>${btn('View', `profile(${i})`, 'plain', 'View ' + esc(s.pets[i].name))}</div>`
+    })
+    .join('')}${list.length > 6 ? btn('View all ' + list.length, 'nav(1)', 'soft full') : ''}</section>`
+}
+function groupProgress(g) {
+  const list = activeTasks().filter((t) => s.pets[t.pet].type === g)
+  return list.length
+    ? list.filter((t) => t.done).length + ' of ' + list.length + ' tasks logged'
+    : 'Nothing planned today'
 }
 function population() {
   let groups = Array.from(new Set(currentPets().map((p) => p.type)))
-  return `<section><h2>Animal population</h2>${groups.map((g) => `<div class=item><b class=grow>${esc(g)}</b><b>${currentPets().filter((p) => p.type === g).length}</b>${btn('View', `nav(1);setFilter(${s.pets.findIndex((p) => p.type === g)})`, 'soft')}</div>`).join('') || '<p>Add an arrival to start the registry.</p>'}${s.block != null ? `<h3>Block A · Breakfast</h3><p>${blockTasks().filter((t) => t.done).length} of 12 dogs fed</p>` : ''}</section>`
+  return `<section><h2>Animal population</h2>${groups.map((g) => `<div class=item><div class=grow><b>${esc(g)} · ${currentPets().filter((p) => p.type === g).length}</b><small>${groupProgress(g)}</small></div>${btn('View', `nav(1);setFilter(${s.pets.findIndex((p) => p.type === g)})`, 'soft')}</div>`).join('') || '<p>Add an arrival to start the registry.</p>'}${s.block != null ? `<h3>Block A · Breakfast</h3><p>${blockTasks().filter((t) => t.done).length} of 12 dogs fed</p>` : ''}</section>`
 }
 function setFilter(i) {
   filter = s.pets[i].type
@@ -826,9 +882,66 @@ function stay(p) {
     (p.reason || 'New arrival') + ' · ' + Records.count(Records.stayDays(p, localDay()), 'day') + ' in care'
   )
 }
+// Shelters with many animals start with the compact list. Anyone can switch.
+const asList = () => (petView || (s.centre && currentPets().length > 12 ? 'list' : 'grid')) === 'list'
+function petRow(i) {
+  const p = s.pets[i],
+    c = careStatus(i)
+  return btn(
+    `${picture(p, 46)}<span class=petRowName><b>${esc(p.name)}</b><small>FR-${String(i + 1).padStart(4, '0')}${p.tag ? ' · ' + esc(p.tag) : ''}</small><small>${esc(detailsFor(p))}</small></span><span class=petRowStay>${s.centre ? `<small>${esc(Records.count(Records.stayDays(p, localDay()), 'day'))} in care</small>` : ''}${p.until ? `<small>Leaves ${esc(healthDate(p.until))}</small>` : ''}</span><span class=petRowCare><small>${careCount(c)}</small>${statusChip(c)}</span>`,
+    `profile(${i})`,
+    'petRow'
+  )
+}
+function petCard(i) {
+  const p = s.pets[i]
+  if (p.archived)
+    return tile(
+      p.i,
+      cardName(p, i),
+      p.left ? esc(p.outcome + ' · ' + healthDate(p.left)) : 'Archived',
+      'View profile',
+      `profile(${i})`,
+      undefined,
+      p
+    )
+  if (asList()) return petRow(i)
+  const c = careStatus(i)
+  return tile(
+    p.i,
+    cardName(p, i),
+    esc(detailsFor(p) + (p.tag ? ' · ' + p.tag : '') + (s.centre ? ' · ' + stay(p) : '')) +
+      `<span class=tileCare>${c.total ? `<progress max=${c.total} value=${c.done} aria-hidden=true></progress><small>Today: ${careCount(c)}</small>` : ''}${statusChip(c)}</span>`,
+    'View profile',
+    `profile(${i})`,
+    undefined,
+    p
+  )
+}
 function animals() {
-  let groups = Array.from(new Set(currentPets().map((p) => p.type)))
-  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div><p id=matches>${registryCount(s.pets.filter((p) => (filter === ':archived' ? p.archived : !p.archived && (!filter || p.type === filter))).length)}</p><div class=tools>${(s.pets.some((p) => p.archived) ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '') + btn('All', "filter='';render()", filter ? '' : 'active') + groups.map((g) => btn(esc(g), `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('')}</div><input style="width:100%" type=search placeholder="Search animals" aria-label="Search animals" oninput="findPets(this.value)">${!currentPets().length && filter !== ':archived' ? '<section><h2>No active ' + (s.centre ? 'animals' : 'pets') + '</h2><p>' + (s.pets.length ? 'Choose ' + (s.centre ? 'Left' : 'Archived') + ' to view or restore a profile.' : 'Choose Add profile to get started.') + '</p></section>' : ''}<div class=deck id=cards>${s.pets.map((p, i) => (filter === ':archived' ? (!p.archived ? '' : tile(p.i, cardName(p, i), p.left ? esc(p.outcome + ' · ' + healthDate(p.left)) : 'Archived', 'View profile', `profile(${i})`, undefined, p)) : p.archived || (filter && p.type !== filter) ? '' : tile(p.i, cardName(p, i), esc(detailsFor(p) + (p.tag ? ' · ' + p.tag : '') + (s.centre ? ' · ' + stay(p) : '')), 'View profile', `profile(${i})`, undefined, p))).join('')}</div><p id=empty hidden>No matching profiles.</p>`
+  const groups = Array.from(new Set(currentPets().map((p) => p.type))),
+    word = s.centre ? 'animals' : 'pets',
+    live = s.pets.map((p, i) => i).filter((i) => !s.pets[i].archived),
+    urgent = live.filter(needsAttention),
+    gone = s.pets.map((p, i) => i).filter((i) => s.pets[i].archived),
+    leaving = live.filter((i) => s.pets[i].until && Records.days(localDay(), s.pets[i].until) <= 7).length
+  const list =
+    filter === ':archived'
+      ? gone
+      : byStatus(filter === ':attention' ? urgent : live.filter((i) => !filter || s.pets[i].type === filter))
+  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div>${live.length ? `<div class=stats>${stat(s.centre ? 'In care' : 'Pets', live.length) + stat('Need attention', urgent.length) + (s.centre ? stat('Leaving this week', leaving) : '')}</div>` : ''}<div class=tools>${btn('All', "filter='';render()", filter ? '' : 'active') + (urgent.length || filter === ':attention' ? btn('Needs attention', "filter=':attention';render()", filter === ':attention' ? 'active' : '') : '') + groups.map((g) => btn(esc(g) + ' · ' + live.filter((i) => s.pets[i].type === g).length, `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('') + (gone.length ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '')}</div><input style="width:100%" type=search placeholder="Search by name, ID${s.centre ? ', tag' : ''} or species" aria-label="Search animals" oninput="findPets(this.value)"><div class="spread registryBar"><p id=matches>${registryCount(list.length)}</p><div class="planViews viewSwitch" role=group aria-label="Layout">${[
+    ['grid', 'Grid'],
+    ['list', 'List'],
+  ]
+    .map(([k, label]) =>
+      btn(label, `petView='${k}';render()`, asList() === (k === 'list') ? 'active' : '').replace(
+        '<button',
+        '<button aria-pressed=' + (asList() === (k === 'list'))
+      )
+    )
+    .join(
+      ''
+    )}</div></div>${!live.length && filter !== ':archived' ? '<section><h2>No active ' + word + '</h2><p>' + (s.pets.length ? 'Choose ' + (s.centre ? 'Left' : 'Archived') + ' to view or restore a profile.' : 'Choose Add profile to get started.') + '</p></section>' : filter === ':attention' && !list.length ? '<section><p>Nothing needs attention now.</p></section>' : ''}<div class="deck ${asList() && filter !== ':archived' ? 'registry' : ''}" id=cards>${list.map(petCard).join('')}</div><p id=empty hidden>No matching profiles.</p>`
 }
 function findPets(q) {
   let n = 0
@@ -1021,6 +1134,7 @@ function addHealth(i, draft = '') {
       esc(p.name) +
       ' · Use fictional details.</p>' +
       select('Record type', 'category', healthTypes) +
+      visitField() +
       field('Date recorded', 'recorded', localDay(), true, 'date') +
       field('Record title', 'entry') +
       field('Clinic or source', 'clinic') +
@@ -1037,6 +1151,9 @@ function addHealth(i, draft = '') {
           details: d.details.trim(),
           follow: d.follow,
           by: s.members[chatRole],
+          ...(healthTypes[+d.category] === 'Veterinary visit' && +d.urgency
+            ? { urgency: visitKinds[d.urgency - 1] }
+            : {}),
         })
       })
       if (draft) settleDraft(draft)
@@ -1045,10 +1162,34 @@ function addHealth(i, draft = '') {
     },
     'Save medical record'
   )
-  const f = $('editor').elements
+  const f = $('editor').elements,
+    kind = () => (f.urgency.closest('label').hidden = healthTypes[+f.category.value] !== 'Veterinary visit')
+  f.category.addEventListener('change', kind)
+  kind()
   f.recorded.max = localDay()
   f.follow.min = f.recorded.value
   f.recorded.onchange = () => (f.follow.min = f.recorded.value)
+}
+const visitField = (v = '') =>
+  select('Type of visit', 'urgency', ['Not recorded', ...visitKinds], visitKinds.indexOf(v) + 1)
+// The type is the only part of a saved record that can be corrected.
+function visitType(i, uid) {
+  if (limited()) return needsAccess()
+  const r = s.pets[i].health.find((x) => x.uid === uid)
+  if (!r) return
+  form(
+    'Type of visit',
+    '<p>' + esc(r.title + ' · ' + healthDate(r.date)) + '</p>' + visitField(r.urgency),
+    (d) => {
+      update(() => {
+        const now = s.pets[i].health.find((x) => x.uid === uid)
+        if (+d.urgency) now.urgency = visitKinds[d.urgency - 1]
+        else delete now.urgency
+      })
+      profile(i)
+      toast('Visit type saved')
+    }
+  )
 }
 function profileAllergies(p) {
   return (p.health || [])
@@ -1067,7 +1208,7 @@ function historyPanel(i) {
     .map(
       (r) =>
         '<details class=healthRow><summary><small>' +
-        esc(r.category) +
+        esc(r.category + (r.urgency ? ' · ' + r.urgency : '')) +
         ' · ' +
         healthDate(r.date) +
         '</small><span>' +
@@ -1080,6 +1221,13 @@ function historyPanel(i) {
         esc(r.details) +
         '</p>' +
         (r.follow ? '<b>Follow-up · ' + healthDate(r.follow) + '</b>' : '') +
+        (r.category === 'Veterinary visit' && r.uid && !limited() && !p.archived
+          ? btn(
+              r.urgency ? 'Change visit type' : 'Set visit type',
+              'visitType(' + i + ",'" + r.uid + "')",
+              'soft'
+            )
+          : '') +
         '</details>'
     )
     .join('')
@@ -1242,21 +1390,88 @@ function openGuide(i, preview = false) {
   box(
     esc(p.name || p.type),
     careGuide(p, true) +
-      (preview ? '' : btn('Open medical history', 'profile(' + i + ')', 'soft full')) +
+      (preview ? '' : btn('Open medical history', 'profile(' + i + ",'medical')", 'soft full')) +
       btn('Choose another', 'chooseGuide()', 'full')
   )
 }
 
-function profile(i) {
-  if (remote?.defer(() => profile(i))) return
-  let p = s.pets[i]
+const profileParts = [
+  ['overview', 'Overview'],
+  ['medical', 'Medical'],
+  ['routine', 'Routine'],
+  ['documents', 'Documents'],
+]
+// The layout rule for every animal: photo and facts, four parts, then the actions.
+// Overview opens first. After saving something, the part that was open comes back.
+function profile(i, part) {
+  if (remote?.defer(() => profile(i, part))) return
+  const p = s.pets[i],
+    same = lastPart?.scope === scope && lastPart.pet === (p.uid || i)
+  part ??= same ? lastPart.part : 'overview'
+  lastPart = { scope, pet: p.uid || i, part }
+  const id = 'FR-' + String(i + 1).padStart(4, '0'),
+    pdf =
+      typeof Sheet === 'undefined'
+        ? ''
+        : btn(
+            pdfIcon + 'Care report · PDF',
+            'downloadCards([' + i + '],this)',
+            'soft pdfBtn',
+            'Download the care report as a PDF'
+          ),
+    notes = p.fields
+      ? p.fields.map((x) => esc(x) + ' · No entry yet').join('<br>')
+      : esc(p.notes || 'No care notes yet.'),
+    stays = p.stays?.length
+      ? `<small>Earlier stays · ${esc(p.stays.map((x) => healthDate(x.arrived) + ' to ' + healthDate(x.left) + ', ' + x.outcome).join('; '))}</small>`
+      : '',
+    open = s.med.some((r) => r.pet === i && medOpen(r))
+  const bodies = {
+    overview: `${concernWarnings(i)}${repeatWarnings(i)}${open ? '<div class=notice><h3>Medicine needs checking</h3>' + btn('Open medical', "showPart('medical')") + '</div>' : ''}${profileAllergies(p)}${kikoSays('Kiko’s summary', careSummary(i))}<h3>Care at a glance</h3>${glanceTiles(i)}${p.archived ? '' : '<h3>Past 7 days</h3>' + weekTable(i)}<h3>Care notes</h3><p>${notes}</p>${kikoAsks(i)}`,
+    medical: `${careCards(i, ['Vaccines'])}${historyPanel(i)}${careGuide(p)}`,
+    routine: `${careCards(i, ['Meals', 'Medicine', 'Cleaning', 'Walks'])}<h3>Today’s tasks</h3>${tasks(i)}`,
+    documents: `${documents(i)}<h3>Care report</h3><p>One PDF with the overview, care cards and medical history. It is made on this device.</p>${pdf}`,
+  }
   box(
     esc(p.name),
-    `<div class=center>${portraitWithAvatar(p)}<p>${esc(detailsFor(p) + (p.color ? ' / ' + p.color : ''))}</p>${p.sample && !p.nophoto && !uploads.has(p.photo) ? '<a class=record target=_blank rel=noopener href="' + photos[p.sample] + '">Photo on Unsplash</a>' : ''}${typeof Sheet === 'undefined' ? '' : btn(pdfIcon + 'Download care card · PDF', 'downloadCards([' + i + '],this)', 'soft pdfBtn', 'Download care card as a PDF')}</div><div class=eyebrow>FR-${String(i + 1).padStart(4, '0')}</div>${s.centre ? `<p>${esc(stayLine(p))}</p>` : ''}${p.tag ? `<p><b>Tag · ${esc(p.tag)}</b></p>` : ''}${profileAllergies(p)}${kikoAsks(i)}${careCards(i)}<p>${p.fields ? p.fields.map((x) => esc(x) + ' · No entry yet').join('<br>') : esc(p.notes || 'No care notes yet.')}</p>${historyPanel(i)}${careGuide(p)}${concernWarnings(i)}${repeatWarnings(i)}${documents(i)}<h3>Today’s tasks</h3>${tasks(i)}<div class=tools>${p.stays?.length ? `<small>Earlier stays · ${esc(p.stays.map((x) => healthDate(x.arrived) + ' to ' + healthDate(x.left) + ', ' + x.outcome).join('; '))}</small>` : ''}${p.archived ? (limited() ? '' : btn(p.left ? 'Bring back' : 'Restore profile', p.left ? `bringBack(${i})` : `archivePet(${i})`)) : (!limited() ? btn('Add task', `newTask(${i})`, 'primary') + btn('Edit profile', `addPet(${i})`) : '') + btn('Care chat', `careChat(${i})`, limited() ? 'primary' : '') + (!limited() ? (s.centre ? btn('Leaving the shelter', `leaveShelter(${i})`, 'plain') : btn('Archive', `archivePet(${i})`, 'plain')) : '')}</div>`
+    `<div class=profileTop>${portraitWithAvatar(p)}<div class=grow><div class=eyebrow>${id}</div><p>${esc(detailsFor(p) + (p.color ? ' / ' + p.color : ''))}</p>${s.centre ? `<p>${esc(stayLine(p))}</p>` : ''}${p.tag ? `<p><b>Tag · ${esc(p.tag)}</b></p>` : ''}${p.archived ? '' : `<p>${statusChip(careStatus(i))}</p>`}${p.sample && !p.nophoto && !uploads.has(p.photo) ? '<a class=record target=_blank rel=noopener href="' + photos[p.sample] + '">Photo on Unsplash</a>' : ''}</div>${pdf}</div><div class=parts role=tablist aria-label="Profile sections">${profileParts
+      .map(
+        ([k, label]) =>
+          `<button type=button role=tab id=tab-${k} data-part=${k} aria-controls=part-${k} aria-selected=${k === part} tabindex=${k === part ? 0 : -1} class="${k === part ? 'active' : ''}" onclick="showPart('${k}')" onkeydown="stepPart(event)">${label}</button>`
+      )
+      .join('')}</div>${profileParts
+      .map(
+        ([k]) =>
+          `<div class=part id=part-${k} role=tabpanel aria-labelledby=tab-${k} ${k === part ? '' : 'hidden'}>${bodies[k]}</div>`
+      )
+      .join(
+        ''
+      )}<div class="tools profileTools">${stays}${p.archived ? (limited() ? '' : btn(p.left ? 'Bring back' : 'Restore profile', p.left ? `bringBack(${i})` : `archivePet(${i})`)) : (!limited() ? btn('Add task', `newTask(${i})`, 'primary') + btn('Edit profile', `addPet(${i})`) : '') + btn('Care chat', `careChat(${i})`, limited() ? 'primary' : '') + (!limited() ? (s.centre ? btn('Leaving the shelter', `leaveShelter(${i})`, 'plain') : btn('Archive', `archivePet(${i})`, 'plain')) : '')}</div>`,
+    'profileBox'
   )
 }
+function showPart(k) {
+  if (lastPart) lastPart.part = k
+  for (const x of $('modal').querySelectorAll('.parts button')) {
+    const on = x.dataset.part === k
+    x.classList.toggle('active', on)
+    x.setAttribute('aria-selected', on)
+    x.tabIndex = on ? 0 : -1
+  }
+  for (const x of $('modal').querySelectorAll('.part')) x.hidden = x.id !== 'part-' + k
+}
+// Arrow keys move between the parts, as in any tab list.
+function stepPart(e) {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+  if (!step) return
+  e.preventDefault()
+  const keys = profileParts.map((x) => x[0]),
+    k = keys[(keys.indexOf(e.currentTarget.dataset.part) + step + keys.length) % keys.length]
+  showPart(k)
+  $('tab-' + k).focus()
+}
 function planner() {
-  return `<div class=spread><h1>Care planner</h1>${limited() ? '' : btn('+ New task', 'newTask()', 'primary')}</div>${planSwitch()}${planView === 'table' ? planTable() : `<div class=tools>${['All', 'Pending', 'Done', 'Mine'].map((n) => btn(n, `filter='${n}';render()`, (filter || 'All') === n ? 'active' : '')).join('')}</div><section><h2>${filter && filter !== 'All' ? filter : 'Today'} · ${filtered().length} task${filtered().length === 1 ? '' : 's'}</h2>${tasks()}</section>`}`
+  return `<div class=spread><h1>Care planner</h1><div class=row>${currentPets().length && typeof Sheet !== 'undefined' ? btn(pdfIcon + 'Planner report · PDF', 'downloadPlan(this)', 'soft', 'Download the planner report as a PDF') : ''}${limited() ? '' : btn('+ New task', 'newTask()', 'primary')}</div></div>${planSwitch()}${planView === 'table' ? planTable() : planView === 'summary' ? planSummary() : `<div class=tools>${['All', 'Pending', 'Done', 'Mine'].map((n) => btn(n, `filter='${n}';render()`, (filter || 'All') === n ? 'active' : '')).join('')}</div><section><h2>${filter && filter !== 'All' ? filter : 'Today'} · ${filtered().length} task${filtered().length === 1 ? '' : 's'}</h2>${tasks()}</section>`}`
 }
 function filtered(view) {
   return s.tasks
@@ -1282,17 +1497,13 @@ function pretty(v) {
     m = Math.floor(n % 60)
   return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' PM' : ' AM')
 }
+function taskItem(t) {
+  return `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? s.messages[t.source]?.by : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain', 'Edit ' + esc(t.label) + ' for ' + esc(s.pets[t.pet].name)) : '')}</div>`
+}
 function tasks(view) {
   let list = filtered(view)
   if (view === 'home') list = list.sort((a, b) => a.done - b.done).slice(0, 4)
-  return (
-    list
-      .map(
-        (t) =>
-          `<div class=item>${picture(s.pets[t.pet], 46)}<div class=grow><b>${esc(t.label)}</b><small>${esc(s.pets[t.pet].name)} · ${esc(pretty(taskTime(t)))}</small><small>${esc(t.done ? s.messages[t.source]?.by : s.members[t.owner])}</small></div>${t.cancelled ? 'Cancelled' : s.pets[t.pet].archived && !t.done ? 'Paused' : btn(t.done ? '✓ Done' : s.block != null && t.blockA ? 'Review' : 'Log', `logTask(${t.i})`, t.done ? 'check' : '') + (!t.done && !limited() && !(s.block != null && t.blockA) ? btn('Edit', `editTask(${t.i})`, 'plain', 'Edit ' + esc(t.label) + ' for ' + esc(s.pets[t.pet].name)) : '')}</div>`
-      )
-      .join('') || '<p>No tasks here yet.</p>'
-  )
+  return list.map(taskItem).join('') || '<p>No tasks here yet.</p>'
 }
 function activeMembers() {
   return s.members.filter((_, i) => !s.inactive[i])
@@ -2032,13 +2243,20 @@ function leaveInvite() {
   history.replaceState(state(), '', location.pathname)
   go('modes')
 }
+// Counts the tasks planned for this person, whoever logged them.
+function assigned(i) {
+  const list = activeTasks().filter((t) => t.owner === i)
+  return list.length
+    ? list.filter((t) => t.done).length + ' of ' + Records.count(list.length, 'assigned task') + ' done today'
+    : 'No tasks assigned today'
+}
 function members() {
   return `<div class=spread><h1>${s.centre ? 'Care team' : 'Household'}</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${s.sitter || guestHere() ? '' : btn('+ Caregiver', 'member()', 'primary')}${guestHere() ? btn('Leave workspace', 'leaveBox()') : ''}</div></div>${sharedNote()}<div class=columns><section>${s.members
     .map((n, i) => [
       joinedHere(i) || !s.team?.shared ? 0 : 1,
       s.inactive[i]
         ? ''
-        : `<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared && i === s.team.me ? ' <span class=you>You</span>' : ''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i) && /^(owner|shift lead)$/i.test(s.roles[i]) && !i && !s.centre ? '' : s.roles[i], s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${activeTasks().filter((t) => t.owner === i && !t.done).length} open task${activeTasks().filter((t) => t.owner === i && !t.done).length === 1 ? '' : 's'}</small></div><div class=memberActions>${(s.team?.shared && i === s.team.me ? '' : btn('Message', `mention(${i})`)) + (!s.sitter && s.team?.owner && s.team.joined.includes(i) ? btn('Access', `accessBox(${i})`, 'soft', 'Change access for ' + esc(n)) : '') + (!s.sitter && !guestHere() ? btn('Edit', `member(${i})`, 'plain', 'Edit ' + esc(n)) : '')}</div></div>`,
+        : `<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared && i === s.team.me ? ' <span class=you>You</span>' : ''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i) && /^(owner|shift lead)$/i.test(s.roles[i]) && !i && !s.centre ? '' : s.roles[i], s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${assigned(i)}</small></div><div class=memberActions>${(s.team?.shared && i === s.team.me ? '' : btn('Message', `mention(${i})`)) + (!s.sitter && s.team?.owner && s.team.joined.includes(i) ? btn('Access', `accessBox(${i})`, 'soft', 'Change access for ' + esc(n)) : '') + (!s.sitter && !guestHere() ? btn('Edit', `member(${i})`, 'plain', 'Edit ' + esc(n)) : '')}</div></div>`,
     ])
     .sort((a, b) => a[0] - b[0])
     .map((x) => x[1])
@@ -2103,6 +2321,7 @@ function chatBubble(m) {
   const drafts = (s.proposals || []).filter((p) => s.messages[p.msg] === m)
   return (
     bubble(m) +
+    savedLine(m) +
     (drafts.length && !limited()
       ? '<div class=drafts>' +
         drafts
@@ -2601,6 +2820,17 @@ function careChat(i) {
   filter = 'pet:' + i
   render()
 }
+// Messages from different days are separated by the date.
+function withDays(list) {
+  return list
+    .map((m, n) =>
+      m.day && m.day !== list[n - 1]?.day
+        ? `<div class=dayLine><span>${m.day === localDay() ? 'Today' : m.day === localDay(-1) ? 'Yesterday' : dayName(m.day, 'long')} · ${healthDate(m.day)}</span></div>` +
+          chatBubble(m)
+        : chatBubble(m)
+    )
+    .join('')
+}
 function chat() {
   let id = filter?.startsWith('pet:') ? +filter.slice(4) : -1,
     p = s.pets[id]
@@ -2612,7 +2842,7 @@ function chat() {
           s.med.some((r) => r.pet === id && s.messages[r.id] === m)
       )
     : ordered(true)
-  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${messages.map(chatBubble).join('') || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();postNote(this,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
+  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${withDays(messages) || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();postNote(this,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
 }
 function duplicate() {
   if (s.triedMeal) return
@@ -2993,7 +3223,8 @@ function ask(q, simple = false) {
     )
   ) {
     const matches = s.pets.flatMap((p, i) => (!p.archived && mentions(q, p.name) ? [i] : []))
-    if (matches.length === 1) return /history/i.test(q) ? profile(matches[0]) : openGuide(matches[0])
+    if (matches.length === 1)
+      return /history/i.test(q) ? profile(matches[0], 'medical') : openGuide(matches[0])
     const kind = types.findIndex((n) => mentions(q, n))
     return kind >= 0 ? openGuide(kind, true) : chooseGuide()
   }

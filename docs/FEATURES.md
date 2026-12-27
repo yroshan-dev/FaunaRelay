@@ -36,9 +36,31 @@ Shelter animals can be saved without a name. They are called by colour, breed, s
 - A possible repeat dose is stopped, with who logged it and when. A separate dose can be recorded only with a reason and a confirmation that it was checked.
 - A missed dose stays open until someone follows up.
 
+## Animal profiles
+
+Every animal uses the same layout: photo and facts, four sections, then the actions.
+
+| Section   | Holds                                                                        |
+| --------- | ---------------------------------------------------------------------------- |
+| Overview  | Open alerts, allergies, Kiko's summary, care at a glance, past 7 days, notes |
+| Medical   | Vaccines, medical history with visit types, Kiko's care guide                |
+| Routine   | Meals, medicine, cleaning and walks, today's tasks                           |
+| Documents | Uploaded files and the care report PDF                                       |
+
+Rules for what it says:
+
+- The animal's own records decide what is shown, not its species. Nothing is shown for a vaccine that was never recorded.
+- Care nobody logged is **Not logged**. **Missed** appears only when a person recorded a missed dose.
+- A day without saved records says so. It is never filled in.
+- A status always has words, never only a colour, and the app never calls an animal healthy.
+- Kiko's summary and daily brief are written from the records with fixed rules. No AI is asked.
+- A follow-up stays open until a vet visit is recorded on or after its date.
+
+All screens and PDFs read the same functions in `frontend/scripts/overview.js`. New family demos start with six fictional past days. Other workspaces show only their own history.
+
 ## Planner
 
-**List** shows today's tasks. **Table** shows meals, medicine, cleaning and vaccines for each animal, for today and the next 6 days. The table stores nothing of its own, so logged care appears there at once.
+**Overview** shows today's totals, what needs attention, then care by type, species and animal. It can show everyone's tasks or only yours. The report PDF has one short entry for each animal. **List** shows today's tasks. **Table** shows meals, medicine, cleaning and vaccines for each animal, for today and the next 6 days. The table stores nothing of its own, so logged care appears there at once.
 
 ## Handing over
 
@@ -46,6 +68,6 @@ Shelter animals can be saved without a name. They are called by colour, breed, s
 
 Kiko answers questions such as "What did the sitter do today?" from the saved records. The model may only point to a person and a date, so it cannot invent finished work.
 
-## Care card PDF
+## Care report PDF
 
-An animal's page, the sitter brief and the shift handover can download care cards as a PDF. It is made on the device and nothing is uploaded.
+An animal's profile, the sitter brief and the shift handover can download care cards as a PDF. It is made on the device and nothing is uploaded.

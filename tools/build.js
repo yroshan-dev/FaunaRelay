@@ -12,7 +12,7 @@ const records = read('shared/records.js').replace(/\nexport \{ Records \}\s*$/, 
 if (/^export /m.test(records)) throw Error('shared/records.js must end with its only export')
 
 // The demos come from the same functions the screens use. Nothing from the browser runs in the Worker.
-const screens = ['intake', 'experience', 'cards', 'table', 'app'].map((name) =>
+const screens = ['intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app'].map((name) =>
   read(`frontend/scripts/${name}.js`)
 )
 const demos = vm.runInNewContext(

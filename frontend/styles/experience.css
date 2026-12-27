@@ -1204,3 +1204,406 @@ summary {
 .version {
   margin-top: 10px;
 }
+
+/* Every window: the title and close button stay in view. */
+dialog {
+  padding-top: 0;
+}
+.boxHead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+  margin-inline: -24px;
+  padding: 14px 24px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.boxHead .loginRow {
+  margin-bottom: 2px;
+}
+.boxHead h2 {
+  overflow-wrap: anywhere;
+}
+
+/* One status label for every screen: a symbol and words, never colour alone. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 12px;
+  padding: 4px 10px;
+  font: 600 13px/1.35 system-ui;
+  text-align: left;
+  color: var(--ink);
+  background: var(--tint);
+}
+.status small {
+  white-space: nowrap;
+}
+.status i {
+  font-style: normal;
+  font-weight: 800;
+}
+.status.check {
+  color: var(--rust);
+  background: var(--warm);
+}
+.status.late {
+  color: var(--rust);
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.status.open {
+  color: var(--sub);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* The main action inside a warning keeps its solid colour, so its text stays readable. */
+.notice button.primary {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: #fff;
+}
+
+/* Home */
+.kikoSays {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  background: var(--tint);
+  box-shadow: none;
+  padding: 16px 18px;
+}
+.kikoSays .friend {
+  flex: none;
+}
+.kikoSays h3,
+.kikoSays p {
+  margin: 0;
+}
+.attention > h2 {
+  margin-top: 0;
+}
+.lateCare ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.lateCare h3 {
+  margin-top: 0;
+}
+.petLine small,
+.dueItem small {
+  display: block;
+}
+.homeColumns .yard.actual {
+  padding-top: 22%;
+}
+.homeColumns .yardPet .portrait,
+.homeColumns .yardPet .friend {
+  max-width: 68px;
+}
+
+/* Animals */
+.registryBar {
+  margin-top: 10px;
+}
+.viewSwitch {
+  margin: 0;
+  min-width: 170px;
+  width: auto;
+}
+.tileCare {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+.deck.registry {
+  display: block;
+}
+.petRow {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  justify-content: stretch;
+  text-align: left;
+  font-weight: 400;
+  margin-bottom: 8px;
+}
+.petRow .portrait,
+.petRow .friend {
+  width: 46px;
+  height: 46px;
+}
+.petRow small {
+  display: block;
+}
+.petRowName b {
+  font: 700 18px Georgia;
+}
+
+/* Planner overview */
+.planViews {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.planWho button.active {
+  background: var(--deep);
+  color: #fff;
+}
+.fold {
+  border-top: 1px solid var(--line);
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::after {
+  content: '›';
+  font-size: 22px;
+  transition: transform 0.18s;
+}
+.fold[open] > summary::after {
+  transform: rotate(90deg);
+}
+.fold > summary small {
+  display: block;
+}
+.foldCount {
+  font: 700 20px Georgia;
+}
+.fold.inner,
+.fold > .item {
+  margin-left: 14px;
+}
+
+/* Profile: photo and facts, four parts, then the actions. */
+dialog.profileBox {
+  width: min(94vw, 860px);
+}
+.profileTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+}
+.profileTop .portraitPair {
+  flex: none;
+}
+.profileTop p {
+  margin: 4px 0;
+}
+.profileTop .grow {
+  flex: 1 1 220px;
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 4px;
+  margin: 16px 0;
+}
+.parts button {
+  border: 0;
+  background: none;
+  padding: 9px 4px;
+}
+.parts button.active {
+  background: var(--deep);
+  color: #fff;
+}
+.glance {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.glanceTile {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 13px 15px;
+}
+.glanceTile.check,
+.glanceTile.due {
+  border: 1px solid var(--rust);
+  background: none;
+}
+.glanceTile b {
+  display: block;
+  font: 700 19px/1.3 Georgia;
+}
+.glanceTile.check b {
+  color: var(--rust);
+}
+.glanceTile small {
+  display: block;
+}
+.week {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.week th:first-child {
+  width: 24%;
+  text-align: left;
+  font-size: 14px;
+}
+.week td,
+.week thead th {
+  padding: 3px 2px;
+  text-align: center;
+}
+.week thead button {
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.part > h3 {
+  margin: 20px 0 8px;
+}
+.stats:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cell {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  border-radius: 10px;
+  font: 700 13px system-ui;
+}
+.cell.done {
+  background: var(--tint);
+}
+.cell.part {
+  box-shadow: inset 0 0 0 1px var(--sub);
+}
+.cell.late,
+.cell.open {
+  box-shadow: inset 0 0 0 1px var(--rust);
+  color: var(--rust);
+}
+.cell.missed,
+.cell.check {
+  background: var(--warm);
+  color: var(--rust);
+}
+.cell.wait,
+.cell.none,
+.cell.unknown {
+  color: var(--sub);
+}
+.weekKey {
+  display: block;
+  margin: 8px 0;
+}
+.profileTools {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.profileTools > small {
+  width: 100%;
+}
+
+/* Chat */
+.savedLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+.savedLine.mine {
+  justify-content: flex-end;
+}
+.dayLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.dayLine::before,
+.dayLine::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 760px) {
+  dialog {
+    padding-top: 0;
+  }
+  .boxHead {
+    margin-inline: -16px;
+    padding: 10px 16px 8px;
+  }
+  dialog.profileBox {
+    width: 100%;
+    height: 94dvh;
+    max-height: 94dvh;
+  }
+  .planViews.viewSwitch {
+    width: auto;
+    min-width: 150px;
+  }
+  .petRow {
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .petRowStay,
+  .petRowCare {
+    grid-column: 2;
+  }
+  .petRowStay small {
+    display: inline;
+    margin-right: 8px;
+  }
+  .glance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .glanceTile {
+    padding: 11px 12px;
+  }
+  .glanceTile b {
+    font-size: 17px;
+  }
+  .profileTop {
+    gap: 12px;
+  }
+  .profileTop .portraitPair .portrait {
+    width: 84px;
+    height: 84px;
+  }
+  .profileTop .portraitPair .friend:last-child:not(:first-child) {
+    width: 46px;
+  }
+  .profileTop .grow {
+    flex: 1 1 150px;
+  }
+  .parts button {
+    padding-inline: 0;
+    font-size: 12.5px;
+  }
+  .week th:first-child {
+    font-size: 12px;
+  }
+  .kikoSays .friend {
+    width: 40px;
+  }
+}

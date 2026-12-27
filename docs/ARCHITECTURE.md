@@ -20,6 +20,8 @@ The scripts in `frontend/scripts/` are plain browser scripts that share one page
 | `experience.js` | Welcome, workspace choice, Kiko's tour, settings             |
 | `relay.js`      | Talks to the server: saving, live updates, invites, undo     |
 | `cards.js`      | Care cards for meals, medicine, vaccines, cleaning and walks |
+| `overview.js`   | Shared status, 7-day history, summaries and chat labels      |
+| `planner.js`    | The planner's overview and its PDF report                    |
 | `table.js`      | The planner's table view                                     |
 | `intake.js`     | Fills a profile from a PDF or a description                  |
 | `sheet.js`      | Makes the care card PDF on the device                        |

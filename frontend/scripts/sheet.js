@@ -434,6 +434,15 @@ const Sheet = (() => {
     }
     for (const card of cards) {
       newPage(card)
+      if (card.report) {
+        const h = 58 + card.facts.length * 14.5
+        round(M, y, INNER, h, 16, TINT)
+        text(M + 16, y + 34, card.name, 'title', 23)
+        card.facts.forEach((v, i) => text(M + 16, y + 54 + i * 14.5, v, 'text', 10, INK))
+        y += h + 10
+        card.sections.forEach((x, i) => full(card, ...x, i ? '' : TINT))
+        continue
+      }
       const pic = await picture(
         card.photo || 'art' + card.kind + '-' + card.tint,
         card.photo || character(card.kind, card.tint),
@@ -456,6 +465,7 @@ const Sheet = (() => {
       y += h + 10
       if (card.alerts.length) full(card, 'Please check', card.alerts, WARM)
       if (card.allergies.length) full(card, 'Allergies', card.allergies, WARM)
+      card.glance.forEach((x, i) => full(card, ...x, i ? '' : TINT))
       if (card.notes) full(card, 'Care notes', [{ lines: [{ text: card.notes, color: INK }] }])
       const cards = [
         ...card.care,

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0 – 27 December 2026
+
+**Care at a glance**
+
+- Animal profiles have four sections: Overview, Medical, Routine and Documents. Overview shows vet visits, vaccine dates, cleaning, follow-ups, the past 7 days and Kiko's summary. After saving something, the same section stays open.
+- The past 7 days show each kind of care as logged, not logged, missed or not confirmed. Tap a day to see who did what. A day without records says so.
+- Vet visits can be marked routine, urgent or emergency, also after saving.
+- The care report PDF has the same overview, past 7 days and summary.
+
+**Home, animals and planner**
+
+- Home starts with what needs attention, then Kiko's daily brief, what is coming up today and each pet's progress.
+- Animals show today's progress and one status. A new filter shows those that need attention. Shelters with more than 12 animals open as a compact list.
+- The planner opens on an overview: totals, what needs attention, then care by type, species and animal, for everyone or only you.
+- One planner report PDF covers every animal.
+
+**Team, chat and windows**
+
+- Team shows how many of each person's assigned tasks are done.
+- Chat shows what each message saved, and separates messages by date.
+- The title and close button of every window stay in view. Clicking beside a window closes it, and unsaved text is asked about first.
+- Fixed: the "Mark as done" button on a cleaning card that is due today was hard to read.
+
+Statuses and summaries come from the saved records with fixed rules, not from the AI. Existing workspaces keep all their records.
+
 ## 1.1.2 – 26 December 2026
 
 - When one message gives news and asks what someone did, Kiko now answers only the question, for the right person, animals and day.
