@@ -2,26 +2,30 @@
 
 [![Tests](https://github.com/yroshan-dev/FaunaRelay/actions/workflows/test.yml/badge.svg)](https://github.com/yroshan-dev/FaunaRelay/actions/workflows/test.yml)
 
-**Better care, together.** FaunaRelay helps families, pet sitters and shelter teams share the care of their animals. Write what you did in the group chat, and Kiko, your AI pet companion, turns it into care records everyone can see.
+**“Did anyone feed the cats?”** Every home with pets has asked it. Shelters ask it all day.
 
-**[Open the live demo](https://faunarelay.kikocare.workers.dev)** · [Try it in three minutes](#try-it-in-three-minutes) · [Which demo should I open?](#which-demo-should-i-open) · [Run locally](#run-locally)
+FaunaRelay makes the answer easy to find. It's a shared chat for families, pet sitters and shelter teams, with an AI pet companion called Kiko. Tell Kiko what you did, in your own words, and everyone caring for the animal can see it.
+
+**[Open the live app](https://faunarelay.kikocare.workers.dev)** · [Watch the demo (5 min)](https://drive.google.com/file/d/12rU3wy_0TZj8mLRc6fo3iT2g0l0dqcbQ/view) · [Read the story](https://www.linkedin.com/pulse/did-anyone-feed-cats-why-i-built-faunarelay-roshan-kumar-hqw7c)
+
+[Try it in three minutes](#try-it-in-three-minutes) · [Start with your own animals](#start-with-your-own-animals) · [Which demo should I open?](#which-demo-should-i-open) · [Run locally](#run-locally)
 
 <img src="frontend/assets/images/welcome.webp" width="420" alt="Kiko greeting Cooper and Bella in a sunny living room">
 
 ## Who it is for, and the problem
 
-It's a busy morning in a house with three cats. One person offers to feed them, then gets called away. Another says they fed Bella. Did the other two eat?
+Usually, someone did feed the cats. But who, and when? The answer is somewhere in the family chat, between a shopping list and a birthday photo. So you scroll. Or you guess, and one cat gets two breakfasts, or none.
 
-Now picture the same problem in a shelter with thirty animals and a whole team. Eleven dogs in one block have been fed, but Max is still waiting.
+In a shelter, the same question gets bigger. There are more animals, more people, and a new shift arriving while the last one heads home. “I think someone did it” doesn't help the dog who is still hungry.
 
-Care updates get lost in the group chat, so nobody is sure who fed the pet or gave the medicine. FaunaRelay is for people who share that care.
+FaunaRelay is for everyone who shares that care, at home or in a shelter.
 
 ## What it does
 
-Kiko is the heart of the app. There is no form to fill in. **Just tell Kiko what you did, or ask Kiko what happened.**
+People who look after animals have their hands full. They send a quick message and move on, and here that message is enough. **Just tell Kiko what you did, or ask Kiko what happened.**
 
-- **Family tracking.** Owners, families and sitters share one view of each pet's meals, medicine, cleaning and vet visits.
-- **Shelter tracking.** A team follows every animal across shifts, gets a warning before a meal is repeated, and hands over with a clear note.
+- **Family tracking.** Owners, families and sitters see the same meals, medicine, cleaning and vet visits for each pet. If someone already gave breakfast, you find out before you fill the bowl again.
+- **Shelter tracking.** The team follows every animal across shifts. When you go home, the next person gets a note of what was done, what's still open and what needs a check.
 
 ![Willow Creek's Home screen, with an unconfirmed tablet and unlogged breakfasts under Needs attention](docs/images/home.webp)
 
@@ -29,7 +33,7 @@ Kiko is the heart of the app. There is no form to fill in. **Just tell Kiko what
 
 Kiko reads everyday messages and works out which animal, what care, and whether it was done, planned or uncertain. The server checks each action before saving it. Kiko also understands questions about care, and can fill in a new profile from a PDF or a short description for you to review.
 
-**Kiko never marks medicine as given. Only a person can confirm that.** The daily brief, profile summary and handover note use fixed rules and saved records, not AI.
+With medicine, “I think” is not a yes. **Kiko never marks medicine as given. Only a person can confirm that.** The daily brief, profile summary and handover note use fixed rules and saved records, not AI.
 
 ### Also in the app
 
@@ -104,6 +108,41 @@ Choose **Invite** in the chat and scan the QR code. Type a name, choose **Join c
 
 These counts are for a fresh demo. If Max has already eaten, choose **Settings → Reset demo** to start again.
 
+## Start with your own animals
+
+The demos are a good first look. When you're ready, start from scratch. You still need no account.
+
+### 1. Pick your setup
+
+Choose **Explore as guest → Start from scratch**. There are two sections, with three setups in each.
+
+| Section                | Who it's for         | Setups                                     |
+| ---------------------- | -------------------- | ------------------------------------------ |
+| **Family & home pets** | Pets at home         | One pet, several of the same kind, a mix   |
+| **Animal Centre**      | Shelters and rescues | One species, many species, wildlife rescue |
+
+Pick the one that fits you and give your workspace a name.
+
+### 2. Tell Kiko about your pet
+
+Choose **Add your first pet → Describe to Kiko**, and write the way you'd tell a friend. You can copy this one:
+
+> Biscuit is a 3-year-old male beagle, brown and white. He eats one cup of dry food for breakfast at 8 AM and wet food for dinner at 7 PM. He has a walk every evening at 6 PM. He is allergic to chicken. His rabies vaccine was given on 10 March 2026, and the next one is due on 10 March 2027.
+
+Kiko fills in the profile: his meals, his evening walk, his chicken allergy and his vaccine dates. You check it, then save. You can also upload a PDF or fill in the form yourself.
+
+### 3. Make it yours
+
+Add a photo, or pick a **Picture background** for Biscuit's own little character. You can change both later.
+
+### 4. See what's coming up
+
+**Overview** shows what's next, like his rabies vaccine. **Medical** has health checks and hygiene tips to consider for a dog. Today's meals and walk are already in the **Planner**.
+
+![Biscuit's profile, with his photo, his chicken allergy and his next rabies vaccine](docs/images/biscuit-profile.webp)
+
+Then choose **Invite**, and share the care with someone. If anything feels new, take the tour, or just ask Kiko.
+
 ## Which demo should I open?
 
 After **Explore as guest → Explore demo**, pick the one closest to your own life.
@@ -113,7 +152,7 @@ After **Explore as guest → Explore demo**, pick the one closest to your own li
 | A family with pets       | **Family & home pets → Same species**               | In Chat, send "I fed Oliver and Luna breakfast." One message saves two records. |
 | A pet sitter             | **Family & home pets → Try the sitter demo**        | Open **Sitter brief** on Home to see what the owner needs you to know.          |
 | A shelter or rescue team | **Animal Centre → Open Willow Creek team chat**     | Follow the steps above.                                                         |
-| Ready to use it yourself | **Explore as guest → Start from scratch** (no demo) | Add an animal, then invite someone who helps with the care.                     |
+| Ready to use it yourself | **Explore as guest → Start from scratch** (no demo) | Follow [Start with your own animals](#start-with-your-own-animals).             |
 
 ### Getting the most from it
 
@@ -124,7 +163,7 @@ After **Explore as guest → Explore demo**, pick the one closest to your own li
 
 ## What's next
 
-Today, Kiko runs on Google's Gemini. The next step is to make Kiko an animal care specialist, fine-tuned on how caregivers really talk and using more of each animal's own history.
+Today, Kiko runs on Google's Gemini. Next, I want to make Kiko an animal care specialist: trained on the way caregivers really talk, and using more of each animal's own history. The better it knows them, the more useful it can be.
 
 ## Privacy and limits
 
