@@ -35,6 +35,7 @@ Statuses and summaries come from the saved records with fixed rules, not from th
 
 **Fixes after two test reports**
 
+- When you describe a pet to Kiko, the dates of its vaccines are no longer missed. If a date is not in your text, Kiko says what is missing before you save.
 - A message you are typing in chat stays when a new one arrives. Kiko reads messages one at a time, in order, so a quick second message no longer loses the first.
 - Medicine that waits for confirmation is no longer also shown as not logged.
 - Vaccines and follow-ups whose date has passed count as alerts, and Kiko's daily brief names them.

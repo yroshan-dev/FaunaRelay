@@ -333,7 +333,7 @@ async function api(request, db, now, env) {
     await limitDay(db, 'ai-address:' + ip, now, 200)
     if (b.op === 'intake') {
       const found = await think(env, intakeRules, '<text>\n' + b.text + '\n</text>', intakeSchema)
-      return send(found ? { fields: cleanIntake(found, d.day) } : { busy: true })
+      return send(found ? { fields: cleanIntake(found, d.day, b.text) } : { busy: true })
     }
     d.limited = b.op === 'ask' && !who.full
     const { ids, about } = kikoContext(d, row.zone, now, b.message)

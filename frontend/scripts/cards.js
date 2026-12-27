@@ -796,7 +796,11 @@ function collectCare(f) {
     if (!val(row, 'title') && !val(row, 'date') && !val(row, 'follow')) continue
     if (!val(row, 'title')) return fail(row, 'title', 'Add the vaccine type.')
     if (!val(row, 'date') || val(row, 'date') > localDay())
-      return fail(row, 'date', 'Add the date it was given, no later than today.')
+      return fail(
+        row,
+        'date',
+        'Add the date ' + val(row, 'title') + ' was given (today or earlier), or remove this vaccine.'
+      )
     if (val(row, 'follow') && val(row, 'follow') < val(row, 'date'))
       return fail(row, 'follow', 'Choose a date after it was given.')
     vaccines.push(vaccineRecord(val(row, 'title'), val(row, 'date'), val(row, 'follow'), row.dataset.clinic))

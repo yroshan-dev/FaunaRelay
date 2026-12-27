@@ -19,6 +19,7 @@ import {
   uuid,
 } from '../helpers.js'
 import { careCheck, cleanWord, isAsk, pendingList, places, safeAnswer, spokenOf } from './answers.js'
+import { vaccinesFrom } from './vaccines.js'
 import { asksDose, byLooks, cleanCare, draftFields, nameless, petName, spokenName } from './requests.js'
 import { noteCleaning, stamp } from '../workspace.js'
 import { Records } from '../../shared/records.js'
@@ -894,7 +895,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   message.kiko = true
   return true
 }
-function cleanIntake(x, today) {
+function cleanIntake(x, today, text = '') {
   const out = {}
   for (const k of ['name', 'breed', 'age', 'color', 'reason']) out[k] = clip(x[k], 120)
   out.name = tidy(out.name)
@@ -918,14 +919,13 @@ function cleanIntake(x, today) {
       }
     })
     .filter((r) => r.title)
-  const { care, vaccines } = cleanCare(x, today)
-  for (const v of vaccines)
-    if (
-      !out.records.some(
-        (r) => r.category === 'Vaccination' && r.title.toLowerCase() === v.title.toLowerCase()
-      )
-    )
-      out.records.push(v)
+  // A vaccine can come back twice, once without its dates. Both are joined into one.
+  const { care, vaccines } = cleanCare(x, today),
+    shot = (r) => r.category === 'Vaccination'
+  out.records = [
+    ...out.records.filter((r) => !shot(r)),
+    ...vaccinesFrom([...out.records.filter(shot), ...vaccines], text, today),
+  ]
   if (care) out.care = care
   return out
 }

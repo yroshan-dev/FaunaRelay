@@ -761,6 +761,8 @@ function toggleArchive(i) {
 function rejectInput(input, why) {
   input.setCustomValidity(why)
   input.oninput = () => input.setCustomValidity('')
+  // The heading stays on top while the form scrolls, so the field is kept clear of it.
+  input.scrollIntoView?.({ block: 'center' })
   input.reportValidity()
 }
 function field(title, key, value = '', required = true, type = 'text') {

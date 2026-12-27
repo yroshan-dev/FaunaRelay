@@ -203,10 +203,10 @@ const careFields = {
   vaccines: list(
     {
       name: str,
-      date: { type: 'string', description: day },
-      next: { type: 'string', description: 'Next date, only if stated. ' + day },
+      date: { type: 'string', description: 'Date it was given. ' + day },
+      next: { type: 'string', description: 'Date the next one is due, only if stated. ' + day },
     },
-    'Vaccines already given.'
+    'Every vaccine the text names, with both of its dates if stated.'
   ),
   walks: list(
     {

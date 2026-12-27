@@ -594,6 +594,56 @@ const read = (await me({ op: 'intake', id: two.id, text: 'Olive' })).fields
 assert.equal(read.arrived, '2026-12-14')
 assert.equal(read.records.length, 1)
 assert(!read.care)
+// 10b. A vaccine date the model leaves out is read from the person's own words, never guessed.
+const shot = (title, date = '', follow = '') => [title, date, follow]
+const readShots = async (text, vaccines, records = []) => {
+  model = () => ({ name: 'Biscuit', species: 'Dog', records, vaccines })
+  now += 60000
+  const { fields } = await me({ op: 'intake', id: two.id, text })
+  return fields.records
+    .filter((r) => r.category === 'Vaccination')
+    .map((r) => shot(r.title, r.date, r.follow))
+}
+const rabies = [{ name: 'Rabies', date: '', next: '' }]
+for (const [text, want, found = rabies, records] of [
+  [
+    'His rabies vaccine was given on 10 March 2026. His next rabies vaccine is due on 10 March 2027.',
+    [shot('Rabies', '2026-03-10', '2027-03-10')],
+  ],
+  [
+    'He had his rabies vaccine on March 10th, 2026, and the next one is due on 10/03/2027. He was born on 3 May 2023.',
+    [shot('Rabies', '2026-03-10')],
+  ],
+  // The model lists it twice, once without dates.
+  [
+    'Rabies vaccine 10 March 2026, next 10 March 2027.',
+    [shot('Rabies', '2026-03-10', '2027-03-10')],
+    [{ name: 'Rabies', date: '2026-03-10', next: '2027-03-10' }],
+    [{ category: 'Vaccination', title: 'rabies vaccine', date: '', clinic: '', details: '', follow: '' }],
+  ],
+  // The model leaves the vaccine out.
+  ['Her rabies vaccine is due on 15 March 2027.', [shot('Rabies', '', '2027-03-15')], []],
+  [
+    'Rabies and DHPP vaccines given on 1 January 2026.',
+    [shot('Rabies', '2026-01-01'), shot('DHPP', '2026-01-01')],
+    [...rabies, { name: 'DHPP', date: '', next: '' }],
+  ],
+  // What the model found stays, and other dates are never taken for a vaccine's.
+  [
+    'Rabies vaccine on 1 January 2026.',
+    [shot('Rabies', '2026-01-02')],
+    [{ name: 'Rabies', date: '2026-01-02', next: '' }],
+  ],
+  ['Rabies vaccine done. Adopted on 5 May 2024.', [shot('Rabies')]],
+  ['Rabies vaccine given last spring.', [shot('Rabies')]],
+  ['He has not had a rabies vaccine since 1 January 2024.', [shot('Rabies')]],
+  ['Rabies vaccine 03/10/2026.', [shot('Rabies')]],
+])
+  assert.deepEqual(
+    (await readShots(text, found, records)).map((r) => [...r]),
+    want,
+    text
+  )
 // 11. The demos open cleanly, with every seeded card matched to at most one task a day.
 now += 60000
 const guest = visitor()

@@ -353,6 +353,9 @@ function fillAll(entries, src, records = [], care = null) {
   $('result').textContent = seen.size
     ? 'Review ' + [...seen].join(', ').toLowerCase() + '. Check for missing details.'
     : 'Kiko found no matching fields. Try labeled lines like “Name: Olive” or fill in manually.'
+  // Anything that would stop the save is said now, not at the end of the form.
+  const need = seen.size && $('careIntake') ? collectCare(f).error : null
+  if (need) $('result').textContent += ' Before you save: ' + need[1]
   drawChoices()
 }
 async function readRecord(file) {

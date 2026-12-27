@@ -4,6 +4,7 @@ import { cleanIntake } from './actions.js'
 import { cleanWord, medStatus, places, spokenOf, vaccineStatus } from './answers.js'
 import { think } from './models.js'
 import { intakeRules, intakeSchema } from './prompts.js'
+import { vaccinesFrom } from './vaccines.js'
 import { Records } from '../../shared/records.js'
 
 // Medicine questions always get this, whatever the model says or leaves out.
@@ -174,7 +175,7 @@ async function readAgain(env, f, text, today) {
   const { read, ...known } = { records: [], ...f },
     more = await think(env, intakeRules, '<text>\n' + text + '\n</text>', intakeSchema)
   if (!more) return known
-  const x = cleanIntake(more, today),
+  const x = cleanIntake(more, today, text),
     out = { ...known }
   for (const k of ['breed', 'age', 'color', 'notes', 'reason', 'arrived', 'care']) if (x[k]) out[k] = x[k]
   if (x.species && known.species === 'Other') out.species = x.species
@@ -220,7 +221,7 @@ function draftFields(x, name, today, text, unnamed = false) {
         ...(allergies && !/^(none|no|unknown)\b/i.test(allergies)
           ? [{ category: 'Allergy', title: tidy(allergies), date: '', clinic: '', details: '', follow: '' }]
           : []),
-        ...vaccines,
+        ...vaccinesFrom(vaccines, text, today),
       ],
     },
     text
