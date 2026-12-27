@@ -168,9 +168,9 @@ The browser runs plain HTML, CSS and JavaScript. A Cloudflare Worker handles req
 
 More detail: [Features and access rules](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Credits](docs/CREDITS.md)
 
-## Built with
+## About this project
 
-Roshan Kumar built FaunaRelay with Claude. ChatGPT helped make the first version of the screens before the hackathon's official start.
+Roshan Kumar built FaunaRelay for Outskill's 48-hour AI Orchestrator Hackathon, with help from Claude and ChatGPT.
 
 ## License
 
