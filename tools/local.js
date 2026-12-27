@@ -62,6 +62,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     webp: 'image/webp',
     png: 'image/png',
     svg: 'image/svg+xml',
+    ttf: 'font/ttf',
   }
   const server = http.createServer(async (req, res) => {
     try {

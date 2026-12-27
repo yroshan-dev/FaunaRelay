@@ -84,7 +84,7 @@ To change a table, edit `database/schema.ts` and run `npm run db:generate`.
 - A secure, HTTP-only cookie identifies each guest. There are no real accounts, and people who share a browser profile share a session.
 - For each AI request, the AI provider receives the message, the workspace name, caregiver names and roles, animal profiles with notes, health records and care cards, today's tasks and medicine, open alerts, and up to 15 of today's chat messages. Google may use free-tier content to improve its products, so use fictional data.
 - Uploaded files stay on the device. Only the text of a PDF is sent, to fill the profile.
-- Each guest can make 90 requests a minute and 60 AI requests a day.
+- Each guest can make 90 requests a minute and 60 AI requests a day. Each internet connection can make 240 requests a minute, start 30 new guests a minute and make 200 AI requests a day.
 - A workspace is deleted 7 days after its creator last opened the app. The 7 days are renewed at most once an hour, so it can be up to an hour less. Ending a session deletes it immediately.
 
 ## Deploying

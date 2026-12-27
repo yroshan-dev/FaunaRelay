@@ -28,7 +28,9 @@ async function health(url, env) {
     await env.DB.prepare(query).bind(Date.now(), 'health').all()
     out.ok = out.tables === 7
   } catch (e) {
-    out.error = String(e?.message || e).slice(0, 200)
+    // The details go to the server log only.
+    console.error('Health check failed', e)
+    out.error = 'The database is not ready.'
   }
   return new Response(JSON.stringify(out), {
     status: out.ok ? 200 : 503,
