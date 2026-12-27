@@ -56,11 +56,17 @@ Rules for what it says:
 - Kiko's summary and daily brief are written from the records with fixed rules. No AI is asked.
 - A follow-up stays open until a person marks it as done. After its date it shows under Needs attention.
 
-All screens and PDFs read the same functions in `frontend/scripts/overview.js`. New family demos start with six fictional past days. Other workspaces show only their own history.
+All screens and PDFs read the same functions in `frontend/scripts/overview.js`. New demos start with fictional past days, and never from before an animal arrived. Other workspaces show only their own history.
 
 ## Planner
 
-**Overview** shows today's totals, what needs attention, then care by type, species and animal. It can show everyone's tasks or only yours. The report PDF has one short entry for each animal. **List** shows today's tasks. **Table** shows meals, medicine, cleaning and vaccines for each animal, for today and the next 6 days. The table stores nothing of its own, so logged care appears there at once.
+**Overview** shows today's totals, what needs attention, then care by type, species and animal. It filters by caregiver, animal, time and status, and groups by care, animal, caregiver or time. The report PDF has one short entry for each animal. **List** shows today's tasks. **Table** shows meals, medicine, cleaning and vaccines for each animal, for today and the next 6 days. The table stores nothing of its own, so logged care appears there at once.
+
+## Team and chat
+
+**Team** counts the tasks planned for each person, whoever logged them. A person's page also shows what they logged themselves. Access and presence filters appear once a workspace is shared.
+
+**Chat** search looks through every kept message. **Care saved** shows messages that saved finished care. **Needs review** shows messages with open medicine, health alerts, repeat meals or drafts. The newest 40 messages are shown first. Suggestions above the message box only fill it in, and never suggest medicine.
 
 ## Handing over
 

@@ -1607,3 +1607,136 @@ dialog.profileBox {
     width: 40px;
   }
 }
+
+/* Team */
+.handoverCard {
+  margin-bottom: 14px;
+}
+.handoverCard h2,
+.handoverCard p {
+  margin: 0;
+}
+.teamSearch {
+  width: 100%;
+}
+.memberRow progress {
+  max-width: 260px;
+  display: block;
+}
+.personTop p {
+  margin: 6px 0;
+}
+
+/* Planner filters and sorting */
+.filterFold {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0 16px;
+  margin-bottom: 14px;
+}
+.filterFold > summary {
+  min-height: 46px;
+}
+.filterFold > button {
+  margin-bottom: 14px;
+}
+.planFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding-bottom: 14px;
+}
+.planFilters label,
+.sortBy {
+  font-size: 13px;
+  font-weight: 600;
+}
+.planFilters select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.sortBy {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.registryBar {
+  flex-wrap: wrap;
+}
+
+/* Chat: the message box stays in view, and the side panels fold away. */
+.chatTools input {
+  width: 100%;
+}
+.chatTools .tools {
+  margin: 8px 0;
+}
+.composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--paper);
+  padding: 6px 0 8px;
+}
+.composer .send {
+  margin-top: 6px;
+}
+.chatTools {
+  margin: 0;
+  border-top: 0;
+}
+.chatTools > summary {
+  min-height: 44px;
+  padding: 0;
+}
+.chatColumns .feed {
+  max-height: max(220px, calc(100dvh - 420px));
+}
+.quickNotes {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.quickNotes button {
+  flex: none;
+  max-width: 80%;
+  font-weight: 500;
+}
+.sidePanel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 4px 22px;
+  margin-bottom: 16px;
+}
+.sidePanel > summary h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.sidePanel[open] {
+  padding-bottom: 18px;
+}
+@media (max-width: 760px) {
+  .chatColumns .feed {
+    max-height: max(180px, calc(100dvh - 510px));
+  }
+  .sortBy {
+    width: 100%;
+    order: 3;
+    margin: 0 0 10px;
+  }
+  .sortBy select {
+    flex: 1;
+  }
+  .composer {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  .sidePanel {
+    padding-inline: 16px;
+    border-radius: 19px;
+  }
+}

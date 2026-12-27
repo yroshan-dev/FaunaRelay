@@ -16,11 +16,17 @@
 - Animals show today's progress and one status. A new filter shows those that need attention. Shelters with more than 12 animals open as a compact list.
 - The planner opens on an overview: totals, what needs attention, then care by type, species and animal, for everyone or only you.
 - One planner report PDF covers every animal.
+- Animals can be sorted by name, arrival, length of stay or leaving date.
+- The planner overview filters by caregiver, animal, time and status, and groups by care, animal, caregiver or time.
+- Every demo starts with a fictional past week, so profiles and reports are complete.
 
 **Team, chat and windows**
 
-- Team shows how many of each person's assigned tasks are done.
+- Team shows today's totals, each person's progress, who has which access and the last handover. People can be searched and filtered.
+- Each person has a page with their animals, tasks left, what they logged and their handovers.
 - Chat shows what each message saved, and separates messages by date.
+- Chat has search, filters for saved care and messages that need review, and a button for older messages.
+- The message box stays in view. Suggestions above it fill in care that is due, and are never sent by themselves. Alerts and other actions fold away.
 - The title and close button of every window stay in view. Clicking beside a window closes it, and unsaved text is asked about first.
 - Fixed: the "Mark as done" button on a cleaning card that is due today was hard to read.
 

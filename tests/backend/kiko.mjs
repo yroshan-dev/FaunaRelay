@@ -331,7 +331,7 @@ model = () => answer({ lists_pending: true, pending_what: 'dinner', pending_spec
 assert.equal((await sarah({ op: 'ask', id, question: 'Dinner?' })).answer, 'No dinner is planned today.')
 now += 60000
 // Kiko's directions name only controls that exist, and fit the person asking.
-const screens = ['app', 'experience', 'intake', 'cards', 'table']
+const screens = ['app', 'experience', 'intake', 'cards', 'planner', 'team', 'chat', 'table']
   .map((f) => fs.readFileSync('frontend/scripts/' + f + '.js', 'utf8'))
   .join('\n')
 const guideFor = async (who, wid) => {

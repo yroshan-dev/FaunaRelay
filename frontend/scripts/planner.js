@@ -1,6 +1,7 @@
 // The planner's first view: totals, what needs attention, then care by type, species and animal.
 // It only groups the tasks that already exist. Logging stays one animal at a time.
-let planMine = false
+// Filters for the overview: whose tasks, which animal, what time, what state, and how to group.
+let planBy = {}
 const planOpen = new Set()
 function keepOpen(el) {
   planOpen[el.open ? 'add' : 'delete'](el.dataset.key)
@@ -34,36 +35,138 @@ const foldHead = (title, list) => {
     '</b>'
   )
 }
+const dayParts = [
+  ['', 'All day', () => true],
+  ['am', 'Morning, before 12 PM', (n) => n < 720],
+  ['pm', 'Afternoon, 12 to 5 PM', (n) => n >= 720 && n < 1020],
+  ['eve', 'Evening, after 5 PM', (n) => n >= 1020],
+]
+const taskStates = [
+  ['', 'Any status', () => true],
+  ['open', 'Still to do', (t) => !t.done],
+  ['late', 'Not logged on time', isLate],
+  ['done', 'Logged', (t) => t.done],
+]
+const groupings = [
+  ['', 'Type of care'],
+  ['pet', 'Animal'],
+  ['who', 'Caregiver'],
+  ['time', 'Time of day'],
+]
+function setPlan(key, value) {
+  planBy = { ...planBy, [key]: value }
+  render()
+}
+const pickOf = (list, key) => list.find((x) => x[0] === (planBy[key] || '')) || list[0]
+const planPick = (label, key, list) =>
+  '<label>' +
+  label +
+  '<select onchange="setPlan(\'' +
+  key +
+  '\',this.value)">' +
+  list
+    .map(
+      ([v, name]) =>
+        '<option value="' +
+        v +
+        '"' +
+        (String(planBy[key] ?? '') === String(v) ? ' selected' : '') +
+        '>' +
+        esc(name) +
+        '</option>'
+    )
+    .join('') +
+  '</select></label>'
+function planFilters() {
+  const on =
+    ['pet', 'time', 'state', 'group'].filter((k) => planBy[k]).length +
+    (planBy.who > '' && +planBy.who !== chatRole ? 1 : 0)
+  return fold(
+    'filters',
+    '<b class=grow>Filter and group' + (on ? ' · ' + on + ' on' : '') + '</b>',
+    '<div class=planFilters>' +
+      planPick('Caregiver', 'who', [
+        ['', 'Everyone'],
+        ...s.members.map((n, i) => [i, n]).filter(([i]) => !s.inactive[i]),
+      ]) +
+      planPick(s.centre ? 'Animal' : 'Pet', 'pet', [
+        ['', s.centre ? 'All animals' : 'All pets'],
+        ...s.pets
+          .map((p, i) => [i, p.name + (p.tag ? ' · ' + p.tag : '')])
+          .filter(([i]) => !s.pets[i].archived),
+      ]) +
+      planPick('Time', 'time', dayParts) +
+      planPick('Status', 'state', taskStates) +
+      planPick('Group by', 'group', groupings) +
+      '</div>' +
+      (on ? btn('Clear filters', 'planBy={};render()', 'soft') : ''),
+    'filterFold'
+  )
+}
+// The groups for today's care: a name and its tasks. Type of care also splits by species.
+function planGroups(all) {
+  const make = (keys, name, of) =>
+    keys.map((k) => [k, name(k), all.filter((t) => of(t) === k)]).filter((x) => x[2].length)
+  if (planBy.group === 'pet')
+    return make(
+      byStatus([...new Set(all.map((t) => t.pet))]),
+      (i) => s.pets[i].name,
+      (t) => t.pet
+    )
+  if (planBy.group === 'who')
+    return make(
+      [...new Set(all.map((t) => t.owner))].sort((a, b) => a - b),
+      (i) => s.members[i],
+      (t) => t.owner
+    )
+  if (planBy.group === 'time')
+    return dayParts
+      .slice(1)
+      .map(([k, name, fits]) => [k, name, all.filter((t) => fits(minutes(t.time)))])
+      .filter((x) => x[2].length)
+  return make(Object.keys(careKinds), (k) => careKinds[k], careKind)
+}
 function planSummary() {
+  const who = planBy.who ?? '',
+    mine = who !== '' && +who === chatRole,
+    fits = pickOf(dayParts, 'time')[2],
+    state = pickOf(taskStates, 'state')[2],
+    narrowed = ['who', 'pet', 'time', 'state'].some((k) => (planBy[k] ?? '') !== '')
   const all = activeTasks()
       .map((t) => ({ ...t, i: s.tasks.indexOf(t) }))
-      .filter((t) => !planMine || t.owner === chatRole)
+      .filter(
+        (t) =>
+          (who === '' || t.owner === +who) &&
+          ((planBy.pet ?? '') === '' || t.pet === +planBy.pet) &&
+          fits(minutes(t.time)) &&
+          state(t)
+      )
       .sort((a, b) => a.done - b.done || minutes(taskTime(a)) - minutes(taskTime(b))),
     done = all.filter((t) => t.done).length,
     pets = new Set(all.map((t) => t.pet))
+  if ((planBy.pet ?? '') !== '') pets.add(+planBy.pet)
   const checks = s.pets
     .map((p, i) => ({ p, i, c: careStatus(i) }))
-    .filter((x) => x.c.level === 'check' && (!planMine || pets.has(x.i)))
-  const unclear = planMine ? 0 : s.med.filter((r) => r.pet == null && medOpen(r)).length
-  const kinds = Object.keys(careKinds)
-    .map((k) => [k, all.filter((t) => careKind(t) === k)])
-    .filter((x) => x[1].length)
+    .filter((x) => x.c.level === 'check' && (!narrowed || pets.has(x.i)))
+  const unclear = narrowed ? 0 : s.med.filter((r) => r.pet == null && medOpen(r)).length
   const due = dueNotice(0)
   return (
     '<div class="tools planWho" role=group aria-label="Whose tasks">' +
     [
-      [false, 'Everyone'],
-      [true, 'Mine'],
+      ['', 'Everyone', who === ''],
+      [chatRole, 'Mine', mine],
     ]
-      .map(([v, label]) =>
-        btn(label, 'planMine=' + v + ';render()', planMine === v ? 'active' : '').replace(
+      .map(([v, label, on]) =>
+        btn(label, "setPlan('who','" + v + "')", on ? 'active' : '').replace(
           '<button',
-          '<button aria-pressed=' + (planMine === v)
+          '<button aria-pressed=' + on
         )
       )
       .join('') +
-    '</div><div class=stats>' +
-    stat('Tasks today', all.length) +
+    '</div>' +
+    planFilters() +
+    '<div class=stats>' +
+    stat(narrowed ? 'Tasks shown' : 'Tasks today', all.length) +
     stat('Logged', done) +
     stat('Still to do', all.length - done) +
     '</div>' +
@@ -102,25 +205,33 @@ function planSummary() {
         '</section>'
       : '') +
     '<section><h2>Today’s care</h2>' +
-    (kinds
-      .map(([k, list]) => {
-        const species = [...new Set(list.map((t) => s.pets[t.pet].type))]
+    (planGroups(all)
+      .map(([k, name, list]) => {
+        const species = planBy.group ? [] : [...new Set(list.map((t) => s.pets[t.pet].type))],
+          key = (planBy.group || 'kind') + ' ' + k
         return fold(
-          k,
-          foldHead(careKinds[k], list),
+          key,
+          foldHead(name, list),
           species.length > 1 && list.length > 6
             ? species
                 .map((g) => {
                   const own = list.filter((t) => s.pets[t.pet].type === g)
-                  return fold(k + ' ' + g, foldHead(g, own), own.map(taskItem).join(''), 'inner')
+                  return fold(key + ' ' + g, foldHead(g, own), own.map(taskItem).join(''), 'inner')
                 })
                 .join('')
             : list.map(taskItem).join('')
         )
       })
-      .join('') || '<p>' + (planMine ? 'Nothing is assigned to you today.' : 'No tasks here yet.') + '</p>') +
+      .join('') ||
+      '<p>' +
+        (!narrowed
+          ? 'No tasks here yet.'
+          : mine
+            ? 'Nothing here is assigned to you today.'
+            : 'No tasks match these filters.') +
+        '</p>') +
     '</section>' +
-    (due ? '<section><h2>Vaccines and follow-ups this week</h2>' + due + '</section>' : '')
+    (due && !narrowed ? '<section><h2>Vaccines and follow-ups this week</h2>' + due + '</section>' : '')
   )
 }
 // One PDF with a short line for every animal, grouped by species.

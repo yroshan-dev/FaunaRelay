@@ -38,7 +38,9 @@ let s,
   query = '',
   prev = null,
   lastPart = null,
-  petView = ''
+  petView = '',
+  petSort = '',
+  petFind = ''
 const remote = typeof Relay !== 'undefined' ? Relay : null
 try {
   document.body.classList.toggle('dark', localStorage.faunaTheme === 'dark')
@@ -499,7 +501,10 @@ function nav(n) {
   tab = n
   filter = ''
   planDay = 0
-  planMine = false
+  planBy = {}
+  petFind = petSort = teamFind = teamShow = chatFind = chatShow = ''
+  chatOpen = false
+  chatMore = PAGE
   go('space')
 }
 function sitter() {
@@ -546,9 +551,13 @@ function render() {
   const next = page === 'space' && document.querySelector('#app input[name=note]')
   noteScope = next ? scope : ''
   if (noteScope) next.value = drafts.get(scope) || ''
+  const search = page === 'space' && document.querySelector('#app input[type=search]')
+  if (search && search.value) searchAgain(search)
   let f = $('feed')
   if (f) f.scrollTop = f.scrollHeight
 }
+// A new list is drawn without the search, so it is applied again.
+const searchAgain = (search) => search.dispatchEvent(new Event('input'))
 // Update only what changed, so typed text, focus and scroll position survive.
 function refresh() {
   const app = $('app'),
@@ -560,7 +569,7 @@ function refresh() {
   patch(app, next)
   const role = document.querySelector('#app select[name=role]')
   if (role && document.activeElement !== role) role.value = String(chatRole)
-  if (search?.isConnected && search.value) findPets(search.value)
+  if (search?.isConnected && search.value) searchAgain(search)
   if ($('feed') && stick) $('feed').scrollTop = $('feed').scrollHeight
 }
 // Illustrations get new colour IDs on every render. Ignore those.
@@ -918,6 +927,33 @@ function petCard(i) {
     p
   )
 }
+const petSorts = () => [
+  ['', 'Needs attention first'],
+  ['name', 'Name, A to Z'],
+  ['new', s.centre ? 'Newest arrival' : 'Newest profile'],
+  ['old', s.centre ? 'Longest stay' : 'Oldest profile'],
+  ...(s.centre ? [['leaving', 'Leaving soonest']] : []),
+]
+const sortField = () =>
+  '<label class=sortBy>Sort by<select onchange="petSort=this.value;render()">' +
+  petSorts()
+    .map(
+      ([k, label]) =>
+        '<option value="' + k + '"' + (petSort === k ? ' selected' : '') + '>' + label + '</option>'
+    )
+    .join('') +
+  '</select></label>'
+function sortPets(list) {
+  const p = (i) => s.pets[i],
+    days = (i) => (s.centre ? Records.stayDays(p(i), localDay()) || 0 : -i)
+  const by = {
+    name: (a, b) => p(a).name.localeCompare(p(b).name, undefined, { numeric: true }),
+    new: (a, b) => days(a) - days(b),
+    old: (a, b) => days(b) - days(a),
+    leaving: (a, b) => (p(a).until || '9').localeCompare(p(b).until || '9'),
+  }[petSort]
+  return by ? [...list].sort((a, b) => by(a, b) || a - b) : byStatus(list)
+}
 function animals() {
   const groups = Array.from(new Set(currentPets().map((p) => p.type))),
     word = s.centre ? 'animals' : 'pets',
@@ -928,8 +964,8 @@ function animals() {
   const list =
     filter === ':archived'
       ? gone
-      : byStatus(filter === ':attention' ? urgent : live.filter((i) => !filter || s.pets[i].type === filter))
-  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div>${live.length ? `<div class=stats>${stat(s.centre ? 'In care' : 'Pets', live.length) + stat('Need attention', urgent.length) + (s.centre ? stat('Leaving this week', leaving) : '')}</div>` : ''}<div class=tools>${btn('All', "filter='';render()", filter ? '' : 'active') + (urgent.length || filter === ':attention' ? btn('Needs attention', "filter=':attention';render()", filter === ':attention' ? 'active' : '') : '') + groups.map((g) => btn(esc(g) + ' · ' + live.filter((i) => s.pets[i].type === g).length, `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('') + (gone.length ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '')}</div><input style="width:100%" type=search placeholder="Search by name, ID${s.centre ? ', tag' : ''} or species" aria-label="Search animals" oninput="findPets(this.value)"><div class="spread registryBar"><p id=matches>${registryCount(list.length)}</p><div class="planViews viewSwitch" role=group aria-label="Layout">${[
+      : sortPets(filter === ':attention' ? urgent : live.filter((i) => !filter || s.pets[i].type === filter))
+  return `<div class=spread><h1>${s.centre ? 'Animal registry' : 'My pets'}</h1>${!limited() ? btn('+ Add profile', 'chooseAnimal()', 'primary') : ''}</div>${live.length ? `<div class=stats>${stat(s.centre ? 'In care' : 'Pets', live.length) + stat('Need attention', urgent.length) + (s.centre ? stat('Leaving this week', leaving) : '')}</div>` : ''}<div class=tools>${btn('All', "filter='';render()", filter ? '' : 'active') + (urgent.length || filter === ':attention' ? btn('Needs attention', "filter=':attention';render()", filter === ':attention' ? 'active' : '') : '') + groups.map((g) => btn(esc(g) + ' · ' + live.filter((i) => s.pets[i].type === g).length, `setFilter(${s.pets.findIndex((p) => p.type === g)})`, filter === g ? 'active' : '')).join('') + (gone.length ? btn(s.centre ? 'Left' : 'Archived', "filter=':archived';render()", filter === ':archived' ? 'active' : '') : '')}</div><input style="width:100%" type=search placeholder="Search by name, ID${s.centre ? ', tag' : ''} or species" aria-label="Search animals" value="${esc(petFind)}" oninput="findPets(this.value)"><div class="spread registryBar"><p id=matches>${registryCount(list.length)}</p>${live.length > 1 && filter !== ':archived' ? sortField() : ''}<div class="planViews viewSwitch" role=group aria-label="Layout">${[
     ['grid', 'Grid'],
     ['list', 'List'],
   ]
@@ -944,6 +980,7 @@ function animals() {
     )}</div></div>${!live.length && filter !== ':archived' ? '<section><h2>No active ' + word + '</h2><p>' + (s.pets.length ? 'Choose ' + (s.centre ? 'Left' : 'Archived') + ' to view or restore a profile.' : 'Choose Add profile to get started.') + '</p></section>' : filter === ':attention' && !list.length ? '<section><p>Nothing needs attention now.</p></section>' : ''}<div class="deck ${asList() && filter !== ':archived' ? 'registry' : ''}" id=cards>${list.map(petCard).join('')}</div><p id=empty hidden>No matching profiles.</p>`
 }
 function findPets(q) {
+  petFind = q
   let n = 0
   for (let x of $('cards').children) {
     x.hidden = !x.textContent.toLowerCase().includes(q.trim().toLowerCase())
@@ -2277,27 +2314,6 @@ function leaveInvite() {
   history.replaceState(state(), '', location.pathname)
   go('modes')
 }
-// Counts the tasks planned for this person, whoever logged them.
-function assigned(i) {
-  const list = activeTasks().filter((t) => t.owner === i)
-  return list.length
-    ? list.filter((t) => t.done).length + ' of ' + Records.count(list.length, 'assigned task') + ' done today'
-    : 'No tasks assigned today'
-}
-function members() {
-  return `<div class=spread><h1>${s.centre ? 'Care team' : 'Household'}</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${s.sitter || guestHere() ? '' : btn('+ Caregiver', 'member()', 'primary')}${guestHere() ? btn('Leave workspace', 'leaveBox()') : ''}</div></div>${sharedNote()}<div class=columns><section>${s.members
-    .map((n, i) => [
-      joinedHere(i) || !s.team?.shared ? 0 : 1,
-      s.inactive[i]
-        ? ''
-        : `<div class="item memberRow"><span class=pill>${esc([...n][0])}</span><div class=grow><b>${esc(n)}${s.team?.shared && i === s.team.me ? ' <span class=you>You</span>' : ''}</b>${accessChip(i)}${statusHtml(i)}<small>${esc([joinedHere(i) && /^(owner|shift lead)$/i.test(s.roles[i]) && !i && !s.centre ? '' : s.roles[i], s.responsibilities[i]].filter(Boolean).join(' · '))}</small><small>${assigned(i)}</small></div><div class=memberActions>${(s.team?.shared && i === s.team.me ? '' : btn('Message', `mention(${i})`)) + (!s.sitter && s.team?.owner && s.team.joined.includes(i) ? btn('Access', `accessBox(${i})`, 'soft', 'Change access for ' + esc(n)) : '') + (!s.sitter && !guestHere() ? btn('Edit', `member(${i})`, 'plain', 'Edit ' + esc(n)) : '')}</div></div>`,
-    ])
-    .sort((a, b) => a[0] - b[0])
-    .map((x) => x[1])
-    .join(
-      ''
-    )}</section><section><h2>${s.centre ? 'Shift handover' : 'Sitter brief'}</h2><p>Check what’s done and what the next caregiver needs to know.</p>${btn('Prepare brief', 'brief()', 'soft')}</section></div>`
-}
 function member(i = -1) {
   form(
     i < 0 ? 'Add caregiver' : 'Edit caregiver',
@@ -2853,30 +2869,6 @@ function careChat(i) {
   nav(3)
   filter = 'pet:' + i
   render()
-}
-// Messages from different days are separated by the date.
-function withDays(list) {
-  return list
-    .map((m, n) =>
-      m.day && m.day !== list[n - 1]?.day
-        ? `<div class=dayLine><span>${m.day === localDay() ? 'Today' : m.day === localDay(-1) ? 'Yesterday' : dayName(m.day, 'long')} · ${healthDate(m.day)}</span></div>` +
-          chatBubble(m)
-        : chatBubble(m)
-    )
-    .join('')
-}
-function chat() {
-  let id = filter?.startsWith('pet:') ? +filter.slice(4) : -1,
-    p = s.pets[id]
-  let messages = p
-    ? ordered(true).filter(
-        (m) =>
-          mentions(m.text, p.name) ||
-          s.tasks.some((t) => t.pet === id && s.messages[t.source] === m) ||
-          s.med.some((r) => r.pet === id && s.messages[r.id] === m)
-      )
-    : ordered(true)
-  return `<div class=spread><h1>${s.centre ? 'Team' : 'Family'} chat</h1><div class=row>${canInvite() ? btn('Invite', 'inviteBox()', 'soft') : ''}${limited() ? '' : btn('Paste chat', 'pasteChat()')}</div></div>${sharedNote(true)}<div class=columns><section>${p ? '<h3>' + esc(p.name) + '</h3>' + btn('All messages', 'nav(3)', 'soft') : ''}<div id=feed class=feed>${withDays(messages) || (remote?.ai() && !s.pets.length ? '<p>Tell Kiko about your animals. For example: “Luna is a 3-year-old cat. She is allergic to fish.”</p>' : '<p>Write your first update.</p>')}${remote?.reading() ? '<div class="bubble fromKiko thinking" role=status><small>Kiko</small><div>Kiko is reading your message<span class=dots><i>.</i><i>.</i><i>.</i></span></div></div>' : ''}</div>${speakField()}<form class=send onsubmit="event.preventDefault();postNote(this,${id})"><input name=note required maxlength=500 aria-label="Message" placeholder="Message the ${s.centre ? 'team' : 'family'}"><button class=primary>Send</button></form><small>Messages are kept for 7 days after the owner last opened FaunaRelay.${remote?.ai() ? ' Kiko reads new messages with Google Gemini, or Cloudflare AI as a backup, so use fictional details.' : ''}</small></section><div>${board()}${warnings()}<section><h2>${s.demo && !guestLimited() && (!s.triedMed || (!s.centre && !s.sitter && !s.triedMeal)) ? 'Try a scenario' : 'Care records'}</h2>${s.demo && !guestLimited() && currentPets().length && !s.triedMed ? btn('Check medication', 'tryMed()', 'soft full') : ''}${s.demo && !limited() && !s.centre && !s.triedMeal ? btn('Another breakfast?', 'duplicate()', 'soft full') : ''}${btn(handover(), 'brief()', 'full') + btn('View source', 'sources()', 'full') + (prev ? btn('Undo last change', 'undo()', 'full') : '')}<p class=foot>Log completed care in the planner.</p></section></div></div>`
 }
 function duplicate() {
   if (s.triedMeal) return

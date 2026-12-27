@@ -53,8 +53,15 @@ assert.equal(home.data.messages.length, view(home).messages.length)
 assert(past.some((t) => !t.done))
 const visits = home.data.medical.filter((r) => r.category === 'Veterinary visit')
 assert(visits.length >= 3 && visits.every((r) => r.date < home.day && r.urgency))
-// Other demos do not invent any.
-assert.deepEqual((await call({ op: 'create', slot: 'shelter', zone })).data.past, [])
+// Every Animal Centre demo has a past week too, with nothing from before an animal arrived.
+for (const slot of ['shelter', 'dogs', 'wild']) {
+  const centre = await call({ op: 'create', slot, zone }),
+    arrived = new Map(centre.data.animals.map((a) => [a.id, a.arrived]))
+  // The wildlife animals came in during the week, so their days are fewer.
+  assert.equal(new Set(centre.data.past.map((t) => t.day)).size, slot === 'wild' ? 5 : 6, slot)
+  assert(centre.data.past.every((t) => t.day < centre.day && t.day >= arrived.get(t.animal) && !t.message))
+  assert(centre.data.tasks.every((t) => t.day === centre.day))
+}
 
 // A blank workspace has no past, then keeps what was really logged.
 let den = await call({

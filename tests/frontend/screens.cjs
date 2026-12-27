@@ -26,7 +26,7 @@ const document = {
   localStorage = {},
   Crew = { art: (i) => '<avatar>' + i + '</avatar>' }
 eval(
-  ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app']
+  ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'team', 'chat', 'table', 'app']
     .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
     .join('\n') +
     `
@@ -51,6 +51,15 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   const c=careStatus(i);assert(c.done<=c.total&&!/healthy|missed/i.test(c.label),c.label)
  }
  for(const view of ['grid','list']){petView=view;nav(1);assert(!/undefined|NaN|Invalid/.test(app.innerHTML),key+view)}petView=''
+ {const all=activeTasks().length,sum=(k,list)=>list.reduce((n,v)=>{planBy={[k]:v};const m=planSummary().match(/<b>([0-9]+)<.b><small>Tasks (?:shown|today)/);assert(m,key+k+v);return n+ +m[1]},0)
+  // Each filter splits the same tasks: nothing is lost or counted twice.
+  assert.deepEqual([sum('who',s.members.map((_,i)=>i)),sum('pet',s.pets.map((_,i)=>i)),sum('time',['am','pm','eve']),sum('state',['open','done'])],[all,all,all,all],key)
+  for(const g of ['','pet','who','time']){planBy={group:g};assert.equal(planGroups(activeTasks()).reduce((n,x)=>n+x[2].length,0),all);assert(!/undefined|NaN/.test(planSummary()),g)}planBy={}}
+ for(const k of ['name','new','old','leaving','']){petSort=k;assert.deepEqual([...sortPets(s.pets.map((_,i)=>i))].sort((a,b)=>a-b),s.pets.map((_,i)=>i))}
+ for(let i=0;i<s.members.length;i++){personPage(i);assert(!/undefined|NaN|object Object/.test(modal.innerHTML),key+i)}
+ for(const f of teamFilters()){teamShow=f[0];nav(4);assert(!/undefined|NaN/.test(app.innerHTML),f[0])}
+ // Suggestions never name medicine, and each chat filter shows only its own messages.
+ assert(!quickNotes(-1).some(medication));for(const f of chatFilters){tab=3;chatShow=f[0];assert(!/undefined|NaN/.test(chat()))}chatShow='';
  planView='summary';nav(2);assert.match(app.innerHTML,/Everyone.*Mine.*Tasks today/s);assert(!/undefined|NaN|Invalid/.test(app.innerHTML+JSON.stringify(planReport())),key)
  assert.equal(planReport().sections.flatMap(x=>x[1]).filter(r=>/logged|planned/.test(r.right||'')).length,currentPets().length+Object.keys(careKinds).filter(k=>activeTasks().some(t=>careKind(t)===k)).length)
  // The planner table has a row for every animal on each of the 7 days, with nothing broken.
@@ -201,7 +210,18 @@ console.log('Workspace, intake, medication matching, duplicate warnings and iden
 
 // Inside a form, a button's own id hides a function of the same name, so the two must differ.
 {
-  const all = ['records', 'intake', 'experience', 'cards', 'overview', 'planner', 'table', 'app']
+  const all = [
+    'records',
+    'intake',
+    'experience',
+    'cards',
+    'overview',
+    'planner',
+    'team',
+    'chat',
+    'table',
+    'app',
+  ]
     .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
     .join('\n')
   const called = new Set([...all.matchAll(/onclick="(\w+)\(/g)].map((m) => m[1]))
