@@ -330,27 +330,50 @@ function askedOf(d, text, a, what) {
 const sick =
   /\b(?:limp\w*|vomit\w*|threw up|throwing up|bleed\w*|sneez\w*|cough\w*|swallowed|chocolate|seizure|collapsed?|not eating|swollen|injured|hurt|poison\w*)\b/i
 const danger = /\b(?:chocolate|poison\w*|seizure|collapsed?|swallowed|bleed\w*)\b/i
-// "She is limping" – "Which animal is this about?" – "Luna" must still raise the alert.
-function namedNow(d, message) {
-  const at = d.messages.findIndex((m) => m.id === message.id),
-    // The answer may be sent before Kiko's question appears. Then the question comes right after it.
-    early = !!d.messages[at - 1]?.author && d.messages[at - 1].author === message.author,
-    asked = d.messages[early ? at + 1 : at - 1],
-    told = d.messages[early ? at - 1 : at - 2]
-  if (!told?.author || told.day !== d.day || !asked || asked.author || !/\?\s*$/.test(asked.text)) return null
-  if (!/which (?:animal|pet|one|cat|dog)|who (?:is|do)/i.test(asked.text) || isAsk(told.text)) return null
-  const pets = d.animals.filter((a) => !a.archived && spokenOf(message.text).includes(spokenOf(a.name)))
+// The one animal a message names when it says nothing else, such as "Luna" or "I mean Luna".
+function onlyName(d, text) {
+  const pets = d.animals.filter((a) => !a.archived && spokenOf(text).includes(spokenOf(a.name)))
   if (pets.length !== 1) return null
-  const rest = spokenOf(message.text)
+  const rest = spokenOf(text)
     .replace(spokenOf(pets[0].name), ' ')
     .replace(/\b(?:it|s|is|was|i|mean|meant|about|the|sorry|for|cat|dog)\b/g, '')
-  const sign = sick.exec(told.text)?.[0]
-  if (/\S/.test(rest) || !sign) return null
-  return {
-    animalId: pets[0].id,
-    what: /^chocolate$/i.test(sign) ? 'Ate chocolate' : sign,
-    urgent: danger.test(told.text),
-  }
+  return /\S/.test(rest) ? null : pets[0]
+}
+// "She is limping" – "Which animal is this about?" – "Luna" must still raise the alert.
+// "She is limping" – "Luna", sent before Kiko has answered, is one report about Luna.
+function namedNow(d, message) {
+  const at = d.messages.findIndex((m) => m.id === message.id),
+    sign = (m) => (isAsk(m.text) ? '' : sick.exec(m.text)?.[0]),
+    concern = (told, a) => ({
+      animalId: a.id,
+      what: /^chocolate$/i.test(sign(told)) ? 'Ate chocolate' : sign(told),
+      urgent: danger.test(told.text),
+      named: true,
+    })
+  // A report that names nobody, followed by a name from the same person.
+  const pair = (told, name) =>
+    told?.author &&
+    name?.author === told.author &&
+    told.day === d.day &&
+    name.day === d.day &&
+    sign(told) &&
+    !d.animals.some((a) => !a.archived && spokenOf(told.text).includes(spokenOf(a.name))) &&
+    onlyName(d, name.text)
+  const next = pair(message, d.messages[at + 1])
+  if (next) return { concerns: [concern(message, next)] }
+  const before = pair(d.messages[at - 1], message)
+  if (before)
+    return {
+      concerns: d.concerns?.some((c) => c.message === d.messages[at - 1].id && c.animal === before.id)
+        ? []
+        : [concern(d.messages[at - 1], before)],
+    }
+  const asked = d.messages[at - 1],
+    told = d.messages[at - 2],
+    pet = onlyName(d, message.text)
+  if (!told?.author || told.day !== d.day || asked?.author || !/\?\s*$/.test(asked.text)) return null
+  if (!/which (?:animal|pet|one|cat|dog)|who (?:is|do)/i.test(asked.text) || !pet || !sign(told)) return null
+  return { concerns: [concern(told, pet)] }
 }
 function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
   const say = [],
@@ -385,8 +408,8 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
       ],
     }
   }
-  const about = listOf(plan.concerns).some(animalOf) ? null : namedNow(d, message)
-  if (about) plan = { ...plan, concerns: [about], answer: '' }
+  const about = namedNow(d, message)
+  if (about) plan = { ...plan, concerns: about.concerns, answer: '' }
   if (!listOf(plan.plan).some(animalOf) && !d.info.sitter) {
     const told = toldPlans(d, message.text)
     if (told.length) plan = { ...plan, plan: told, answer: '' }
@@ -600,6 +623,7 @@ function applyKiko(d, plan, ids, message, who, zone, now, records = '') {
     if (
       /^\W*(?:s?he|it|they)\b/i.test(message.text) &&
       d.animals.filter((a) => !a.archived).length > 1 &&
+      !x.named &&
       !lately.includes(spokenOf(a.name))
     ) {
       if (x.urgent === true) say.push('This can be urgent. Call a vet now.')
