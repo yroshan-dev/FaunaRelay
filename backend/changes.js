@@ -24,7 +24,7 @@ function setCaregiver(r, old, d) {
 function setAnimal(r, old, d) {
   fields(
     r,
-    'id name i type breed age reason days sex notes color tint sample archived arrived until left outcome stays tag skip unnamed base number nophoto'
+    'id name i type breed age reason days sex notes color tint sample archived arrived until left outcome stays tag skip unnamed base number nophoto bg'
   )
   text(r.type, 150)
   for (const key of ['breed', 'age', 'reason', 'notes', 'color'])
@@ -35,6 +35,7 @@ function setAnimal(r, old, d) {
     r.sample === undefined || r.sample === '' || (typeof r.sample === 'string' && r.sample === old?.sample)
   )
   check(r.tint === undefined || (Number.isInteger(r.tint) && r.tint >= 0 && r.tint <= 10))
+  check(r.bg === undefined || (Number.isInteger(r.bg) && r.bg >= 1 && r.bg <= 6))
   check(r.archived === undefined || flag(r.archived))
   check(r.nophoto === undefined || flag(r.nophoto))
   check(/^(?:(?:meals|vaccines|cleaning)(?: (?!$)|$))*$/.test(r.skip ?? ''))

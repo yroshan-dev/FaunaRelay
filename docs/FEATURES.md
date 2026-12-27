@@ -47,6 +47,8 @@ Every animal uses the same layout: photo and facts, four sections, then the acti
 | Routine   | Meals, medicine, cleaning and walks, today's tasks                           |
 | Documents | Uploaded files and the care report PDF                                       |
 
+**Picture background** in the animal's form offers None and six colours. It shows behind the character and as a ring around a photo, and is not used in the PDFs.
+
 Rules for what it says:
 
 - The animal's own records decide what is shown, not its species. Nothing is shown for a vaccine that was never recorded.

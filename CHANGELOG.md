@@ -16,6 +16,7 @@
 - Animals show today's progress and one status. A new filter shows those that need attention. Shelters with more than 12 animals open as a compact list.
 - The planner opens on an overview: totals, what needs attention, then care by type, species and animal, for everyone or only you.
 - One planner report PDF covers every animal.
+- A picture background can be chosen for each animal, from six soft colours. It shows behind the character and as a ring around a photo.
 - Animals can be sorted by name, arrival, length of stay or leaving date.
 - The planner overview filters by caregiver, animal, time and status, and groups by care, animal, caregiver or time.
 - Every demo starts with a fictional past week, so profiles and reports are complete.

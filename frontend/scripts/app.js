@@ -248,8 +248,38 @@ function media(p) {
 function picture(p, w) {
   let url = media(p)
   return url
-    ? '<img class=portrait src="' + esc(url) + '" width="' + w + '" height="' + w + '" alt="">'
-    : Crew.art(p.i, w, p.tint || 0)
+    ? '<img class="portrait' +
+        backdrop(p) +
+        '" src="' +
+        esc(url) +
+        '" width="' +
+        w +
+        '" height="' +
+        w +
+        '" alt="">'
+    : character(p, w)
+}
+// The colour a person chose to show behind the picture. Without a choice, nothing changes.
+const backdrops = ['None', 'Yellow', 'Blue', 'Pink', 'Green', 'Purple', 'Peach']
+function backdrop(p) {
+  return backdrops[p.bg] && p.bg ? ' backdrop bg' + p.bg : ''
+}
+function character(p, w) {
+  const art = Crew.art(p.i, w, p.tint || 0),
+    tone = backdrop(p)
+  return tone ? art.replace('class="friend"', 'class="friend' + tone + '"') : art
+}
+function backdropPicker(p) {
+  return (
+    '<fieldset class=backdrops><legend>Picture background</legend>' +
+    backdrops
+      .map(
+        (name, i) =>
+          `<label title="${name}"><input type=radio name=bg value=${i} aria-label="${name}" onchange="petPreview()" ${i === (p.bg || 0) ? 'checked' : ''}><span class="${i ? 'bg' + i : ''}">${i ? '' : name}</span></label>`
+      )
+      .join('') +
+    '</fieldset>'
+  )
 }
 function seedPhotos() {
   for (let p of s.pets) {
@@ -526,7 +556,7 @@ function sitter() {
 }
 function portraitWithAvatar(p) {
   return media(p)
-    ? '<div class=portraitPair>' + picture(p, 124) + Crew.art(p.i, 78, p.tint || 0) + '</div>'
+    ? '<div class=portraitPair>' + picture(p, 124) + character(p, 78) + '</div>'
     : picture(p, 144)
 }
 function screens() {
@@ -1017,7 +1047,7 @@ function addPet(i = -1, mode = 'manual', draft = '') {
   form(
     i < 0 ? 'Add profile' : 'Edit profile',
     intakeUI(mode) +
-      `<div class=center id=preview>${picture(p, 108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=dropPhoto type=button class=soft onclick="removePetPhoto()" ${media(p) ? '' : 'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${typePicker(i < 0 ? -1 : p.i)}<input type=hidden name=type value="${i < 0 ? '' : p.i}"><div id=carePreview>${i < 0 ? '' : careGuide(p)}</div>` +
+      `<div class=center id=preview>${picture(p, 108)}</div><details id=petPhoto><summary>Add a photo (optional)</summary>${fileField(true)}</details><button id=dropPhoto type=button class=soft onclick="removePetPhoto()" ${media(p) ? '' : 'hidden'}>Remove photo</button><small>Uploads clear on refresh.</small>${backdropPicker(p)}${typePicker(i < 0 ? -1 : p.i)}<input type=hidden name=type value="${i < 0 ? '' : p.i}"><div id=carePreview>${i < 0 ? '' : careGuide(p)}</div>` +
       field(
         'Name or intake ID' + (s.centre ? ' (optional)' : ''),
         'name',
@@ -1080,6 +1110,7 @@ function addPet(i = -1, mode = 'manual', draft = '') {
         a.sample = p.i === v ? p.sample : ''
         a.nophoto = f.noPhoto || p.nophoto || undefined
         a.tint = p.tint
+        a.bg = +d.bg || undefined
         a.health = [...(p.health || []), ...found, ...care.vaccines]
         a.docs = [...(p.docs || []), ...f.pdfs]
         if (draftDoc) a.docs.push(draftDoc)

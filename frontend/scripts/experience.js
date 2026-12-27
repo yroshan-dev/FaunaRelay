@@ -545,6 +545,7 @@ function petPreview() {
     photo: draftPhoto || (!f.noPhoto && f.original.photo),
     sample: f.original.sample,
     nophoto: f.noPhoto || f.original.nophoto,
+    bg: +f.elements.bg.value,
   }
   $('preview').innerHTML = picture(temp, 108)
   $('carePreview').innerHTML = v === '' ? '' : careGuide({ i: +v, type: types[v] })

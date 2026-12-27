@@ -616,6 +616,16 @@ for (const [slot, alerts] of [
   assert.equal(new Set(keys).size, keys.length, slot + ' has a doubled task')
   for (const a of d.data.animals) if (d.data.info.centre) assert.match(a.arrived, /^2026-(09|1[0-2])-/)
 }
+
+// The picture background is one of six colours, or nothing. Anything else is refused.
+row = await make()
+row = await save(row, (v) => v.pets.push(pet('Biscuit', 0, 'Dog', { bg: 2 })))
+assert.equal(row.data.animals[0].bg, 2)
+row = await save(row, (v) => (v.pets[0].bg = 6))
+assert.equal(row.data.animals[0].bg, 6)
+for (const bg of [0, 7, -1, 1.5, '2', '#fff', null]) await save(row, (v) => (v.pets[0].bg = bg), 400)
+row = await save(row, (v) => delete v.pets[0].bg)
+assert.equal(row.data.animals[0].bg, undefined)
 console.log(
   'Care cards, daily return, cleaning notices, medicine records, unnamed animals, stays, Kiko answers and demos passed'
 )
