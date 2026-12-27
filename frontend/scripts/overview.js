@@ -53,17 +53,11 @@ function vaccineDates(p) {
     }))
     .sort((a, b) => (a.next || '9').localeCompare(b.next || '9'))
 }
-// A follow-up is open until a vet visit is recorded on or after its date.
+// A follow-up is open until a person marks it as done. Another visit may be about something else.
 function followUps(p) {
-  const list = p.health || []
-  return list
-    .filter(
-      (r) =>
-        r.follow &&
-        r.category !== 'Vaccination' &&
-        !list.some((x) => x !== r && x.category === 'Veterinary visit' && x.date >= r.follow)
-    )
-    .map((r) => ({ title: r.title, next: r.follow, left: Records.days(localDay(), r.follow) }))
+  return (p.health || [])
+    .filter((r) => r.follow && !r.followed && r.category !== 'Vaccination')
+    .map((r) => ({ uid: r.uid, title: r.title, next: r.follow, left: Records.days(localDay(), r.follow) }))
     .sort((a, b) => a.next.localeCompare(b.next))
 }
 function vetVisits(p) {
@@ -81,14 +75,16 @@ function vetVisits(p) {
     ].filter((x) => x[1]),
   }
 }
-// Vaccines and follow-ups due soon.
+// Vaccines and follow-ups due soon, or whose date has passed.
 const dueSoon = (p, within = 7) =>
   [
     ...vaccineDates(p)
       .filter((v) => v.next)
       .map((v) => ({ ...v, title: v.title + ' vaccine' })),
     ...followUps(p).map((v) => ({ ...v, title: v.title + ' follow-up' })),
-  ].filter((v) => v.left >= 0 && v.left <= within)
+  ]
+    .filter((v) => v.left <= within)
+    .sort((a, b) => a.left - b.left)
 
 // "check" needs a person to look, "late" is planned care nobody logged, "due" is a date coming up.
 function careStatus(i) {
@@ -107,7 +103,8 @@ function careStatus(i) {
     const overdue = lateCleaning().filter((r) => r.pet === i)
     for (const r of overdue) add('check', r.label + ' is overdue')
     if (Records.stayEnded(p, localDay())) add('check', 'Leaving date passed')
-    for (const v of vaccineDates(p)) if (v.next && v.left < 0) add('check', v.title + ' vaccine date passed')
+    const dates = dueSoon(p)
+    for (const v of dates) if (v.left < 0) add('check', v.title + ' date passed')
     for (const t of mine)
       if (
         isLate(t) &&
@@ -116,7 +113,7 @@ function careStatus(i) {
         !overdue.some((r) => r.uid && r.uid === t.routine)
       )
         add('late', t.label + ' not logged')
-    for (const v of dueSoon(p)) add('due', v.title + ' ' + leftText(v.left))
+    for (const v of dates) if (v.left >= 0) add('due', v.title + ' ' + leftText(v.left))
   }
   const done = mine.filter((t) => t.done).length,
     total = mine.length,
@@ -386,13 +383,8 @@ function careSummary(i) {
   }
   const soon = vaccineDates(p).find((v) => v.next && v.left >= 0)
   if (soon) out.push('The next recorded ' + soon.title + ' vaccine is ' + leftText(soon.left) + '.')
-  const follow = followUps(p)[0]
-  if (follow)
-    out.push(
-      follow.left < 0
-        ? 'The ' + follow.title + ' follow-up date has passed. Check whether it is done.'
-        : 'The ' + follow.title + ' follow-up is ' + leftText(follow.left) + '.'
-    )
+  const follow = followUps(p).find((v) => v.left >= 0)
+  if (follow) out.push('The ' + follow.title + ' follow-up is ' + leftText(follow.left) + '.')
   const next = cardRows(i, 'cleaning')
     .map((r) => ({ r, c: Records.cleaning(r, localDay()) }))
     .filter((x) => x.c.late <= 0)
@@ -540,25 +532,29 @@ function lateNotice(list) {
         '</div>'
     : ''
 }
-function dueNotice() {
+function dueNotice(from = -Infinity) {
   const list = s.pets
     .flatMap((p, i) => (p.archived ? [] : dueSoon(p).map((v) => ({ ...v, i, name: p.name }))))
+    .filter((v) => v.left >= from)
     .sort((a, b) => a.left - b.left)
-  return list
-    .slice(0, 3)
-    .map(
-      (v) =>
-        '<div class="item dueItem">' +
-        picture(s.pets[v.i], 40) +
-        '<div class=grow><b>' +
-        esc(v.name) +
-        '</b><small>' +
-        esc(v.title + ' ' + leftText(v.left)) +
-        '</small></div>' +
-        btn('View', 'profile(' + v.i + ')', '', 'View ' + esc(v.name)) +
-        '</div>'
-    )
-    .join('')
+  const more = list.length - 3
+  return (
+    list
+      .slice(0, 3)
+      .map(
+        (v) =>
+          '<div class="item dueItem">' +
+          picture(s.pets[v.i], 40) +
+          '<div class=grow><b>' +
+          esc(v.name) +
+          '</b><small>' +
+          esc(v.title + ' ' + leftText(v.left)) +
+          '</small></div>' +
+          btn('View', 'profile(' + v.i + ')', '', 'View ' + esc(v.name)) +
+          '</div>'
+      )
+      .join('') + (more > 0 ? '<p>And ' + more + ' more in ' + (s.centre ? 'Animals' : 'Pets') + '.</p>' : '')
+  )
 }
 // Kiko's daily brief for the whole workspace, from the same records.
 function dailyBrief() {
@@ -599,7 +595,8 @@ function dailyBrief() {
   const next = pets
     .flatMap((p) => dueSoon(p).map((v) => ({ ...v, name: p.name })))
     .sort((a, b) => a.left - b.left)[0]
-  if (next && out.length < 5) out.push(next.name + '’s ' + next.title + ' is ' + leftText(next.left) + '.')
+  if (next && out.length < 5)
+    out.push(next.name + '’s ' + next.title + (next.left < 0 ? ' ' : ' is ') + leftText(next.left) + '.')
   const last = s.handovers?.at(-1),
     who = last && s.members[s.memberIds?.indexOf(last.person)]
   if (who && out.length < 5) out.push(who + ' handed over at ' + pretty(last.time) + '.')

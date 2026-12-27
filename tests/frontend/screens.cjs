@@ -64,9 +64,9 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   // Care that nobody logged by its time is "not logged". Before its time it is still to do.
   const time=clock;clock=()=>'07:30';assert.equal(careStatus(1).level,'');assert.equal(careStatus(4).level,'check')
   clock=()=>'23:00';assert.match(careStatus(1).label,/not logged$/);assert(needsAttention(1));clock=time
-  // A follow-up closes when a later vet visit is recorded.
-  {const p=s.pets[0],real=p.health;p.health=[{category:'Condition',title:'Limp',date:localDay(-5),follow:localDay(-1)}];assert.equal(followUps(p).length,1)
-   p.health.push({category:'Veterinary visit',title:'Check',date:localDay(),follow:''});assert.equal(followUps(p).length,0);p.health=real}
+  // A passed follow-up needs attention until a person marks it as done. Another visit does not close it.
+  {const p=s.pets[0],real=p.health;p.health=[{category:'Condition',title:'Limp',date:localDay(-5),follow:localDay(-1)}];assert.equal(followUps(p).length,1);assert.equal(careStatus(0).label,'Limp follow-up date passed');assert.match(home(),/Limp follow-up was due yesterday/)
+   p.health.push({category:'Veterinary visit',title:'Check',date:localDay(),follow:''});assert.equal(followUps(p).length,1);p.health[0].followed=localDay();assert.equal(followUps(p).length,0);assert.notEqual(careStatus(0).level,'check');p.health=real}
   // A message shows what it saved, taken from the records.
   const fed=s.tasks.find(t=>t.done);assert.match(savedLine(s.messages[fed.source]),/Saved: Cooper · Breakfast/);assert.equal(savedLine({by:'x'}),'')
   const words=(i,ahead,f)=>f(s.pets[i],i,ahead).map(x=>x.kind+':'+x.text.replaceAll('\u00a0',' '))

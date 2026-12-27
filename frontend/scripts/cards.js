@@ -1000,7 +1000,7 @@ function sheetData(i) {
     rows.length ? rows : [{ lines: [key && skipped.includes(key) ? 'Not known' : none] }],
   ]
   const follow = (r) =>
-    r.follow
+    r.follow && !r.followed
       ? ['Follow-up · ' + healthDate(r.follow) + (r.follow < day ? ' · Check whether completed' : '')]
       : []
   const med = s.med.filter((r) => r.pet === i),

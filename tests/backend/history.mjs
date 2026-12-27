@@ -100,6 +100,15 @@ await save(
   400
 )
 
+// A follow-up is closed by a person, once, on a saved record that has one.
+const limp = { ...visit, category: 'Condition', title: 'Limp', details: '', follow: '2026-12-25' }
+await save(den, (v) => v.pets[0].health.push({ ...limp, followed: '2026-12-26' }), 400)
+den = await save(den, (v) => v.pets[0].health.push(limp))
+await save(den, (v) => (v.pets[0].health[1].followed = '2026-12-27'), 400)
+await save(den, (v) => (v.pets[0].health[0].followed = '2026-12-26'), 400)
+den = await save(den, (v) => (v.pets[0].health[1].followed = '2026-12-26'))
+assert.equal(den.data.medical[1].followed, '2026-12-26')
+
 // The next day, yesterday's care is in the past list with who logged it.
 now += 86400000
 let next = (await call({ op: 'load' })).list.find((w) => w.id === den.id)

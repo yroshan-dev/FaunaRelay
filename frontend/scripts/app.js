@@ -837,7 +837,7 @@ function home() {
     ? warnings()
     : '<section class=attention><h2>Needs attention</h2>' +
       (alert || '<p>No open alerts, and nothing planned is waiting to be logged.</p>') +
-      (due ? '<h3>Due this week</h3>' + due : '') +
+      (due ? '<h3>Vaccines and follow-ups</h3>' + due : '') +
       '</section>'
   return `<div class=spread><h1>${s.centre ? 'Centre overview' : s.sitter ? 'Sitter visit' : s.demo ? 'Hello, ' + esc(s.members[chatRole].split(' ')[0]) : 'Your pet room'}</h1><div class=row>${btn(s.centre ? 'Shift handover' : 'Sitter brief', 'brief()', 'soft briefBtn') + btn('Take a tour', 'startTour()', 'plain')}</div></div><div class=stats>${stat(s.centre ? 'Animals' : 'Pets', a.length) + stat('Caregivers', activeMembers().length) + stat('Tasks done', count() + '/' + n) + stat('Alerts', alerts())}</div><div class="columns homeColumns"><div>${(a.length ? attention : '') + (s.sitter ? '' : kikoSays('Kiko’s daily brief', dailyBrief())) + (a.length ? today : '')}</div><div>${yard(s.centre ? (+s.kind === 2 ? 'wild' : 'centre') : 'home', a, true)}${!a.length && !limited() ? btn(s.centre ? 'Add your first animal' : 'Add your first pet', 'chooseAnimal()', 'primary full') : ''}<div class=tools>${btn('View ' + (s.centre ? 'animals' : 'pets'), 'nav(1)') + (!limited() && a.length ? btn('+ Add ' + (s.centre ? 'animal' : 'pet'), 'chooseAnimal()') : '') + btn('Open chat', 'nav(3)')}</div>${a.length && !s.sitter ? (s.centre ? population() : petList()) : ''}<section><div class=spread><h2>Latest updates</h2>${btn('Reply', 'nav(3)', 'plain')}</div>${ordered().slice(-2).map(bubble).join('') || '<p>No updates yet.</p>'}</section></div></div>`
 }
@@ -1191,6 +1191,32 @@ function visitType(i, uid) {
     }
   )
 }
+const followButton = (i, uid) =>
+  limited() || s.pets[i].archived ? '' : btn('Follow-up done', 'followDone(' + i + ",'" + uid + "')", 'soft')
+function followDone(i, uid) {
+  if (limited()) return needsAccess()
+  update(() => {
+    const r = s.pets[i].health.find((x) => x.uid === uid)
+    if (r) r.followed = localDay()
+  })
+  profile(i)
+  toast('Follow-up marked as done')
+}
+// A follow-up date that has passed asks a person whether it happened.
+const followNotice = (i) =>
+  followUps(s.pets[i])
+    .filter((x) => x.left < 0)
+    .map(
+      (x) =>
+        '<div class=notice><h3>Follow-up date passed</h3><p>' +
+        esc(x.title) +
+        ' · ' +
+        healthDate(x.next) +
+        '. Check whether it is done.</p>' +
+        followButton(i, x.uid) +
+        '</div>'
+    )
+    .join('')
 function profileAllergies(p) {
   return (p.health || [])
     .filter((r) => r.category === 'Allergy')
@@ -1220,7 +1246,13 @@ function historyPanel(i) {
         '</small><p>' +
         esc(r.details) +
         '</p>' +
-        (r.follow ? '<b>Follow-up · ' + healthDate(r.follow) + '</b>' : '') +
+        (r.follow
+          ? '<b>Follow-up · ' +
+            healthDate(r.follow) +
+            '</b>' +
+            (r.followed ? '<small>Marked as done · ' + healthDate(r.followed) + '</small>' : '')
+          : '') +
+        (followUps(p).some((x) => x.uid && x.uid === r.uid) ? followButton(i, r.uid) : '') +
         (r.category === 'Veterinary visit' && r.uid && !limited() && !p.archived
           ? btn(
               r.urgency ? 'Change visit type' : 'Set visit type',
@@ -1334,7 +1366,9 @@ function carePlan(p) {
         '<a class=record href="' + h + '" target=_blank rel="noopener noreferrer">' + name + '</a>'
     )
     .join('')
-  const dates = (p.health || []).filter((r) => r.follow).sort((a, b) => a.follow.localeCompare(b.follow))
+  const dates = (p.health || [])
+    .filter((r) => r.follow && !r.followed)
+    .sort((a, b) => a.follow.localeCompare(b.follow))
   const follow = dates
     .map(
       (r) =>
@@ -1427,7 +1461,7 @@ function profile(i, part) {
       : '',
     open = s.med.some((r) => r.pet === i && medOpen(r))
   const bodies = {
-    overview: `${concernWarnings(i)}${repeatWarnings(i)}${open ? '<div class=notice><h3>Medicine needs checking</h3>' + btn('Open medical', "showPart('medical')") + '</div>' : ''}${profileAllergies(p)}${kikoSays('Kiko’s summary', careSummary(i))}<h3>Care at a glance</h3>${glanceTiles(i)}${p.archived ? '' : '<h3>Past 7 days</h3>' + weekTable(i)}<h3>Care notes</h3><p>${notes}</p>${kikoAsks(i)}`,
+    overview: `${concernWarnings(i)}${repeatWarnings(i)}${s.pets[i].archived ? '' : followNotice(i)}${open ? '<div class=notice><h3>Medicine needs checking</h3>' + btn('Open medical', "showPart('medical')") + '</div>' : ''}${profileAllergies(p)}${kikoSays('Kiko’s summary', careSummary(i))}<h3>Care at a glance</h3>${glanceTiles(i)}${p.archived ? '' : '<h3>Past 7 days</h3>' + weekTable(i)}<h3>Care notes</h3><p>${notes}</p>${kikoAsks(i)}`,
     medical: `${careCards(i, ['Vaccines'])}${historyPanel(i)}${careGuide(p)}`,
     routine: `${careCards(i, ['Meals', 'Medicine', 'Cleaning', 'Walks'])}<h3>Today’s tasks</h3>${tasks(i)}`,
     documents: `${documents(i)}<h3>Care report</h3><p>One PDF with the overview, care cards and medical history. It is made on this device.</p>${pdf}`,
@@ -2438,7 +2472,7 @@ function healthToKnow() {
         [p.name, type, r.title, r.clinic].map((x) => String(x ?? '').replace(/[\r\n]+/g, ' ')).join(' · ')
       if (r.category === 'Allergy') allergies.push(line(r.category))
       if (r.category === 'Condition') conditions.push(line(r.category))
-      if (r.follow) {
+      if (r.follow && !r.followed) {
         const label =
           'Follow-up ' + healthDate(r.follow) + (r.follow < today ? ' (Check whether completed)' : '')
         dates.push({ date: r.follow, text: line(label) })

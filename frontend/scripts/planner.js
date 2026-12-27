@@ -48,7 +48,7 @@ function planSummary() {
   const kinds = Object.keys(careKinds)
     .map((k) => [k, all.filter((t) => careKind(t) === k)])
     .filter((x) => x[1].length)
-  const due = dueNotice()
+  const due = dueNotice(0)
   return (
     '<div class="tools planWho" role=group aria-label="Whose tasks">' +
     [

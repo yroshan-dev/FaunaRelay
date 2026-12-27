@@ -54,7 +54,7 @@ Rules for what it says:
 - A day without saved records says so. It is never filled in.
 - A status always has words, never only a colour, and the app never calls an animal healthy.
 - Kiko's summary and daily brief are written from the records with fixed rules. No AI is asked.
-- A follow-up stays open until a vet visit is recorded on or after its date.
+- A follow-up stays open until a person marks it as done. After its date it shows under Needs attention.
 
 All screens and PDFs read the same functions in `frontend/scripts/overview.js`. New family demos start with six fictional past days. Other workspaces show only their own history.
 

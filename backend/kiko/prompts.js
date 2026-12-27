@@ -59,7 +59,11 @@ function kikoContext(d, zone, now, skip = '') {
             ', ' +
             r.date +
             (r.follow
-              ? ', ' + (r.category === 'Vaccination' ? 'next date' : 'follow-up') + ' ' + r.follow
+              ? ', ' +
+                (r.category === 'Vaccination' ? 'next date' : 'follow-up') +
+                ' ' +
+                r.follow +
+                (r.followed ? ' (done)' : '')
               : '')
         ),
       cards: cardsFor(d, x),

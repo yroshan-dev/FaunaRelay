@@ -7,6 +7,7 @@
 - Animal profiles have four sections: Overview, Medical, Routine and Documents. Overview shows vet visits, vaccine dates, cleaning, follow-ups, the past 7 days and Kiko's summary. After saving something, the same section stays open.
 - The past 7 days show each kind of care as logged, not logged, missed or not confirmed. Tap a day to see who did what. A day without records says so.
 - Vet visits can be marked routine, urgent or emergency, also after saving.
+- Follow-ups can be marked as done. Until then, a follow-up or vaccine whose date has passed shows under Needs attention.
 - The care report PDF has the same overview, past 7 days and summary.
 
 **Home, animals and planner**

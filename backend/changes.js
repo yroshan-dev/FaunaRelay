@@ -122,16 +122,21 @@ function setRoutine(r, old, d) {
   if (['walk', 'cleaning'].includes(r.kind)) check(!medication(r.label) && !meal(r.label))
 }
 function addMedicalRecord(r, old, d, who) {
-  fields(r, 'id animal category date title clinic details follow by urgency')
+  fields(r, 'id animal category date title clinic details follow by urgency followed')
   check(
     r.urgency === undefined ||
       (r.category === 'Veterinary visit' && ['Routine', 'Urgent', 'Emergency'].includes(r.urgency))
   )
-  // A saved record stays as it is. Only the type of a vet visit can be corrected.
+  check(
+    r.followed === undefined ||
+      (old && r.follow && r.category !== 'Vaccination' && date(r.followed) && r.followed <= d.day)
+  )
+  // A saved record stays as it is. Only the type of a vet visit can be corrected, and a
+  // follow-up marked as done.
   if (old) {
     for (const k of ['animal', 'category', 'date', 'title', 'clinic', 'details', 'follow', 'by'])
       check((r[k] || '') === (old[k] || ''))
-    check(r.category === 'Veterinary visit' && !lookup(d.animals, r.animal)?.archived)
+    check(!lookup(d.animals, r.animal)?.archived)
     if (old.author) r.author = old.author
     return
   }
