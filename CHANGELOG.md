@@ -32,6 +32,17 @@
 
 Statuses and summaries come from the saved records with fixed rules, not from the AI. Existing workspaces keep all their records.
 
+**Fixes after two test reports**
+
+- A message you are typing in chat stays when a new one arrives. Kiko reads messages one at a time, in order, so a quick second message no longer loses the first.
+- Medicine that waits for confirmation is no longer also shown as not logged.
+- Vaccines and follow-ups whose date has passed count as alerts, and Kiko's daily brief names them.
+- Care logged inside a profile goes back to the same section.
+- The past 7 days count one cleaning once, and earlier cleaning dates are kept.
+- A follow-up that is done stays done, and the PDF shows it.
+- Planner drops a filter for someone who was removed. Escape and the close button ask before discarding text. "Leaving this week" leaves out passed dates.
+- A person's page counts care marked on cards, and never the work of someone else with the same name.
+
 ## 1.1.2 – 26 December 2026
 
 - When one message gives news and asks what someone did, Kiko now answers only the question, for the right person, animals and day.

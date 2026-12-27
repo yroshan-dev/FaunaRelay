@@ -22,13 +22,13 @@ const slot = (kind, text, name = '') => ({
 // A done task shows when it was done. A waiting one is late once its time has passed.
 function taskSlot(t, name = '') {
   if (t.done) return slot('done', '✓ ' + pretty(taskTime(t)), name)
-  return t.time < clock() ? slot('late', 'Late · ' + pretty(t.time), name) : slot('', pretty(t.time), name)
+  return isLate(t) ? slot('late', 'Late · ' + pretty(t.time), name) : slot('', pretty(t.time), name)
 }
 const missingSlot = (p, i, key) =>
   gapsOf(i).includes(key)
     ? slot('none', 'Not added')
     : (p.skip || '').split(' ').includes(key)
-      ? slot('none', 'Not known')
+      ? slot('none', 'Not added')
       : slot('none', '–')
 const medicineName = (t, r) => r?.label || t.label.replace(/\s*\([^)]*\)$/, '').replace(/ medicine$/i, '')
 // Care planned by hand is for today only. The demo repeats its own tasks every day.
@@ -154,7 +154,7 @@ function tableRow(i) {
       ? 0
       : (concern ? 4 : 0) +
         (cells.flat().some((x) => x.kind === 'check') ? 2 : 0) +
-        (cells.flat().some((x) => x.kind === 'late') ? 1 : 0),
+        (needsAttention(i) || cells.flat().some((x) => x.kind === 'late') ? 1 : 0),
   }
 }
 function pickType(i) {
@@ -210,7 +210,13 @@ function planTable() {
     (planDay
       ? 'Planned from the care cards. Cleaning days are expected and move if someone cleans early or late.'
       : need
-        ? need + ' of ' + rows.length + ' need attention, shown first.'
+        ? need +
+          ' of ' +
+          rows.length +
+          ' need attention, shown first.' +
+          (rows.some((r) => r.urgent && !r.cells.flat().some((x) => ['late', 'check'].includes(x.kind)))
+            ? ' Walks and other tasks are in List.'
+            : '')
         : 'Nothing is late.') +
     '</p>' +
     (rows.length

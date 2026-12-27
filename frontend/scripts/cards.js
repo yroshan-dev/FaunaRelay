@@ -126,7 +126,7 @@ function careCards(i, only) {
       'cleaning',
       'cleaning'
     ) +
-    (Records.wild(p.i) || (p.i !== 0 && !walks.length)
+    (Records.wild(p.i) || (p.i !== 0 && !walks.length && !(edit && only))
       ? ''
       : card(
           'Walks',
@@ -135,7 +135,7 @@ function careCards(i, only) {
           'walk'
         )) +
     '</div>' +
-    (edit && (!only || only.includes('Walks')) && p.i !== 0 && !walks.length && !Records.wild(p.i)
+    (edit && !only && p.i !== 0 && !walks.length && !Records.wild(p.i)
       ? btn('+ Add walk', "addCard('walk'," + i + ')', 'plain')
       : '')
   )
@@ -1000,9 +1000,11 @@ function sheetData(i) {
     rows.length ? rows : [{ lines: [key && skipped.includes(key) ? 'Not known' : none] }],
   ]
   const follow = (r) =>
-    r.follow && !r.followed
-      ? ['Follow-up · ' + healthDate(r.follow) + (r.follow < day ? ' · Check whether completed' : '')]
-      : []
+    r.followed
+      ? ['Follow-up · ' + healthDate(r.follow) + ' · Marked as done ' + healthDate(r.followed)]
+      : r.follow
+        ? ['Follow-up · ' + healthDate(r.follow) + (r.follow < day ? ' · Check whether completed' : '')]
+        : []
   const med = s.med.filter((r) => r.pet === i),
     logged = s.tasks.filter(
       (t) => t.pet === i && t.done && medication(t.label) && !s.med.some((r) => r.confirmation === t.source)

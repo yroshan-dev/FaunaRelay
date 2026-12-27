@@ -180,6 +180,7 @@ function accessGuide() {
   )
 }
 // One person: what they have to do, what they did and which animals they look after today.
+const wrote = (m, i) => (m.authorId ? m.authorId === s.memberIds?.[i] : m.by === s.members[i])
 function personPage(i) {
   if (remote?.defer(() => personPage(i))) return
   const name = s.members[i],
@@ -187,10 +188,24 @@ function personPage(i) {
     left = list.filter((t) => !t.done).sort((a, b) => minutes(a.time) - minutes(b.time)),
     did = activeTasks()
       .map((t) => ({ ...t, i: s.tasks.indexOf(t) }))
-      .filter((t) => t.done && s.messages[t.source]?.by === name)
+      .filter((t) => t.done && s.messages[t.source] && wrote(s.messages[t.source], i))
       .sort((a, b) => minutes(taskTime(a)) - minutes(taskTime(b))),
-    animals = [...new Set([...list, ...did].map((t) => t.pet))],
-    week = (s.past || []).filter((t) => t.done && t.by === name).length + did.length,
+    // Cleaning marked on a card and confirmed medicine count too. They have no task.
+    extra = s.pets.flatMap((p, pet) =>
+      p.archived || s.members.indexOf(name) !== i
+        ? []
+        : weekDays.flatMap((n) =>
+            dayCare(pet, n)
+              .filter((t) => t.extra && t.by === name)
+              .map((t) => ({ ...t, pet, n }))
+          )
+    ),
+    also = extra.filter((t) => !t.n),
+    animals = [...new Set([...list, ...did, ...also].map((t) => t.pet))],
+    week =
+      (s.past || []).filter((t) => t.done && (t.person >= 0 ? t.person === i : t.by === name)).length +
+      did.length +
+      extra.length,
     notes = (s.handovers || []).filter((h) => h.person === s.memberIds?.[i])
   box(
     esc(name),
@@ -202,7 +217,7 @@ function personPage(i) {
       '</p></div><div class=stats>' +
       stat('Assigned today', list.length) +
       stat('Still to do', left.length) +
-      stat('Logged today', did.length) +
+      stat('Logged today', did.length + also.length) +
       stat('Logged in 7 days', week) +
       '</div><h3>' +
       (s.centre ? 'Animals' : 'Pets') +
@@ -221,7 +236,19 @@ function personPage(i) {
       '<h3>Logged by ' +
       esc(name) +
       ' today</h3>' +
-      (did.map(taskItem).join('') || '<p>Nothing logged yet.</p>') +
+      (did.map(taskItem).join('') +
+        also
+          .map(
+            (t) =>
+              '<div class=item>' +
+              picture(s.pets[t.pet], 46) +
+              '<div class=grow><b>' +
+              esc(t.label) +
+              '</b><small>' +
+              esc(s.pets[t.pet].name + (t.at ? ' · ' + pretty(t.at) : '')) +
+              '</small></div>✓ Done</div>'
+          )
+          .join('') || '<p>Nothing logged yet.</p>') +
       '<h3>Handovers today</h3><p>' +
       (notes.length ? notes.map((h) => 'Handed over at ' + pretty(h.time)).join('<br>') : 'None yet.') +
       '</p><div class="tools profileTools">' +

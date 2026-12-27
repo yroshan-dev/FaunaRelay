@@ -18,7 +18,19 @@ const careKind = (t) =>
         : /\b(walk\w*|play\w*|enrich\w*|exercise|training)\b/i.test(t.label)
           ? 'walk'
           : 'other'
-const isLate = (t) => !t.done && t.time < clock()
+// Medicine someone already reported waits for a person to check it. Calling it "not logged"
+// could lead to a second dose.
+const doseReported = (t) => medication(t.label) && s.med.some((r) => r.pet === t.pet && medOpen(r))
+const isLate = (t) => !t.done && t.time < clock() && !doseReported(t)
+// Confirmed medicine that belongs to no planned task.
+const givenAt = (at) =>
+  s.med.filter(
+    (r) =>
+      r.outcome === 'Given' &&
+      r.confirmation === at &&
+      !s.tasks.some((t) => t.done && t.source === at) &&
+      !(s.past || []).some((t) => t.done && t.msg === at)
+  )
 const listNames = (list) => list.join(', ').replace(/, ([^,]*)$/, ' and $1')
 const agoText = (n) => (n < 1 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago')
 const leftText = (n) =>
@@ -188,7 +200,14 @@ function dayCare(i, n) {
       checked = s.messages[r.confirmation]
     if (r.outcome === 'Given') {
       if (on(checked) && !list.some((t) => (n ? t.msg : t.source) === r.confirmation))
-        list.push({ label: 'Medicine', done: true, state: 'done', by: checked.by, at: checked.time })
+        list.push({
+          label: 'Medicine, not linked to a task',
+          done: true,
+          state: 'done',
+          by: checked.by,
+          at: checked.time,
+          extra: true,
+        })
     } else if (on(told) && r.outcome !== 'Linked to existing record') {
       const state = r.outcome ? 'missed' : 'check',
         t = list.find((t) => !t.done && !['missed', 'check'].includes(t.state) && medication(t.label))
@@ -199,8 +218,14 @@ function dayCare(i, n) {
   // Cleaning marked on its card has a date but no task.
   for (const r of cardRows(i, 'cleaning'))
     for (const x of [...(r.past || []), { last: r.last, by: r.by }])
-      if (x.last === day && !list.some((t) => t.done && (t.routine === r.uid || t.label === r.label)))
-        list.push({ label: r.label, done: true, state: 'done', by: x.by, at: '' })
+      if (x.last === day) {
+        // The planned job and the date on the card are the same cleaning.
+        const same = list.filter((t) => (t.routine && t.routine === r.uid) || t.label === r.label),
+          marked = { label: r.label, done: true, state: 'done', by: x.by, at: '', extra: true }
+        if (same.some((t) => t.done)) continue
+        if (same.length) Object.assign(same[0], marked)
+        else list.push(marked)
+      }
   return list.sort((a, b) => minutes(a.time || a.at) - minutes(b.time || b.at) || 0)
 }
 const weekDays = [6, 5, 4, 3, 2, 1, 0]
@@ -237,7 +262,13 @@ function weekCare(i) {
                         ? 'part'
                         : 'done'
                       : 'wait'
-          return { state, done, total, planned: list.filter((t) => t.state !== 'open').length }
+          return {
+            state,
+            done,
+            total,
+            missed: list.filter((t) => t.state === 'missed').length,
+            planned: list.filter((t) => t.state !== 'open').length,
+          }
         })
         return {
           kind: k,
@@ -378,7 +409,7 @@ function careSummary(i) {
         ) +
         '.'
     )
-    const missed = counted.flatMap((r) => r.cells).filter((x) => x.state === 'missed').length
+    const missed = counted.flatMap((r) => r.cells).reduce((n, x) => n + x.missed, 0)
     if (missed) out.push(Records.count(missed, 'missed dose').replace(/^1 /, 'One ') + ' recorded.')
   }
   const soon = vaccineDates(p).find((v) => v.next && v.left >= 0)
@@ -429,7 +460,7 @@ function glanceRows(i) {
   const follow = followUps(p).map((x) => ({
     title: x.title + ' follow-up',
     big: x.left < 0 ? 'Date passed' : tidyWord(leftText(x.left)),
-    level: x.left < 0 || x.left <= 7 ? 'due' : '',
+    level: x.left < 0 ? 'check' : x.left <= 7 ? 'due' : '',
     lines: [healthDate(x.next) + (x.left < 0 ? ' · Check whether completed' : '')],
   }))
   const home = clean.map(({ r, c }) => ({
@@ -532,6 +563,24 @@ function lateNotice(list) {
         '</div>'
     : ''
 }
+// Animals with a vaccine or follow-up whose date has passed.
+const passedDates = () =>
+  s.pets.map((p, i) => ({ p, i, list: p.archived ? [] : dueSoon(p, -1) })).filter((x) => x.list.length)
+const passedWarnings = () =>
+  passedDates()
+    .map(
+      ({ p, i, list }) =>
+        '<div class=notice><h3>Date passed · ' +
+        esc(p.name) +
+        '</h3><p>' +
+        list.map((v) => esc(v.title + ' ' + leftText(v.left)) + '.').join(' ') +
+        ' Check whether ' +
+        (list.length > 1 ? 'they were' : 'it was') +
+        ' done.</p>' +
+        btn('View', 'profile(' + i + ')', '', 'View ' + esc(p.name)) +
+        '</div>'
+    )
+    .join('')
 function dueNotice(from = -Infinity) {
   const list = s.pets
     .flatMap((p, i) => (p.archived ? [] : dueSoon(p).map((v) => ({ ...v, i, name: p.name }))))
@@ -592,11 +641,18 @@ function dailyBrief() {
         listNames([...new Set(dirty.map((r) => s.pets[r.pet].name))].slice(0, 4)) +
         '.'
     )
+  const passed = passedDates().flatMap(({ p, list }) => list.map((v) => p.name + '’s ' + v.title))
+  if (passed.length)
+    out.push(
+      'The date has passed for ' +
+        listNames([...passed.slice(0, 3), ...(passed.length > 3 ? [passed.length - 3 + ' more'] : [])]) +
+        '.'
+    )
   const next = pets
     .flatMap((p) => dueSoon(p).map((v) => ({ ...v, name: p.name })))
+    .filter((v) => v.left >= 0)
     .sort((a, b) => a.left - b.left)[0]
-  if (next && out.length < 5)
-    out.push(next.name + '’s ' + next.title + (next.left < 0 ? ' ' : ' is ') + leftText(next.left) + '.')
+  if (next && out.length < 5) out.push(next.name + '’s ' + next.title + ' is ' + leftText(next.left) + '.')
   const last = s.handovers?.at(-1),
     who = last && s.members[s.memberIds?.indexOf(last.person)]
   if (who && out.length < 5) out.push(who + ' handed over at ' + pretty(last.time) + '.')
@@ -615,6 +671,8 @@ function savedLine(m) {
     if (!groups.has(t.label)) groups.set(t.label, [])
     groups.get(t.label).push(s.pets[t.pet]?.name || '')
   }
+  for (const r of givenAt(at))
+    groups.set('Medicine', [...(groups.get('Medicine') || []), s.pets[r.pet]?.name || ''])
   for (const [label, names] of groups)
     out.push(
       '<span class="status done"' +

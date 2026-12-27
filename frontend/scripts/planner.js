@@ -39,7 +39,8 @@ const dayParts = [
   ['', 'All day', () => true],
   ['am', 'Morning, before 12 PM', (n) => n < 720],
   ['pm', 'Afternoon, 12 to 5 PM', (n) => n >= 720 && n < 1020],
-  ['eve', 'Evening, after 5 PM', (n) => n >= 1020],
+  ['eve', 'Evening, after 5 PM', (n) => n >= 1020 && n < Infinity],
+  ['none', 'No time set', (n) => n === Infinity],
 ]
 const taskStates = [
   ['', 'Any status', () => true],
@@ -78,9 +79,7 @@ const planPick = (label, key, list) =>
     .join('') +
   '</select></label>'
 function planFilters() {
-  const on =
-    ['pet', 'time', 'state', 'group'].filter((k) => planBy[k]).length +
-    (planBy.who > '' && +planBy.who !== chatRole ? 1 : 0)
+  const on = ['who', 'pet', 'time', 'state', 'group'].filter((k) => (planBy[k] ?? '') !== '').length
   return fold(
     'filters',
     '<b class=grow>Filter and group' + (on ? ' · ' + on + ' on' : '') + '</b>',
@@ -95,7 +94,11 @@ function planFilters() {
           .map((p, i) => [i, p.name + (p.tag ? ' · ' + p.tag : '')])
           .filter(([i]) => !s.pets[i].archived),
       ]) +
-      planPick('Time', 'time', dayParts) +
+      planPick(
+        'Time',
+        'time',
+        dayParts.filter(([k]) => k !== 'none' || activeTasks().some((t) => minutes(t.time) === Infinity))
+      ) +
       planPick('Status', 'state', taskStates) +
       planPick('Group by', 'group', groupings) +
       '</div>' +
@@ -127,6 +130,9 @@ function planGroups(all) {
   return make(Object.keys(careKinds), (k) => careKinds[k], careKind)
 }
 function planSummary() {
+  // Someone who was removed, or an animal that was archived, is no longer in the filter lists.
+  if ((planBy.who ?? '') !== '' && (!s.members[planBy.who] || s.inactive[planBy.who])) planBy.who = ''
+  if ((planBy.pet ?? '') !== '' && (!s.pets[planBy.pet] || s.pets[planBy.pet].archived)) planBy.pet = ''
   const who = planBy.who ?? '',
     mine = who !== '' && +who === chatRole,
     fits = pickOf(dayParts, 'time')[2],

@@ -1,0 +1,2 @@
+# The same line endings on every computer, so the format check also passes on Windows.
+* text=auto eol=lf

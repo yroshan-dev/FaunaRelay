@@ -69,8 +69,8 @@ function toast(x, stay = 3400) {
 }
 // Text typed into Ask Kiko or the import box is not a form, but it should not vanish either.
 const typedText = () => !!$('modal').querySelector?.('.send input:not([type=hidden]), #paste')?.value?.trim()
-function dismiss(away) {
-  if (($('editor')?.dirty || (away && typedText())) && !confirm('Discard unsaved changes?')) return
+function dismiss() {
+  if (($('editor')?.dirty || typedText()) && !confirm('Discard unsaved changes?')) return
   lastPart = null
   closeBox()
 }
@@ -86,7 +86,7 @@ $('modal').addEventListener?.('pointerdown', (e) => (pressedAway = besideBox(e))
 $('modal').addEventListener?.('click', (e) => {
   const away = pressedAway && besideBox(e)
   pressedAway = false
-  if (away) dismiss(true)
+  if (away) dismiss()
 })
 $('modal').addEventListener?.('cancel', (e) => {
   e.preventDefault()
@@ -790,7 +790,8 @@ function alerts() {
     (s.repeats || []).filter((r) => !r.closed).length +
     (s.concerns || []).length +
     lateCleaning().length +
-    s.pets.filter((p) => Records.stayEnded(p, localDay())).length
+    s.pets.filter((p) => Records.stayEnded(p, localDay())).length +
+    passedDates().length
   )
 }
 function workspace() {
@@ -825,20 +826,21 @@ function warnings() {
       .join('') +
     repeatWarnings() +
     cleaningWarnings() +
-    stayWarnings()
+    stayWarnings() +
+    passedWarnings()
   )
 }
 function home() {
   let a = currentPets(),
     n = activeTasks().length,
-    due = dueNotice(),
+    due = dueNotice(0),
     alert = warnings() + lateNotice(activeTasks())
   const today =
     '<section><div class=spread><h2>' +
     (s.sitter ? 'Today’s care' : 'Coming up today') +
     '</h2>' +
     (limited() ? '' : btn('+ Task', 'newTask()', 'plain')) +
-    `</div><progress max="${n || 1}" value="${count()}"></progress>` +
+    `</div><progress max="${n || 1}" value="${count()}" aria-label="Tasks logged today"></progress>` +
     tasks('home') +
     btn('Open planner', 'nav(2)', 'soft full') +
     '</section>'
@@ -960,7 +962,10 @@ function animals() {
     live = s.pets.map((p, i) => i).filter((i) => !s.pets[i].archived),
     urgent = live.filter(needsAttention),
     gone = s.pets.map((p, i) => i).filter((i) => s.pets[i].archived),
-    leaving = live.filter((i) => s.pets[i].until && Records.days(localDay(), s.pets[i].until) <= 7).length
+    leaving = live.filter((i) => {
+      const left = s.pets[i].until ? Records.days(localDay(), s.pets[i].until) : -1
+      return left >= 0 && left <= 7
+    }).length
   const list =
     filter === ':archived'
       ? gone
@@ -1533,11 +1538,12 @@ function showPart(k) {
 }
 // Arrow keys move between the parts, as in any tab list.
 function stepPart(e) {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-  if (!step) return
-  e.preventDefault()
   const keys = profileParts.map((x) => x[0]),
-    k = keys[(keys.indexOf(e.currentTarget.dataset.part) + step + keys.length) % keys.length]
+    at = keys.indexOf(e.currentTarget.dataset.part),
+    to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  const k = keys[(to + keys.length) % keys.length]
   showPart(k)
   $('tab-' + k).focus()
 }
@@ -1964,7 +1970,9 @@ function linkDose(pet, chatIndex, taskIndex, id) {
     'Confirm link'
   )
 }
-function confirmTask(i, distinction = '') {
+// Care logged inside a profile goes back to that profile, on the same section.
+const inProfile = () => !!$('modal').open && !!$('modal').querySelector?.('.profileTop')
+function confirmTask(i, distinction = '', back = inProfile()) {
   let t = s.tasks[i],
     a = conflict(t)
   if (t.done || t.cancelled) return
@@ -1974,7 +1982,7 @@ function confirmTask(i, distinction = '') {
     if (limited()) return reportDose(i)
     let pending = s.med.findIndex((r) => medOpen(r) && (r.pet === t.pet || r.pet == null))
     if (pending >= 0) return reviewMed(pending)
-    if (!distinction && checkRepeat(t.pet, null, i, (reason) => confirmTask(i, reason))) return
+    if (!distinction && checkRepeat(t.pet, null, i, (reason) => confirmTask(i, reason, back))) return
   }
   form(
     'Confirm record',
@@ -2001,6 +2009,7 @@ function confirmTask(i, distinction = '') {
         )
         if (med) Object.assign(s.messages[t.source], { evidence: d.source, distinction })
       })
+      if (back) profile(t.pet)
       toast('Saved in chat and planner')
     },
     med ? 'Confirm given' : 'Confirm completion'
@@ -2207,7 +2216,7 @@ function inviteBox(create = false) {
     linkOff = ''
     box(
       'Invite your ' + (s.centre ? 'team' : 'family'),
-      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label>${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}<h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>${btn('Turn off link', "Relay.manage('uninvite',{},()=>{linkOff=scope;toast('Invite link turned off.')})", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
+      `<p>Anyone with this link can see these records, chat, and log meals, walks and cleaning. Change their access in ${s.centre ? 'Team' : 'Household'}. No account needed. Use fictional details.</p>${inviteCode(link)}<label>Or send the link<input id=inviteLink readonly value="${esc(link)}" onfocus="this.select()"></label><div class="row inviteSend">${btn('Copy link', 'copyInvite()', 'primary full')}${navigator.share ? btn('Share', 'shareInvite()', 'soft full') : ''}</div><h3>Joined</h3><div id=joinedList role=status>${joinedList()}</div>${btn('Turn off link', "Relay.manage('uninvite',{},()=>{linkOff=scope;toast('Invite link turned off.')})", 'full')}<small>The workspace is kept for 7 days after you last opened FaunaRelay.</small>`
     )
   })
 }

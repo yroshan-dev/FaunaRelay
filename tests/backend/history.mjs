@@ -87,9 +87,45 @@ den = await save(den, (v) => {
 den = await save(den, (v) => Object.assign(v.routines[1], { last: '2026-12-26', by: 'You' }))
 assert.deepEqual(den.data.routines[1].past, [{ last: '2026-12-22', by: 'You' }])
 assert.deepEqual(view(den).routines[1].past, [{ last: '2026-12-22', by: 'You' }])
+// Going back and forth keeps each date once.
+den = await save(den, (v) => Object.assign(v.routines[1], { last: '2026-12-24', by: 'You' }))
+den = await save(den, (v) => Object.assign(v.routines[1], { last: '2026-12-26', by: 'You' }))
+assert.deepEqual(
+  den.data.routines[1].past.map((x) => x.last),
+  ['2026-12-22', '2026-12-24']
+)
+den = await save(den, (v) => Object.assign(v.routines[1], { last: '2026-12-22', by: 'You' }))
+den = await save(den, (v) => Object.assign(v.routines[1], { last: '2026-12-26', by: 'You' }))
 // Editing something else on the card does not lose it.
 den = await save(den, (v) => (v.routines[1].label = 'Wash all bowls'))
-assert.equal(den.data.routines[1].past.length, 1)
+assert.deepEqual(
+  den.data.routines[1].past.map((x) => x.last),
+  ['2026-12-24', '2026-12-22']
+)
+// Cleaning finished through its task keeps the date before too.
+{
+  let own = await save(den, (v) =>
+    v.routines.push({
+      pet: 0,
+      owner: 0,
+      kind: 'cleaning',
+      label: 'Mop',
+      every: 2,
+      last: '2026-12-23',
+      by: 'You',
+    })
+  )
+  own = await save(own, (v) => {
+    v.messages.push({ by: 'You', text: 'Mopped', time: '08:10' })
+    Object.assign(
+      v.tasks.find((t) => t.label === 'Mop'),
+      { done: true, source: v.messages.length - 1 }
+    )
+  })
+  const mop = own.data.routines.find((r) => r.label === 'Mop')
+  assert.deepEqual([mop.last, mop.past], ['2026-12-26', [{ last: '2026-12-23', by: 'You' }]])
+  den = own
+}
 
 // Only the visit type of a saved record can change.
 const visit = { category: 'Veterinary visit', title: 'Check', date: '2026-12-20', clinic: 'Vet', by: 'You' }
@@ -115,6 +151,12 @@ await save(den, (v) => (v.pets[0].health[1].followed = '2026-12-27'), 400)
 await save(den, (v) => (v.pets[0].health[0].followed = '2026-12-26'), 400)
 den = await save(den, (v) => (v.pets[0].health[1].followed = '2026-12-26'))
 assert.equal(den.data.medical[1].followed, '2026-12-26')
+
+// It stays done, on the same date, and is never done before the visit.
+await save(den, (v) => delete v.pets[0].health[1].followed, 400)
+await save(den, (v) => (v.pets[0].health[1].followed = '2026-12-25'), 400)
+den = await save(den, (v) => v.pets[0].health.push({ ...limp, uid: undefined, title: 'Cough' }))
+await save(den, (v) => (v.pets[0].health[2].followed = '2026-12-19'), 400)
 
 // The next day, yesterday's care is in the past list with who logged it.
 now += 86400000

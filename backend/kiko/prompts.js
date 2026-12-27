@@ -23,7 +23,8 @@ function kikoContext(d, zone, now, skip = '') {
     c = code('C', people),
     t = code('T', todays)
   const full = d.medical.length <= 60,
-    said = (id) => lookup(d.messages, id)
+    said = (id) => lookup(d.messages, id),
+    at = d.messages.findIndex((m) => m.id === skip)
   const local = Records.local(zone, now),
     centre = !!d.info.centre
   const about = {
@@ -126,9 +127,10 @@ function kikoContext(d, zone, now, skip = '') {
           ' at ' +
           hour(said(r.confirmation).time)
       ),
+    // A message sent after this one waits its turn, so it is not read twice.
     // Kiko's own replies are left out, so it does not repeat them. Its latest question stays.
     recent_messages: d.messages
-      .filter((m) => m.day === d.day && m.id !== skip)
+      .filter((m, i) => m.day === d.day && m.id !== skip && !(at >= 0 && i > at && m.author && !m.kiko))
       .filter((m, i, l) => m.author || (i === l.length - 1 && /\?\s*$/.test(m.text)))
       .slice(-15)
       .map((m) => ({ from: m.by, at: hour(m.time), text: clip(m.text, 300) })),

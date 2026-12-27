@@ -1713,8 +1713,8 @@ dialog.profileBox {
   padding: 4px 22px;
   margin-bottom: 16px;
 }
-.sidePanel > summary h2 {
-  margin: 0;
+.sidePanel > summary b {
+  font-family: Georgia, serif;
   font-size: 20px;
 }
 .sidePanel[open] {
@@ -1739,4 +1739,7 @@ dialog.profileBox {
     padding-inline: 16px;
     border-radius: 19px;
   }
+}
+.inviteSend {
+  flex-wrap: nowrap;
 }

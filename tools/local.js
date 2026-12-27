@@ -26,15 +26,13 @@ export function database(path = ':memory:') {
     sql,
     prepare(q) {
       const statement = sql.prepare(q)
-      return {
-        bind(...args) {
-          return {
-            first: () => statement.get(...args),
-            run: () => ({ meta: statement.run(...args) }),
-            all: () => ({ results: statement.all(...args) }),
-          }
-        },
-      }
+      const bind = (...args) => ({
+        first: () => statement.get(...args),
+        run: () => ({ meta: statement.run(...args) }),
+        all: () => ({ results: statement.all(...args) }),
+      })
+      // Like Cloudflare D1, a query without values can run without bind.
+      return { bind, ...bind() }
     },
     batch(list) {
       sql.exec('BEGIN IMMEDIATE')
@@ -63,6 +61,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     pdf: 'application/pdf',
     webp: 'image/webp',
     png: 'image/png',
+    svg: 'image/svg+xml',
   }
   const server = http.createServer(async (req, res) => {
     try {

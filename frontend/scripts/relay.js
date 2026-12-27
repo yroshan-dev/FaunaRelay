@@ -541,14 +541,19 @@ const Relay = (() => {
     if (tab !== 3 && last && s.messages.length > old.messages.length && last.by !== s.members[chatRole])
       toast(last.by + ' · ' + last.text.slice(0, 80))
   }
-  // Kiko reads one new message. The chat stays usable while it thinks.
-  async function read(message) {
-    if (!ai || !message?.uid) return
-    const key = scope,
-      row = snapshots.get(key)
+  // Kiko reads messages one at a time, in the order they were sent, so a short second
+  // message never overtakes the one it belongs to. The chat stays usable while it thinks.
+  let reads = Promise.resolve()
+  function read(message) {
+    const key = scope
+    if (ai && message?.uid && snapshots.has(key))
+      reads = reads.then(() => readOne(key, message)).catch(() => {})
+  }
+  async function readOne(key, message) {
+    const row = snapshots.get(key)
     if (!row) return
     reading = key
-    refresh()
+    if (scope === key && page === 'space' && !pending) refresh()
     let news
     try {
       news = await api({ op: 'kiko', id: row.id, message: message.uid }, 45000)

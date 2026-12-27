@@ -30,6 +30,34 @@ eval(
     .map((n) => fs.readFileSync(path.join(__dirname, '../../dist/client/' + n + '.js'), 'utf8'))
     .join('\n') +
     `
+function checkReports(){
+ const kept=structuredClone(s),time=clock,back=()=>{Object.assign(s,structuredClone(kept));planBy={}}
+ // The search tools have a fixed place, so the message box never moves when they appear.
+ nav(3);const shape=()=>app.innerHTML.replace(/<details class="fold chatTools".*?<.details>/s,'').match(/<div class=chatToolsSlot><.div><div id=feed/)
+ assert(shape());s.messages.push({by:s.members[1],text:'Hi',time:'08:00'});render();assert(shape()&&app.innerHTML.includes('chatTools"'));back()
+ // Reported medicine waits for a person. It is never called "not logged".
+ clock=()=>'23:30';s.tasks.push(task(0,'Apoquel tablet','08:00',0));assert(lateGroups(activeTasks()).some(g=>g.label==='Apoquel tablet'))
+ s.messages.push({by:s.members[1],text:'I think Cooper had it',time:'09:00'});s.med.push({id:s.messages.length-1,pet:0,author:1})
+ assert(!lateGroups(activeTasks()).some(g=>g.label==='Apoquel tablet'));assert(careStatus(0).issues.some(x=>x.text==='Medicine not confirmed'));clock=time;back()
+ // A passed vaccine or follow-up is an alert, and the brief names both.
+ {const n=alerts();s.pets[1].health=[{category:'Vaccination',title:'Rabies',date:localDay(-300),follow:localDay(-7)},{category:'Condition',title:'Limp',date:localDay(-20),follow:localDay(-5)}]
+  assert.equal(alerts(),n+1);assert.match(warnings(),/Date passed · Bella/);assert.match(dailyBrief().join(' '),/Bella’s Rabies vaccine and Bella’s Limp follow-up/)
+  assert.equal(glanceRows(1).find(x=>/Limp/.test(x.title)).level,'check')
+  s.pets[1].health[1].followed=localDay();assert.match(JSON.stringify(sheetData(1).history),/Marked as done/);back()}
+ // One cleaning is one job, on the card or in the plan.
+ {const r=s.routines.find(r=>r.pet===1&&r.kind==='cleaning'),day=localDay(-1),row={pet:1,label:r.label,day,time:'10:00',routine:r.uid||'',msg:-1,by:''}
+  s.past=[{...row,done:false}];r.last=day;r.by=s.members[1];const c=weekCare(1).rows.find(x=>x.kind==='cleaning').cells[5];assert.deepEqual([c.state,c.done,c.total],['done',1,1]);back()}
+ // Two missed doses on one day are two missed doses.
+ s.past=[1,2].map(()=>({pet:1,label:'Ear drops',day:localDay(-1),time:'08:00',done:false,missed:true,msg:-1}));assert.match(careSummary(1).join(' '),/2 missed doses recorded/);back()
+ // Planner never keeps a hidden filter, and "Mine" can be cleared.
+ planBy={who:'1',pet:'2'};s.inactive[1]=true;s.pets[2].archived=true;planSummary();assert.deepEqual([planBy.who,planBy.pet],['','']);back();s.pets[2].archived=false
+ planBy={who:'0'};assert.match(planSummary(),/1 on.*Clear filters/s);back()
+ // Someone new with the name of a person who left does not get their work.
+ {const t=s.tasks.find(t=>t.done),m=s.messages[t.source];s.memberIds=s.members.map((_,i)=>'m'+i);m.authorId='m'+s.members.indexOf(m.by);s.members.push(m.by);s.memberIds.push('new');s.roles.push('')
+  assert(wrote(m,s.members.indexOf(m.by))&&!wrote(m,s.members.length-1));back();delete s.memberIds}
+ // Leaving dates that have passed are not "this week".
+ {const was=s.centre;s.centre=true;s.pets[0].arrived=localDay(-30);s.pets[0].until=localDay(-10);const left=()=>animals().match(/<b>([0-9]+)<.b><small>Leaving/)[1];assert.equal(left(),'0');s.pets[0].until=localDay(3);assert.equal(left(),'1');back();s.centre=was}
+}
 assert.match(app.innerHTML,/Log in.*Explore as guest/);assert.match(app.innerHTML,/Sign up/)
 // The number in Settings is the released version.
 const oldMedia=globalThis.matchMedia;globalThis.matchMedia=()=>({matches:false});settings();globalThis.matchMedia=oldMedia;assert(modal.innerHTML.includes('FaunaRelay v'+require('../../package.json').version))
@@ -88,7 +116,7 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   assert.deepEqual([1,2,3,4,5,6].map(n=>words(2,n,cleaningSlots)[0]),['none:–','none:–','none:–','due:Expected','none:–','none:–'])
   // Marking it as done changes the table at once.
   const r=s.routines.find(r=>r.pet===4&&r.kind==='cleaning'),was=r.last;r.last=localDay();assert.deepEqual(words(4,0,cleaningSlots),['done:✓ Today']);r.last=was
-  assert.deepEqual([words(2,0,vaccineSlots),words(3,0,vaccineSlots)],[['none:Not known'],['none:Not added']])
+  assert.deepEqual([words(2,0,vaccineSlots),words(3,0,vaccineSlots)],[['none:Not added'],['none:Not added']])
   // Every vaccine due on the chosen day is shown, however many come before it.
   {const p=s.pets[0],real=p.health;p.health=[['A',0],['B',1],['C',2],['D',2],['E',2]].map(([title,n])=>({category:'Vaccination',title,date:'',follow:localDay(n)}))
    assert.deepEqual(words(0,2,vaccineSlots),['due:C','due:D','due:E']);assert.equal(words(0,0,vaccineSlots)[0],'due:A today');assert.equal(words(0,0,vaccineSlots).length,2);assert(words(0,1,vaccineSlots).includes('due:B'));p.health=real}
@@ -96,6 +124,7 @@ for(let key of ['family0','family1','family2','dogs','wild','shelter']){
   s.messages.push({by:s.members[1],text:'I gave Cooper his tablet.',time:'08:00'});s.med.push({id:s.messages.length-1,pet:0,author:1})
   assert.deepEqual(words(0,0,medicineSlots),['check:Not confirmed']);s.med.pop();s.messages.pop()
  }
+ if(key==='family2')checkReports()
  brief()
  // Vaccine dates on the demo cards belong in the brief. Without any, the heading stays away.
  if(key!=='shelter')assert.equal(modal.innerHTML.includes('Health to know'),s.pets.some(p=>(p.health||[]).some(r=>r.follow)),key)

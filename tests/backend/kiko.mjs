@@ -1205,6 +1205,28 @@ await sarah({ op: 'intake', id, text: 'x'.repeat(20001) }, 400)
   await say('She vomited twice', () => ({ answer: 'Which animal vomited?' }))
   r = await say('Luna', () => ({ answer: 'I cannot advise on medicine.' }))
   assert.match(r.said.text, /^⚠ Alert raised for Luna: Vomited\./)
+  // Two quick messages: the second one was sent before Kiko answered the first.
+  {
+    let row = await ann({ op: 'read', id: home })
+    const sent = []
+    for (const text of ['She is coughing', 'Oliver']) {
+      row = await ann(
+        change(row, (v) =>
+          v.messages.push({ by: v.members[v.memberIds.indexOf(row.me)], text, time: '11:30' })
+        )
+      )
+      sent.push(row.data.messages.at(-1).id)
+    }
+    model = () => answer({ ...empty, answer: 'Which animal is coughing?' })
+    await ann({ op: 'kiko', id: home, message: sent[0] })
+    const heard = JSON.parse(calls.at(-1).input)
+    assert.equal(heard.newest_message.text, 'She is coughing')
+    assert(!heard.recent_messages.some((m) => m.text === 'Oliver'))
+    model = () => answer({ ...empty })
+    row = (await ann({ op: 'kiko', id: home, message: sent[1] })).row
+    assert(JSON.parse(calls.at(-1).input).recent_messages.some((m) => m.text === 'Which animal is coughing?'))
+    assert.match(row.data.messages.at(-1).text, /^⚠ Alert raised for Oliver: Coughing\./)
+  }
   await say('Max ate chocolate', () => ({}))
   r = await say('It was Oliver', () => ({}))
   assert.equal(r.said.text, '⚠ Alert raised for Oliver: Ate chocolate. This can be urgent. Call a vet now.')

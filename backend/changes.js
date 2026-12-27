@@ -4,6 +4,7 @@ import {
   labelAnimals,
   nameAnimal,
   noteCleaning,
+  rememberCleaning,
   present,
   refreshAlerts,
   stamp,
@@ -95,9 +96,7 @@ function setRoutine(r, old, d) {
   if (old) {
     r.since = old.since
     // The date before is kept, so cleaning marked on the card stays in the history.
-    const past = old.past || []
-    if (old.last && r.last !== old.last) r.past = [...past, { last: old.last, by: old.by }].slice(-10)
-    else if (past.length) r.past = past
+    rememberCleaning(r, old, r.last)
   }
   if (r.kind === 'cleaning') {
     check(
@@ -136,6 +135,8 @@ function addMedicalRecord(r, old, d, who) {
   if (old) {
     for (const k of ['animal', 'category', 'date', 'title', 'clinic', 'details', 'follow', 'by'])
       check((r[k] || '') === (old[k] || ''))
+    // Once done, a follow-up stays done, and never before the visit itself.
+    check(old.followed ? r.followed === old.followed : !r.followed || r.followed >= r.date)
     check(!lookup(d.animals, r.animal)?.archived)
     if (old.author) r.author = old.author
     return

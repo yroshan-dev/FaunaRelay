@@ -404,6 +404,7 @@ const Records = (() => {
         done: r.done,
         missed: !!r.missed,
         by: r.by,
+        person: r.person ? person(r.person) : -1,
         at: r.at,
         routine: r.routine || '',
         msg: msg(r.message),

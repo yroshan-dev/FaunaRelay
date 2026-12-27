@@ -333,9 +333,11 @@ const danger = /\b(?:chocolate|poison\w*|seizure|collapsed?|swallowed|bleed\w*)\
 // "She is limping" – "Which animal is this about?" – "Luna" must still raise the alert.
 function namedNow(d, message) {
   const at = d.messages.findIndex((m) => m.id === message.id),
-    asked = d.messages[at - 1],
-    told = d.messages[at - 2]
-  if (!told?.author || told.day !== d.day || asked?.author || !/\?\s*$/.test(asked.text)) return null
+    // The answer may be sent before Kiko's question appears. Then the question comes right after it.
+    early = !!d.messages[at - 1]?.author && d.messages[at - 1].author === message.author,
+    asked = d.messages[early ? at + 1 : at - 1],
+    told = d.messages[early ? at - 1 : at - 2]
+  if (!told?.author || told.day !== d.day || !asked || asked.author || !/\?\s*$/.test(asked.text)) return null
   if (!/which (?:animal|pet|one|cat|dog)|who (?:is|do)/i.test(asked.text) || isAsk(told.text)) return null
   const pets = d.animals.filter((a) => !a.archived && spokenOf(message.text).includes(spokenOf(a.name)))
   if (pets.length !== 1) return null

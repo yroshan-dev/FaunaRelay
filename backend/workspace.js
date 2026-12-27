@@ -82,7 +82,7 @@ function demoHistory(d) {
     // Nothing is shown from before an animal arrived.
     if (lookup(d.animals, r.animal)?.arrived > day) return
     const [h, m] = r.time.split(':').map(Number),
-      at = h * 60 + m + ((back * 7 + n++ * 5) % 19),
+      at = Math.min(1439, h * 60 + m + ((back * 7 + n++ * 5) % 19)),
       time = String(Math.floor(at / 60)).padStart(2, '0') + ':' + String(at % 60).padStart(2, '0')
     if (!rows.has(r))
       rows.set(r, {
@@ -140,7 +140,9 @@ function pastCare(d, day) {
             }))
           : [r]
       )
-      .filter(inside),
+      .filter(inside)
+      // The sample week was made with the first caregivers, so the first match is the right one.
+      .map((r) => ({ ...r, person: d.caregivers.find((c) => c.name === r.by)?.id })),
     ...d.tasks
       .filter((t) => inside(t) && !t.cancelled)
       .map((t) => {
@@ -153,6 +155,7 @@ function pastCare(d, day) {
           day: t.day,
           done: t.done,
           by: m ? m.by : lookup(d.caregivers, t.owner)?.name || '',
+          person: m ? m.author : t.owner,
           at: m ? m.time : '',
           routine: t.routine || '',
           message: t.source,
@@ -273,8 +276,17 @@ function syncRoutine(d, r, zone, now) {
 }
 function noteCleaning(d, t, now) {
   const r = t.done && t.routine && lookup(d.routines, t.routine)
-  if (r?.kind === 'cleaning')
+  if (r?.kind === 'cleaning') {
+    rememberCleaning(r, r, d.day)
     Object.assign(r, { last: d.day, by: lookup(d.messages, t.source)?.by || '', updatedAt: now })
+  }
+}
+// The date before is kept for the history, once for each day and at most ten.
+function rememberCleaning(r, old, last) {
+  const past = (old.past || []).filter((x) => x.last !== last && x.last !== old.last)
+  if (old.last && old.last !== last) past.push({ last: old.last, by: old.by })
+  if (past.length) r.past = past.slice(-10)
+  else delete r.past
 }
 // Numbers are counted per description and never used twice.
 function nameAnimal(d, r, old) {
@@ -396,6 +408,7 @@ export {
   openBody,
   present,
   refreshAlerts,
+  rememberCleaning,
   roll,
   stamp,
   syncRoutine,
